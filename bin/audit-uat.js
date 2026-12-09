@@ -43,7 +43,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveRepoRoot } from '../src/repo-root.js';
 import { TASK_FILENAME_RE } from '../src/task-store.js';
 import { computeUatAuditReport } from '../src/uat-audit.js';
-import { needsUat } from '../src/uat-gate.js';
+import { computeUatGateReport } from '../src/uat-gate.js';
 
 /**
  * Read every tasks/TASK-<digits>.json file under `repoRoot` and parse it.
@@ -91,10 +91,13 @@ export const DEBT_MARKER = 'UAT_AUDIT_DEBT';
 /** Marker line naming debt tickets that gate:uat WILL fail on (needsUat). */
 export const GATE_VIOLATIONS_MARKER = 'UAT_AUDIT_GATE_VIOLATIONS';
 
-/** Keys of the actionable tickets that needed UAT — the same needsUat predicate gate:uat uses. */
-export function gateViolationKeys(report, tasks) {
-  const byKey = new Map((tasks || []).map((t) => [t.key, t]));
-  return report.actionable.tickets.filter((t) => needsUat(byKey.get(t.key))).map((t) => t.key);
+/**
+ * Keys of the debt tickets that are gate violations: taken straight from
+ * computeUatGateReport (what bin/ci-uat-gate.js uses), so this set equals the
+ * gate's by construction — no key join, immune to duplicate keys.
+ */
+export function gateViolationKeys(_report, tasks) {
+  return computeUatGateReport({ tasks: tasks || [] }).actionable.tickets.map((t) => t.key);
 }
 
 /** Human-readable rendering of a computeUatAuditReport result. */
@@ -128,9 +131,9 @@ export function formatReport(report, gateViolations = []) {
       lines.push(`${GATE_VIOLATIONS_MARKER}: count=${n} ${gateViolations.join(' ')}`);
       lines.push(
         `RESULT: debt — post-cutoff closes without a uat verdict. ${n} of these needed UAT and ARE gate violations `
-          + '(run `npm run gate:uat`, which exits 2); this audit stays exit 0. '
+          + '(`npm run gate:uat` exits 2 on them); this audit stays exit 0. '
           + (n < report.actionable.count ? 'The rest are NOT violations. ' : '')
-          + 'The control that blocks is `npm run gate:uat` (see docs/uat-baseline.md).',
+          + 'See docs/uat-baseline.md.',
       );
     } else {
       lines.push(

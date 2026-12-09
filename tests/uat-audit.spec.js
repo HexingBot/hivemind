@@ -44,7 +44,7 @@ import { TASK_FILENAME_RE, hasRecordedUatVerdict } from '../src/task-store.js';
 import { computeUatAuditReport, UAT_BASELINE_CUTOFF_DATE } from '../src/uat-audit.js';
 import { computeUatGateReport } from '../src/uat-gate.js';
 import { whyNeededUat, describeFlagged } from './helpers/uatWhy.js';
-import { readBoardTasks, formatReport, exitCodeFor } from '../bin/audit-uat.js';
+import { readBoardTasks, formatReport, exitCodeFor, gateViolationKeys } from '../bin/audit-uat.js';
 
 const CUTOFF = UAT_BASELINE_CUTOFF_DATE;
 
@@ -246,6 +246,27 @@ describe('TASK-249 CU4 — whyNeededUat labels', () => {
     expect(whyNeededUat(undefined)).toBe('not needsUat (unexpected)');
     expect(describeFlagged([{ key: 'TASK-1' }, { key: 'TASK-9' }], [{ key: 'TASK-1', verification_tier: 'uat-only' }]))
       .toBe('TASK-1 (needed UAT: uat-only), TASK-9 (needed UAT: not needsUat (unexpected))');
+  });
+});
+
+// Harm: prevents the audit and the gate from disagreeing on which tickets are violations.
+describe('TASK-249 M-1 — gate violations are derived from computeUatGateReport', () => {
+  const post = { status: 'done', acceptance_criteria: ['a'], comments: [], updated_at: '2026-12-01T00:00:00Z' };
+  it('duplicate_keys_and_mixed_board_match_the_gate', () => {
+    const dup = [
+      { ...post, key: 'TASK-1', verification_tier: 'tests-after', requires_uat: true },
+      { ...post, key: 'TASK-1', verification_tier: 'tests-after' },
+    ];
+    const gateKeys = computeUatGateReport({ tasks: dup }).actionable.tickets.map((t) => t.key);
+    expect(gateKeys).toEqual(['TASK-1']);
+    expect(gateViolationKeys(computeUatAuditReport({ tasks: dup }), dup)).toEqual(gateKeys);
+
+    const mixed = [{ ...post, key: 'TASK-2', verification_tier: 'uat-only' }, { ...post, key: 'TASK-3', verification_tier: 'tests-after' }];
+    const mr = computeUatAuditReport({ tasks: mixed });
+    expect(formatReport(mr, gateViolationKeys(mr, mixed))).toContain('The rest are NOT violations.');
+    const all = [mixed[0]];
+    const ar = computeUatAuditReport({ tasks: all });
+    expect(formatReport(ar, gateViolationKeys(ar, all))).not.toContain('The rest are NOT violations.');
   });
 });
 
