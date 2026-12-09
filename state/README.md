@@ -80,6 +80,25 @@ that arrives empty or whitespace-only is normalized to `null` (observed in
 real payloads — `agent_type: ""` occurs) rather than recorded as if it were a
 real value.
 
+**Hand-off recovery (TASK-241).** A subagent that ends with the
+`SubagentHandback` tool leaves `last_assistant_message` empty — its real
+hand-off exists only in the agent transcript (`agent_transcript_path`). So
+each record also carries `kind` (`subagent`, or `non-subagent` when the event
+has neither `agent_type` nor a transcript — never a subagent result),
+`handoff_message` (plain text ending: the same `last_assistant_message`;
+`SubagentHandback` ending: the `input.message` of the LAST such `tool_use` in
+the transcript), `handoff_origin` (`last_assistant_message` | `SubagentHandback`
+| `unrecoverable` | `null` for non-subagent) and `handoff_unrecoverable_reason`
+(`transcript-missing`, `transcript-unreadable`, `transcript-corrupt`,
+`no-handback-tool-use`, `no-transcript-path`) — an explicit marker, never a
+silent empty string. Records written before TASK-241 lack these fields; readers
+fall back to `last_assistant_message`. Caveat: the transcript format and the
+tool name `SubagentHandback` are Claude Code internals, and whether the
+transcript is complete when `SubagentStop` fires is only verified on a sample
+(19/19). The audit (`bin/audit-reviewer-verdict.js`) reports a reviewer record
+with no text as `record-present-but-empty` (unverifiable), distinct from no
+record; agent types namespaced like `hivemind:reviewer` count as reviewer.
+
 **Granularity: one record per TURN, not one per subagent (TASK-219,
 structural finding — held across every probe round regardless of sample
 size, so it is the fact to design against, not a count worth citing here)**.

@@ -176,6 +176,20 @@ function isNonEmptyString(v) {
   return typeof v === 'string' && v.trim().length > 0;
 }
 
+// TASK-241 CU6: plugin-namespaced agent types ("hivemind:reviewer") are the
+// reviewer too. CU4: a record labeled kind "non-subagent" never counts.
+function isReviewerRecord(r) {
+  if (!r || r.kind === 'non-subagent' || typeof r.agent_type !== 'string') return false;
+  return /^(?:[A-Za-z0-9_-]+:)?reviewer$/.test(r.agent_type);
+}
+
+// TASK-241: the hand-off text of a record — the recovered SubagentHandback
+// message when present, else the plain last_assistant_message (old records).
+function recordText(r) {
+  if (r && isNonEmptyString(r.handoff_message)) return r.handoff_message;
+  return r && isNonEmptyString(r.last_assistant_message) ? r.last_assistant_message : null;
+}
+
 /**
  * Extract a PASS/BLOCK verdict token from free-form report/comment text.
  * Prefers text following a "Verdict"/"Veredicto" heading (reviewer.md's own
@@ -437,7 +451,7 @@ export function auditReviewerVerdictProvenance({ task, log }) {
   }
 
   const records = Array.isArray(log.records) ? log.records : [];
-  const reviewerRecords = records.filter((r) => r && r.agent_type === 'reviewer');
+  const reviewerRecords = records.filter(isReviewerRecord);
   if (reviewerRecords.length === 0) {
     return unverifiable(
       'no-reviewer-records',
@@ -561,10 +575,23 @@ export function auditReviewerVerdictProvenance({ task, log }) {
     );
   }
 
-  const lastRecord = pickLatestRecordByCapturedAt(eligibleRecords);
+  // TASK-241 CU5: prefer records that actually carry text; if the ticket's
+  // reviewer record(s) are all empty / unrecoverable, say so — "record
+  // present but empty" is not "no record" (that one is not-corroborated).
+  const withText = eligibleRecords.filter((r) => recordText(r) !== null);
+  if (withText.length === 0) {
+    const why = eligibleRecords.map((r) => r.handoff_unrecoverable_reason).find(Boolean);
+    return unverifiable(
+      'record-present-but-empty',
+      'hay registro reviewer para este ticket pero esta vacio'
+        + (why ? ` (hand-off irrecuperable: ${why})` : '')
+        + ': no hay texto contra el cual corroborar el veredicto.',
+    );
+  }
+  const lastRecord = pickLatestRecordByCapturedAt(withText);
 
   const commentVerdict = extractVerdictToken(lastComment.body);
-  const recordVerdict = extractVerdictToken(lastRecord.last_assistant_message);
+  const recordVerdict = extractVerdictToken(recordText(lastRecord));
 
   if (!commentVerdict || !recordVerdict) {
     return unverifiable(

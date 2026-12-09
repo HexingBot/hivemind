@@ -63,17 +63,95 @@ export function buildSubagentRecord(payload, { activeTicket = null } = {}) {
   // reader can't mistake absence for a value.
   const str = (v) => (isNonEmptyString(v) ? v : null);
 
+  const lastMessage = str(p.last_assistant_message);
+  const agentType = str(p.agent_type);
+  const transcriptPath = str(p.agent_transcript_path);
+  // TASK-241 CU4: an event with neither agent_type nor a subagent transcript
+  // is not a subagent's result (e.g. the human's chat message) — label it so
+  // no reader counts it as one.
+  const kind = agentType === null && transcriptPath === null ? 'non-subagent' : 'subagent';
+
   return {
     captured_at: new Date().toISOString(),
     session_id: str(p.session_id),
     agent_id: str(p.agent_id),
-    agent_type: str(p.agent_type),
+    agent_type: agentType,
     ticket: activeTicket ?? null,
-    last_assistant_message: str(p.last_assistant_message),
-    agent_transcript_path: str(p.agent_transcript_path),
+    kind,
+    last_assistant_message: lastMessage,
+    ...resolveHandoff({ kind, lastMessage, transcriptPath }),
+    agent_transcript_path: transcriptPath,
     cwd: str(p.cwd),
     hook_event_name: str(p.hook_event_name),
   };
+}
+
+// The tool a subagent ends with (a Claude Code internal — TASK-241 open
+// risk: if the name or transcript shape changes, hand-offs degrade to the
+// explicit `unrecoverable` marker below, never to a silent empty string).
+const HANDBACK_TOOL = 'SubagentHandback';
+
+/**
+ * TASK-241 CU1/CU2/CU3: derive the hand-off text and where it came from.
+ * - plain-text ending (last_assistant_message present) -> that text, origin
+ *   'last_assistant_message' (unchanged from before).
+ * - SubagentHandback ending (last_assistant_message empty) -> input.message
+ *   of the LAST SubagentHandback tool_use in the agent transcript, origin
+ *   'SubagentHandback'.
+ * - neither recoverable -> origin 'unrecoverable' + explicit reason.
+ * - non-subagent events -> origin null (nothing to recover).
+ * Never throws.
+ */
+function resolveHandoff({ kind, lastMessage, transcriptPath }) {
+  if (lastMessage !== null) {
+    return { handoff_message: lastMessage, handoff_origin: 'last_assistant_message', handoff_unrecoverable_reason: null };
+  }
+  if (kind === 'non-subagent') {
+    return { handoff_message: null, handoff_origin: null, handoff_unrecoverable_reason: null };
+  }
+  const r = readHandbackFromTranscript(transcriptPath);
+  if (r.text !== null) {
+    return { handoff_message: r.text, handoff_origin: HANDBACK_TOOL, handoff_unrecoverable_reason: null };
+  }
+  return { handoff_message: null, handoff_origin: 'unrecoverable', handoff_unrecoverable_reason: r.reason };
+}
+
+/**
+ * Read the last SubagentHandback tool_use's input.message from a subagent
+ * transcript (JSONL). Corrupt lines are skipped; never throws.
+ * @returns {{text: string|null, reason: string|null}}
+ */
+export function readHandbackFromTranscript(transcriptPath) {
+  if (!isNonEmptyString(transcriptPath)) return { text: null, reason: 'no-transcript-path' };
+  let raw;
+  try {
+    if (!existsSync(transcriptPath)) return { text: null, reason: 'transcript-missing' };
+    raw = readFileSync(transcriptPath, 'utf8');
+  } catch {
+    return { text: null, reason: 'transcript-unreadable' };
+  }
+  let text = null;
+  let parsedAny = false;
+  for (const line of raw.split('\n')) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    parsedAny = true;
+    const content = entry && entry.message && entry.message.content;
+    if (!entry || entry.type !== 'assistant' || !Array.isArray(content)) continue;
+    for (const block of content) {
+      if (block && block.type === 'tool_use' && block.name === HANDBACK_TOOL
+        && block.input && isNonEmptyString(block.input.message)) {
+        text = block.input.message;
+      }
+    }
+  }
+  if (text !== null) return { text, reason: null };
+  return { text: null, reason: parsedAny ? 'no-handback-tool-use' : 'transcript-corrupt' };
 }
 
 /**

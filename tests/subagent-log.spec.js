@@ -308,3 +308,49 @@ describe('resolveLogPath', () => {
     rmSync(repoRoot, { recursive: true, force: true });
   });
 });
+
+// ---------------------------------------------------------------------------
+// TASK-241 — SubagentHandback hand-offs live only in the agent transcript.
+// ---------------------------------------------------------------------------
+describe('buildSubagentRecord — hand-off recovery (TASK-241)', () => {
+  const handbackLine = (message) => JSON.stringify({
+    type: 'assistant',
+    message: { content: [{ type: 'tool_use', name: 'SubagentHandback', input: { message } }] },
+  });
+  function transcript(lines) {
+    const d = mkdtempSync(join(tmpdir(), 'subagent-log-tx-'));
+    const p = join(d, 'agent-x.jsonl');
+    writeFileSync(p, lines.join('\n') + '\n', 'utf8');
+    return { p, d };
+  }
+
+  // Harm: a reviewer verdict recorded as empty leaves the audit nothing to corroborate (CU1).
+  it('CU1: recovers the LAST SubagentHandback input.message from the transcript, with its origin', () => {
+    const { p, d } = transcript([handbackLine('first draft'), 'not json', handbackLine('## Verdict\nPASS')]);
+    try {
+      const r = buildSubagentRecord({ agent_type: 'reviewer', last_assistant_message: '', agent_transcript_path: p });
+      expect(r.handoff_message).toBe('## Verdict\nPASS');
+      expect(r.handoff_origin).toBe('SubagentHandback');
+      expect(r.kind).toBe('subagent');
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+
+  // Harm: a silent empty string reads as "nothing returned" when the hand-off merely could not be read (CU3).
+  it('CU3: marks an unrecoverable hand-off with an explicit reason (missing / corrupt / no tool_use), never throws', () => {
+    const corrupt = transcript(['{{{', 'also bad']);
+    const noTool = transcript([JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'hi' }] } })]);
+    try {
+      const mk = (agent_transcript_path) => buildSubagentRecord({ agent_type: 'developer', agent_transcript_path });
+      expect(mk(join(corrupt.d, 'nope.jsonl'))).toMatchObject({ handoff_origin: 'unrecoverable', handoff_unrecoverable_reason: 'transcript-missing', handoff_message: null });
+      expect(mk(corrupt.p).handoff_unrecoverable_reason).toBe('transcript-corrupt');
+      expect(mk(noTool.p).handoff_unrecoverable_reason).toBe('no-handback-tool-use');
+    } finally { rmSync(corrupt.d, { recursive: true, force: true }); rmSync(noTool.d, { recursive: true, force: true }); }
+  });
+
+  // Harm: a human chat message counted as a subagent result would skew every audit of "what subagents returned" (CU4).
+  it('CU4: an event with no agent_type and no transcript is kind "non-subagent"; plain text stays as-is (CU2)', () => {
+    expect(buildSubagentRecord({ last_assistant_message: 'hola' }).kind).toBe('non-subagent');
+    const plain = buildSubagentRecord({ agent_type: 'developer', last_assistant_message: 'done' });
+    expect(plain).toMatchObject({ kind: 'subagent', last_assistant_message: 'done', handoff_origin: 'last_assistant_message' });
+  });
+});

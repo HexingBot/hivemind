@@ -83,3 +83,20 @@ describe('hooks/persist-subagent.mjs (AC5 — always exits 0)', () => {
     expect(record.ticket).toBe('TASK-219');
   });
 });
+
+describe('hooks/persist-subagent.mjs — SubagentHandback recovery (TASK-241)', () => {
+  // Harm: the real hook writing an empty record for a SubagentHandback ending (21/39 real records were empty), or crashing on a bad transcript.
+  it('writes the recovered hand-off for a good transcript and an explicit marker for a corrupt one, exiting 0 both times', () => {
+    const repoRoot = makeTmpDir('persist-subagent-handback');
+    const good = join(repoRoot, 'good.jsonl');
+    const bad = join(repoRoot, 'bad.jsonl');
+    writeFileSync(good, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'SubagentHandback', input: { message: 'HANDOFF TEXT' } }] } }) + '\n');
+    writeFileSync(bad, '{{{ not jsonl\n');
+    const mk = (p) => JSON.stringify({ agent_id: 'a', agent_type: 'reviewer', last_assistant_message: '', agent_transcript_path: p });
+    expect(runHook(repoRoot, mk(good)).status).toBe(0);
+    expect(runHook(repoRoot, mk(bad)).status).toBe(0);
+    const [r1, r2] = readFileSync(join(repoRoot, 'state', 'subagent-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    expect(r1).toMatchObject({ handoff_message: 'HANDOFF TEXT', handoff_origin: 'SubagentHandback' });
+    expect(r2).toMatchObject({ handoff_origin: 'unrecoverable', handoff_unrecoverable_reason: 'transcript-corrupt' });
+  });
+});
