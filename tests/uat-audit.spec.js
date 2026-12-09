@@ -241,6 +241,11 @@ describe('TASK-249 CU4 — whyNeededUat labels', () => {
   it('labels_uat_only_tier_and_requires_uat_flag', () => {
     expect(whyNeededUat({ verification_tier: 'uat-only' })).toBe('uat-only');
     expect(whyNeededUat({ verification_tier: 'tests-after', requires_uat: true })).toBe('requires_uat: true');
+    expect(whyNeededUat({ verification_tier: 'uat-only', requires_uat: true })).toBe('uat-only, requires_uat: true');
+    expect(whyNeededUat({ verification_tier: 'tests-after' })).toBe('not needsUat (unexpected)');
+    expect(whyNeededUat(undefined)).toBe('not needsUat (unexpected)');
+    expect(describeFlagged([{ key: 'TASK-1' }, { key: 'TASK-9' }], [{ key: 'TASK-1', verification_tier: 'uat-only' }]))
+      .toBe('TASK-1 (needed UAT: uat-only), TASK-9 (needed UAT: not needsUat (unexpected))');
   });
 });
 

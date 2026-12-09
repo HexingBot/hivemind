@@ -143,7 +143,11 @@ actionable (closed after 2026-09-09): 0
   valid UAT verdict, whether or not it ever needed one. The audit prints the machine-greppable
   line `UAT_AUDIT_DEBT: count=N`, a `RESULT: debt ...` line that points to `npm run gate:uat`, and
   exits `0` — the audit is a debt view, never a gate. A ticket that needed UAT (`needsUat`) shows
-  up as red in the sensors and `gate:uat` (exit `2`), which are the regression signal.
+  up as red in the sensors and `gate:uat` (exit `2`), which are the regression signal. When any
+  listed debt ticket is `needsUat`, the audit also prints `UAT_AUDIT_GATE_VIOLATIONS: count=N <keys>`
+  and its RESULT says those N ARE gate violations (run `npm run gate:uat`); "NOT a violation" is
+  only said about the rest, so the audit never claims there is no violation while `gate:uat` is red
+  on a listed ticket. `--json` carries the same keys as `gate_violations`. Exit stays `0`.
 - **Board unreadable** (e.g. `tasks/` missing, or a task file fails to parse) — the command
   never produces a report at all; it prints `{ok:false, code:'E_BOARD_READ_FAILURE',
   message}` and exits `1`. This is distinct from both zero-result cases above: a failure to

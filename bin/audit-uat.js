@@ -24,6 +24,11 @@
 //             (any tier). Prints `UAT_AUDIT_DEBT: count=N` plus the ticket keys;
 //             the RESULT says "debt", not "violations", and points to
 //             `npm run gate:uat`, the control that blocks (exit 2 there).
+//             If any of those tickets is needsUat (src/uat-gate.js — the predicate
+//             gate:uat uses), a distinct `UAT_AUDIT_GATE_VIOLATIONS: count=N <keys>`
+//             line names them and the RESULT says they ARE gate violations (the
+//             audit still exits 0; only gate:uat blocks). "NOT a violation" is
+//             said only about debt that is not needsUat.
 //   1 — board read/parse failure (tasks/ missing or unreadable, or a task
 //       file failed to parse). `{ok:false, code:'E_BOARD_READ_FAILURE',
 //       message}` on stdout, message on stderr — mirrors bin/pack-ctl.js's
@@ -38,6 +43,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveRepoRoot } from '../src/repo-root.js';
 import { TASK_FILENAME_RE } from '../src/task-store.js';
 import { computeUatAuditReport } from '../src/uat-audit.js';
+import { needsUat } from '../src/uat-gate.js';
 
 /**
  * Read every tasks/TASK-<digits>.json file under `repoRoot` and parse it.
@@ -82,8 +88,17 @@ export function readBoardTasks(repoRoot) {
 /** Marker line printed when post-cutoff debt exists (TASK-249). */
 export const DEBT_MARKER = 'UAT_AUDIT_DEBT';
 
+/** Marker line naming debt tickets that gate:uat WILL fail on (needsUat). */
+export const GATE_VIOLATIONS_MARKER = 'UAT_AUDIT_GATE_VIOLATIONS';
+
+/** Keys of the actionable tickets that needed UAT — the same needsUat predicate gate:uat uses. */
+export function gateViolationKeys(report, tasks) {
+  const byKey = new Map((tasks || []).map((t) => [t.key, t]));
+  return report.actionable.tickets.filter((t) => needsUat(byKey.get(t.key))).map((t) => t.key);
+}
+
 /** Human-readable rendering of a computeUatAuditReport result. */
-export function formatReport(report) {
+export function formatReport(report, gateViolations = []) {
   const lines = [];
   lines.push(`cutoff_date: ${report.cutoff_date}`);
   lines.push(`tickets_on_board: ${report.total_tickets_on_board}`);
@@ -108,10 +123,21 @@ export function formatReport(report) {
     lines.push(`  ${report.actionable.tickets.map((t) => t.key).join(', ')}`);
     // Stable machine-greppable marker (TASK-249 CU1) — debt, not a failure.
     lines.push(`${DEBT_MARKER}: count=${report.actionable.count}`);
-    lines.push(
-      'RESULT: debt — post-cutoff closes without a uat verdict (any tier, needed UAT or not). '
-        + 'This is NOT a violation; the control that blocks is `npm run gate:uat` (see docs/uat-baseline.md).',
-    );
+    const n = gateViolations.length;
+    if (n > 0) {
+      lines.push(`${GATE_VIOLATIONS_MARKER}: count=${n} ${gateViolations.join(' ')}`);
+      lines.push(
+        `RESULT: debt — post-cutoff closes without a uat verdict. ${n} of these needed UAT and ARE gate violations `
+          + '(run `npm run gate:uat`, which exits 2); this audit stays exit 0. '
+          + (n < report.actionable.count ? 'The rest are NOT violations. ' : '')
+          + 'The control that blocks is `npm run gate:uat` (see docs/uat-baseline.md).',
+      );
+    } else {
+      lines.push(
+        'RESULT: debt — post-cutoff closes without a uat verdict (any tier, needed UAT or not). '
+          + 'This is NOT a violation; the control that blocks is `npm run gate:uat` (see docs/uat-baseline.md).',
+      );
+    }
   } else {
     lines.push(
       `RESULT: 0 debt — QUALIFIED: board read OK, `
@@ -148,10 +174,10 @@ export function main(argv = process.argv.slice(2)) {
 
   if (asJson) {
     // eslint-disable-next-line no-console
-    console.log(JSON.stringify({ ok: true, ...report }));
+    console.log(JSON.stringify({ ok: true, ...report, gate_violations: gateViolationKeys(report, tasks) }));
   } else {
     // eslint-disable-next-line no-console
-    console.log(formatReport(report));
+    console.log(formatReport(report, gateViolationKeys(report, tasks)));
   }
 
   process.exitCode = exitCodeFor(report);

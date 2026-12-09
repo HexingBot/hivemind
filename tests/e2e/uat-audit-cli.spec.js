@@ -11,9 +11,10 @@
 // AC coverage:
 //   AC5 — read-only: mtime + content-hash of every tasks/*.json fixture is
 //         compared before/after a real CLI run and must be byte-identical.
-//   AC6 — the three distinguishable exit codes (0 qualified, 1 read failure,
-//         debt reported with a UAT_AUDIT_DEBT marker, still exit 0 — TASK-249) are each exercised against the
-//         real spawned process, not just the in-process pure function.
+//   AC6 — the three distinguishable outcomes (0 qualified, 1 read failure,
+//         debt reported with a UAT_AUDIT_DEBT marker, still exit 0 — TASK-249)
+//         are each exercised against the real spawned process, not just the
+//         in-process pure function.
 //
 // RED-GREEN EVIDENCE (do not remove — non-vacuity proof):
 //   RED (TASK-249): with bin/audit-uat.js's exitCodeFor and formatReport reverted
@@ -148,6 +149,23 @@ describe('post-cutoff debt — real CLI run exits 0 with a distinct UAT_AUDIT_DE
     expect(payload.actionable.count).toBe(1);
     expect(payload.actionable.tickets.map((t) => t.key)).toEqual(['TASK-002']);
     expect(payload.baseline.count).toBe(1);
+  });
+});
+
+// TASK-249 F1. Harm: prevents the audit from telling the reader there is no violation while gate:uat is red on the same ticket.
+describe('post-cutoff debt that needed UAT — audit names it as a gate violation', () => {
+  it('a needsUat post-cutoff close without a verdict prints the gate-violation line and no blanket "NOT a violation"', () => {
+    const repoDir = makeTmpDir('af-uat-audit-needsuat');
+    makeRepoSkeleton(repoDir, {
+      tasks: {
+        'TASK-002': doneTask('TASK-002', { updated_at: '2026-09-10T00:00:00Z', requires_uat: true }),
+      },
+    });
+    const { status, stdout } = runCli([], { cwd: repoDir });
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/^UAT_AUDIT_GATE_VIOLATIONS: count=1 TASK-002$/m);
+    expect(stdout).toMatch(/ARE gate violations/);
+    expect(stdout).not.toMatch(/NOT a violation/);
   });
 });
 
