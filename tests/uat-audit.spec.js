@@ -46,7 +46,7 @@ import { join } from 'node:path';
 import { REPO_ROOT } from './helpers/repoRoot.js';
 import { TASK_FILENAME_RE, hasRecordedUatVerdict } from '../src/task-store.js';
 import { computeUatAuditReport, UAT_BASELINE_CUTOFF_DATE } from '../src/uat-audit.js';
-import { needsUat } from '../src/uat-gate.js';
+import { computeUatGateReport } from '../src/uat-gate.js';
 import { readBoardTasks, formatReport, exitCodeFor } from '../bin/audit-uat.js';
 
 const CUTOFF = UAT_BASELINE_CUTOFF_DATE;
@@ -206,10 +206,10 @@ function loadAllTasks() {
 }
 
 // TASK-247: the fast-tier sensor scopes to needsUat (the same union
-// checkUatGuard / bin/ci-uat-gate.js enforce), reusing it as filterFn. The
+// checkUatGuard / bin/ci-uat-gate.js enforce), via computeUatGateReport (which applies it as filterFn). The
 // broad debt view stays in bin/audit-uat.js (see docs/uat-baseline.md).
 function sensorActionableKeys(tasks) {
-  const report = computeUatAuditReport({ tasks, filterFn: needsUat });
+  const report = computeUatGateReport({ tasks });
   return { report, keys: report.actionable.tickets.map((t) => t.key) };
 }
 

@@ -30,7 +30,7 @@ population of tickets:
 | Tool | Scope | Purpose |
 |---|---|---|
 | `npm run audit:uat` (`bin/audit-uat.js`) | **Broad** — every `done` ticket, whatever its tier or `requires_uat` | Debt view: how much closed work carries no UAT verdict. Its `actionable` count may be non-zero for tickets that never needed UAT (e.g. `tests-after` with `requires_uat` false/absent). |
-| Fast-tier sensor (`tests/uat-audit.spec.js`, real-board test) | **`needsUat`** (`src/uat-gate.js`): `verification_tier === 'uat-only'`, or `requiresUat(task)` | Regression gate: red only when a ticket that actually needed UAT closed after the cutoff without a valid verdict. |
+| Fast-tier sensors (`tests/uat-audit.spec.js` and `tests/uat-gate.spec.js`, real-board tests; the latter since TASK-225) | **`needsUat`** (`src/uat-gate.js`): `verification_tier === 'uat-only'`, or `requiresUat(task)` | Regression gate: red only when a ticket that actually needed UAT closed after the cutoff without a valid verdict. |
 | CI gate (`npm run gate:uat`, `bin/ci-uat-gate.js`) | **`needsUat`** — same predicate, reused, not copied | Build-blocking version of the same check. |
 
 So the audit can list post-cutoff `tests-after` closes as `actionable` while the sensor and the
@@ -123,23 +123,25 @@ actionable (closed after 2026-09-09): 0
    silently reconciled away.
 3. All of the above tickets are already `status: "done"` and closed well before
    2026-09-09 — every one of them lands in the **baseline** bucket, not actionable. The
-   **zero actionable** result is the number that matters going forward: it is a *qualified*
-   zero (210 tickets examined, 169 landed in baseline, 0 actionable — never an unqualified
-   "OK"), and it is what `npm run audit:uat` should keep reporting as new tickets close
-   correctly. A future non-zero `actionable.count` is the real regression signal this
-   command exists to catch.
+   **zero actionable** result was a *qualified* zero when measured (210 tickets examined, 169
+   landed in baseline, 0 actionable — never an unqualified "OK"). Going forward the regression
+   signal is NOT `audit:uat`'s broad `actionable` count (TASK-247): it is the
+   `needsUat`-scoped sensors (`tests/uat-audit.spec.js` and `tests/uat-gate.spec.js`) and the
+   CI gate (`npm run gate:uat`). A non-zero broad `actionable` from `audit:uat` is debt to
+   read, not a violation.
 
 ## Interpreting a re-run
 
-- **`actionable.count === 0` and `examined_done_count > 0`** — qualified success: the board
+- **`actionable.count === 0` and `examined_done_count > 0`** — qualified: the board
   was read fine, N tickets were examined, and none of the post-cutoff ones are missing a
   valid verdict. Exit code `0`.
 - **`examined_done_count === 0`** — nothing to examine (an empty board, or one with no
   `done` tickets yet). Distinguishable in the output from the qualified-success case above
   — it is not a claim that "0 tickets are compliant". Exit code `0`.
-- **`actionable.count > 0`** — a real, new regression: a ticket closed after the cutoff
-  without a valid UAT verdict. Exit code `2`. Investigate the named ticket(s) before
-  treating any downstream work as verified.
+- **`actionable.count > 0`** — broad debt: a done ticket closed after the cutoff without a
+  valid UAT verdict, whether or not it ever needed one. Exit code `2`. Read the named
+  ticket(s); this is debt, not by itself a violation. A ticket that needed UAT
+  (`needsUat`) shows up as red in the sensors and `gate:uat`, which are the regression signal.
 - **Board unreadable** (e.g. `tasks/` missing, or a task file fails to parse) — the command
   never produces a report at all; it prints `{ok:false, code:'E_BOARD_READ_FAILURE',
   message}` and exits `1`. This is distinct from both zero-result cases above: a failure to

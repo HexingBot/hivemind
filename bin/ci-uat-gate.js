@@ -24,9 +24,9 @@
 //       printed with a distinguishable marker (never a bare "OK" or silent
 //       green):
 //         (a) ZERO_EXAMINED — no needs-uat done ticket has been closed after
-//             the cutoff AT ALL yet (today's real board is entirely in this
-//             state: the cutoff is 2026-09-09 and every currently-done
-//             needs-uat ticket closed on or before it). "0 actionable
+//             the cutoff AT ALL yet (was the real board's state when written;
+//             as of TASK-247 the real board is COMPLIANT, 16 post-cutoff
+//             needs-uat tickets examined). "0 actionable
 //             violations" here would be indistinguishable from "verified
 //             compliant" without this marker — exactly the ambiguity
 //             CLAUDE.md's Empty-result contract exists to close.

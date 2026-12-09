@@ -26,9 +26,12 @@
 //       file failed to parse). `{ok:false, code:'E_BOARD_READ_FAILURE',
 //       message}` on stdout, message on stderr — mirrors bin/pack-ctl.js's
 //       {ok:false, code, message} convention.
-//   2 — actionable.count > 0 — real, post-cutoff violations found. Distinct
-//       from a read failure so a CI gate can tell "the audit ran and found
-//       a real regression" apart from "the audit itself is broken".
+//   2 — actionable.count > 0 — post-cutoff done tickets without a valid uat
+//       verdict (broad scope: ANY tier, needed UAT or not — a debt view, per
+//       TASK-247). The regression signal is the needsUat-scoped sensors and
+//       `npm run gate:uat`, not this count. Distinct from a read failure so
+//       a caller can tell "the audit ran and found debt" apart from "the
+//       audit itself is broken".
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
