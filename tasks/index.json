@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T21:27:11.562Z",
+  "generated_at": "2026-12-09T21:39:58.272Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1450,8 +1450,20 @@
     {
       "key": "TASK-247",
       "title": "uat-audit sensor flags every post-cutoff done ticket without a uat verdict, even with requires_uat: false",
+      "status": "done",
+      "priority": "medium"
+    },
+    {
+      "key": "TASK-248",
+      "title": "UAT audit/gate use updated_at as the close date: an ordinary comment on an old done ticket turns the sensors and CI gate red (WG247-01)",
       "status": "todo",
       "priority": "medium"
+    },
+    {
+      "key": "TASK-249",
+      "title": "audit:uat prints \"actionable violations\" and exits 2 for what the doc now calls debt (WG247-02)",
+      "status": "todo",
+      "priority": "low"
     }
   ]
 }

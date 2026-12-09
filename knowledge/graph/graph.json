@@ -1746,6 +1746,12 @@
       "type": "task",
       "ref": "tasks/TASK-242.json",
       "label": "Close guard accepts a [WARGAMING] record that says nothing was attacked, or one written by hand"
+    },
+    {
+      "id": "task-247",
+      "type": "task",
+      "ref": "tasks/TASK-247.json",
+      "label": "uat-audit sensor flags every post-cutoff done ticket without a uat verdict, even with requires_uat: false"
     }
   ],
   "edges": [

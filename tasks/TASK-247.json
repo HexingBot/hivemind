@@ -5,9 +5,14 @@
   "acceptance_criteria": [
     "The real-board uat-audit sensor only treats as actionable the done tickets the close guard would have required UAT for (verification_tier uat-only OR requiresUat(task)), using the same predicate as checkUatGuard, not a copy",
     "TASK-238 and TASK-242 (requires_uat false/absent, tests-after) no longer make the sensor red; a requires_uat: true ticket closed without a uat verdict still does",
-    "bin/audit-uat.js and docs/uat-baseline.md describe the same scope as the sensor"
+    "bin/audit-uat.js and docs/uat-baseline.md describe the same scope as the sensor",
+    "CU1: Con el board real, el sensor del fast tier pasa: TASK-238 y TASK-242 (requires_uat false/ausente, tests-after) dejan de contar.",
+    "CU2: Un ticket requires_uat: true cerrado después del corte sin veredicto uat pone el sensor en rojo y el mensaje lo nombra.",
+    "CU3: Lo mismo con un ticket uat-only sin requires_uat.",
+    "CU4: node bin/audit-uat.js sigue reportando la deuda amplia igual que hoy (mismos números).",
+    "CU5: docs/uat-baseline.md dice explícitamente el alcance de cada herramienta (audit amplio; sensor y gate CI con needsUat)."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "medium",
   "labels": [
     "uat",
@@ -15,12 +20,56 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "308976559a1aee8bcfac7666a1f598bb0021a540",
+    "a902fd83a101abf1d42860657f8bd02fe3b7e537"
+  ],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:30:13.530Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md, confirmado por el humano 2026-12-09)\nMedición previa: tests/uat-audit.spec.js en rojo con [TASK-238, TASK-242]; node bin/ci-uat-gate.js: 16 post-cutoff needs-uat examinados, 0 violaciones.\n1. Objetivo: que el sensor del fast tier marque en rojo solo los tickets que de verdad necesitaban UAT.\n2. Actor: quien corre npm test (Developer, Reviewer, humano).\n3. Problema: el sensor usa el alcance amplio del audit (todo done sin UAT) y está en rojo desde septiembre por cierres legítimos; un sensor siempre rojo deja de leerse.\n4. Caminos: principal (board real verde); fallo requires_uat:true sin UAT (rojo); fallo uat-only sin requires_uat (rojo).\n5. Hecho: npm test deja de fallar por TASK-238/TASK-242 y sigue fallando si se cierra un requires_uat:true sin UAT.\n6. Restricciones: reusar needsUat de src/uat-gate.js, no copiar el predicado; el audit amplio sigue amplio a propósito.\n7. Fuera de alcance: cambiar el corte o la deuda histórica."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:30:13.651Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 (\"si hazlo\").\nCU1: Con el board real, el sensor del fast tier pasa: TASK-238 y TASK-242 (requires_uat false/ausente, tests-after) dejan de contar.\nCU2: Un ticket requires_uat: true cerrado después del corte sin veredicto uat pone el sensor en rojo y el mensaje lo nombra.\nCU3: Lo mismo con un ticket uat-only sin requires_uat.\nCU4: node bin/audit-uat.js sigue reportando la deuda amplia igual que hoy (mismos números).\nCU5: docs/uat-baseline.md dice explícitamente el alcance de cada herramienta (audit amplio; sensor y gate CI con needsUat).\nTier: tests-after. requires_uat: false."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T21:36:36.747Z",
+      "body": "Review d7ef3c7..a902fd8: APPROVE (second pass; the first pass on 3089765 was APPROVE with one MEDIUM). M-1 fixed: docs/uat-baseline.md is consistent, saying the broad audit:uat actionable count is debt and the regression signal is the needsUat sensors (tests/uat-audit.spec.js, tests/uat-gate.spec.js) plus gate:uat. L-2 fixed: the sensor calls computeUatGateReport. L-3 fixed. The bin/ci-uat-gate.js header is accurate. The bin/ changes are comment-only and audit-uat output is identical (169 baseline, actionable 2), so CU4 holds. CU1-CU5 satisfied. Gates: test:since 12/12; npm test 1393 passed, 3 known pre-existing failures (graph-freshness, mirror-pairs-discovery, plugin-scaffold). LOW: L-4, the CLI still prints \"actionable violations\"; L-5 and L-6 are wording nits."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:39:46.571Z",
+      "body": "[WARGAMING] engine: hivemind (setting in PROJECT.md). Diff d7ef3c7..a902fd8, 10 rounds over the real code: real modules, real CLIs on temp boards, and the vitest sensor run in a repo copy. No HIGH found; CU1-CU5 survived. Odd requires_uat and tier values are all rejected by tasks/schema.json, so no schema-valid ticket can slip past the sensor while the close guard would block it. The cutoff and timezone edges match the docs. Non-done statuses are ignored. Invalid uat comments get the same verdict from the sensor as from the close guard (both use hasRecordedUatVerdict). e2e run here: uat-audit-cli, uat-gate-cli and dist-parity, 11/11 green. Moved to new tickets: WG247-01 (MEDIUM, predates this ticket: an appendComment on old TASK-055 moves updated_at and turns the sensors and gate:uat red) to TASK-248; WG247-02 (MEDIUM, the audit-uat CLI still prints \"violations\" for debt), WG247-04 and WG247-05 to TASK-249. WG247-03 (LOW, informational): the sensor is exactly as strict as the harness close guard. Not attacked: a real end-to-end closeTask (agreement was shown through the shared predicate instead), concurrent writes. Probes: design/wargame/TASK-247/probes.\nAtacado: CU1 (main path, real board), CU2 (failure path, requires_uat true injected, sensor red and named), CU3 (failure path, uat-only without the flag and its variants), CU4 (real audit-uat CLI, text and json), CU5 (doc against the CLIs' output and exit codes)"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:39:58.272Z",
+      "body": "1. CASOS DE USO APROBADOS (Mato, 2026-12-09)\n- CU1: Con el board real el sensor del fast tier pasa; TASK-238 y TASK-242 dejan de contar. CUMPLIDO.\n- CU2: requires_uat: true cerrado tras el corte sin veredicto uat pone el sensor en rojo y lo nombra. CUMPLIDO.\n- CU3: Lo mismo con uat-only sin requires_uat. CUMPLIDO.\n- CU4: node bin/audit-uat.js reporta la misma deuda amplia (169 de base; actionable 2: TASK-238, TASK-242). CUMPLIDO.\n- CU5: docs/uat-baseline.md dice el alcance de cada herramienta. CUMPLIDO.\n\n2. RESULTADO\nEl sensor de board real de tests/uat-audit.spec.js usa computeUatGateReport (needsUat de src/uat-gate.js, la misma union que checkUatGuard), asi que deja de estar en rojo por cierres legitimos sin UAT. El audit amplio no cambio. docs/uat-baseline.md tiene una tabla de alcance por herramienta y ya no se contradice. Los headers de bin/audit-uat.js y bin/ci-uat-gate.js se corrigieron (solo comentarios). Commits 3089765 y a902fd8. npm test: el sensor uat-audit pasa a verde. Fuera a proposito: la redaccion de la salida de audit:uat y su exit code 2 (TASK-249).\n\n3. WARGAMING\nMotor hivemind, 10 rondas sobre el codigo real; ver el comentario [WARGAMING]. Sin HIGH; CU1-CU5 sobrevivieron por el camino principal y por los caminos de fallo. e2e afectados corridos aqui: 11/11. Movido a tickets nuevos: WG247-01 (TASK-248) y WG247-02/04/05 (TASK-249). No atacado: un closeTask real de punta a punta, ni escrituras concurrentes. Review: 2 pasadas, APPROVE. Veredicto: verificado contra CU1-CU5.\nAtacado: CU1 (camino principal), CU2 (fallo requires_uat true), CU3 (fallo uat-only), CU4 (CLI real), CU5 (docs contra CLIs)\n\n4. UAT\nUAT no solicitado (requires_uat: false)."
+    }
+  ],
   "created_at": "2026-12-09T21:27:11.562Z",
-  "updated_at": "2026-12-09T21:27:11.562Z",
+  "updated_at": "2026-12-09T21:39:58.272Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": false
+  "requires_uat": false,
+  "linked_commits_verification": {
+    "at": "2026-12-09T21:39:58.272Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "308976559a1aee8bcfac7666a1f598bb0021a540",
+        "state": "verified"
+      },
+      {
+        "sha": "a902fd83a101abf1d42860657f8bd02fe3b7e537",
+        "state": "verified"
+      }
+    ]
+  }
 }

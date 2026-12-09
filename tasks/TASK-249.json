@@ -1,0 +1,26 @@
+{
+  "key": "TASK-249",
+  "title": "audit:uat prints \"actionable violations\" and exits 2 for what the doc now calls debt (WG247-02)",
+  "description": "Found by the TASK-247 review (L-4) and wargaming (WG247-02, MEDIUM). After TASK-247, docs/uat-baseline.md and the bin/audit-uat.js header say the broad actionable count is debt, not a violation; but formatReport still prints \"RESULT: actionable violations found — see docs/uat-baseline.md.\" and the CLI exits 2 on legitimate closes (TASK-238, TASK-242). TASK-247's CU4 froze the numbers, not the wording. Not wired into CI (only gate:uat is). Also from the wargaming (LOW): the needsUat sensor's failure message names verification_tier but not requires_uat (WG247-04); bin/ci-uat-gate.js header hard-codes \"16 examined\" (WG247-05).",
+  "acceptance_criteria": [
+    "bin/audit-uat.js output wording agrees with docs/uat-baseline.md (broad count reported as debt, not violations); the numbers it prints are unchanged",
+    "The exit code for broad debt is decided by the human and documented (keep 2, or 0 with a distinct marker); tests/e2e/uat-audit-cli.spec.js locks the decision",
+    "The sensor failure message names why each ticket needed UAT (uat-only or requires_uat), and no doc comment hard-codes a live board count"
+  ],
+  "status": "todo",
+  "priority": "low",
+  "labels": [
+    "uat",
+    "audit"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [],
+  "created_at": "2026-12-09T21:39:34.299Z",
+  "updated_at": "2026-12-09T21:39:34.299Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": true
+}
