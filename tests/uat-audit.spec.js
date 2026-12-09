@@ -1,8 +1,8 @@
 // tests/uat-audit.spec.js
 // TASK-223 — regression locks for the board-audit sensor: which `status:
 // "done"` tickets lack a valid UAT verdict, split into a frozen historical
-// baseline (closed on/before the cutoff) and actionable violations (closed
-// after it).
+// baseline (closed on/before the cutoff) and post-cutoff debt
+// (closed after it; reported with exit 0 since TASK-249).
 //
 // TIER: fast (tests/*.spec.js). computeUatAuditReport is pure (no disk I/O);
 // the live-repo assertion at the bottom reads the repo's own already-on-disk
@@ -17,27 +17,23 @@
 //         call the SAME hasRecordedUatVerdict task-store.js's checkUatGuard
 //         uses (TASK-222's per-AC coverage rule included), not a re-derived
 //         copy.
-//   AC2 — baseline and actionable are always reported separately, never
+//   AC2 — baseline and post-cutoff debt are always reported separately, never
 //         summed into one number.
 //   AC6 — the three distinguishable empty-result states (qualified zero with
 //         tickets examined; zero because nothing was examined; a read
 //         failure) are each locked.
-//   AC7 — one case WITH an actionable (post-cutoff) violation and one
+//   AC7 — one case WITH post-cutoff debt and one
 //         WITHOUT, proving the two outputs genuinely differ.
 //
 // RED-GREEN EVIDENCE (do not remove — non-vacuity proof):
-//   RED: temporarily forced computeUatAuditReport's `isActionable` branch to
-//        always be `false` (`const isActionable = false;` in
-//        src/uat-audit.js) and re-ran this file — the AC7
-//        "differ_from_baseline_only_case" test failed with
-//        `expected 0 to be 1` (actionable.count), and the AC6
-//        "no_actionable_still_says_how_many_were_examined" test's exit-code
-//        assertion also failed for the wrong-reason case
-//        (exitCodeFor(actionableReport) returned 0 instead of 2). Restored
-//        the real comparison immediately after; captured verbatim in the
-//        TASK-223 hand-off.
-//   GREEN: re-ran with the real implementation restored — all specs in this
-//        file passed.
+//   TASK-223 (debt split): forcing computeUatAuditReport's `isActionable` to
+//        `false` made the AC7 differ test fail (`expected 0 to be 1`).
+//   TASK-249 (exit 0 on debt): restoring exitCodeFor to the pre-TASK-249
+//        `report.actionable.count > 0 ? 2 : 0` makes "exitCodeFor is 0 for debt
+//        too" fail with `expected 2 to be +0`; restoring the old formatReport
+//        lines makes the e2e UAT_AUDIT_DEBT / "not violations" assertions fail.
+//        Fresh run captured in the TASK-249 review fix-round hand-off.
+//   GREEN: with the real implementation, all specs in this file pass.
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -47,6 +43,7 @@ import { REPO_ROOT } from './helpers/repoRoot.js';
 import { TASK_FILENAME_RE, hasRecordedUatVerdict } from '../src/task-store.js';
 import { computeUatAuditReport, UAT_BASELINE_CUTOFF_DATE } from '../src/uat-audit.js';
 import { computeUatGateReport } from '../src/uat-gate.js';
+import { whyNeededUat, describeFlagged } from './helpers/uatWhy.js';
 import { readBoardTasks, formatReport, exitCodeFor } from '../bin/audit-uat.js';
 
 const CUTOFF = UAT_BASELINE_CUTOFF_DATE;
@@ -208,11 +205,6 @@ function loadAllTasks() {
 // TASK-247: the fast-tier sensor scopes to needsUat (the same union
 // checkUatGuard / bin/ci-uat-gate.js enforce), via computeUatGateReport (which applies it as filterFn). The
 // broad debt view stays in bin/audit-uat.js (see docs/uat-baseline.md).
-// TASK-249 CU4: say WHY each flagged ticket needed UAT. Harm: a red sensor naming only keys sends the reader digging to learn which rule fired.
-function whyNeededUat(task) {
-  return task?.verification_tier === 'uat-only' ? 'uat-only' : 'requires_uat: true';
-}
-
 function sensorActionableKeys(tasks) {
   const report = computeUatGateReport({ tasks });
   return { report, keys: report.actionable.tickets.map((t) => t.key) };
@@ -220,12 +212,13 @@ function sensorActionableKeys(tasks) {
 
 describe('uat-audit sensor — the real board has zero actionable (post-cutoff) violations among tickets that needed UAT', () => {
   it('no_done_ticket_that_needed_uat_closed_after_the_cutoff_is_missing_a_valid_uat_verdict', () => {
-    const { report, keys } = sensorActionableKeys(loadAllTasks());
+    const all = loadAllTasks();
+    const { report, keys } = sensorActionableKeys(all);
     expect(
       keys,
       `${report.actionable.count} ticket(s) needing UAT closed after ${CUTOFF} are missing a valid uat `
         + `verdict per the current hasRecordedUatVerdict check — see docs/uat-baseline.md: `
-        + report.actionable.tickets.map((t) => `${t.key} (needed UAT: ${whyNeededUat(loadAllTasks().find((x) => x.key === t.key))})`).join(', '),
+        + describeFlagged(report.actionable.tickets, all),
     ).toEqual([]);
   });
 
@@ -240,6 +233,14 @@ describe('uat-audit sensor — the real board has zero actionable (post-cutoff) 
       doneTask({ key: 'TASK-504', updated_at: '2026-10-01T00:00:00Z' }),
     ]);
     expect(keys).toEqual(['TASK-501', 'TASK-502']);
+  });
+});
+
+// Harm: a mislabelled reason sends the reader of a red sensor to the wrong rule.
+describe('TASK-249 CU4 — whyNeededUat labels', () => {
+  it('labels_uat_only_tier_and_requires_uat_flag', () => {
+    expect(whyNeededUat({ verification_tier: 'uat-only' })).toBe('uat-only');
+    expect(whyNeededUat({ verification_tier: 'tests-after', requires_uat: true })).toBe('requires_uat: true');
   });
 });
 

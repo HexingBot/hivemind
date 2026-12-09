@@ -12,21 +12,16 @@
 //   AC5 — read-only: mtime + content-hash of every tasks/*.json fixture is
 //         compared before/after a real CLI run and must be byte-identical.
 //   AC6 — the three distinguishable exit codes (0 qualified, 1 read failure,
-//         2 actionable violations found) are each exercised against the
+//         debt reported with a UAT_AUDIT_DEBT marker, still exit 0 — TASK-249) are each exercised against the
 //         real spawned process, not just the in-process pure function.
 //
 // RED-GREEN EVIDENCE (do not remove — non-vacuity proof):
-//   RED: temporarily forced bin/audit-uat.js's exitCodeFor to
-//        `return 0;` unconditionally and re-ran this file plus
-//        tests/uat-audit.spec.js together — 3 tests failed for the right
-//        reason: "actionable violation — real CLI run exits 2" (`expected
-//        +0 to be 2`), "AC5 — the audit never modifies tasks/" (same sanity
-//        assertion on the exit code), and tests/uat-audit.spec.js's own
-//        "exitCodeFor distinguishes the two cases (2 vs 0)". Restored the
-//        real ternary immediately after; captured verbatim in the TASK-223
-//        hand-off.
-//   GREEN: re-ran with the real implementation restored — all 16 tests
-//        across both files passed.
+//   RED (TASK-249): with bin/audit-uat.js's exitCodeFor and formatReport reverted
+//        to their pre-TASK-249 (0654d87^) behaviour, "a done ticket closed after
+//        the cutoff with no uat comment exits 0 and prints the debt marker" fails
+//        (`expected 2 to be +0`, no UAT_AUDIT_DEBT line). Fresh run captured in
+//        the TASK-249 review fix-round hand-off.
+//   GREEN: with the real implementation restored, this file passes.
 
 import { describe, it, expect, afterAll } from 'vitest';
 import { readFileSync, statSync, mkdirSync } from 'node:fs';
@@ -125,8 +120,8 @@ describe('AC6 state (c) — real CLI run: board read failure exits non-zero, dis
 });
 
 // ---------------------------------------------------------------------------
-// AC2/AC6 — an actionable (post-cutoff) violation is a distinct, non-zero
-// exit from both the qualified-zero and the read-failure cases.
+// AC2/AC6 (reworked by TASK-249) — post-cutoff debt exits 0 with a distinct
+// UAT_AUDIT_DEBT marker; only a read failure (exit 1) is non-zero here.
 // ---------------------------------------------------------------------------
 
 // TASK-249 CU1/CU2. Harm: a debt-only audit exiting non-zero reads as a broken build and trains people to ignore the real gate (gate:uat).

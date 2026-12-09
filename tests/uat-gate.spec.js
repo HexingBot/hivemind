@@ -40,6 +40,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { REPO_ROOT } from './helpers/repoRoot.js';
+import { describeFlagged } from './helpers/uatWhy.js';
 import { TASK_FILENAME_RE } from '../src/task-store.js';
 import { UAT_BASELINE_CUTOFF_DATE } from '../src/uat-audit.js';
 import {
@@ -171,11 +172,12 @@ function loadAllTasks() {
 
 describe('uat-gate sensor — the real board never trips the gate (AC2)', () => {
   it('no needs-uat done ticket closed after the cutoff is missing a valid uat verdict', () => {
-    const report = computeUatGateReport({ tasks: loadAllTasks() });
+    const all = loadAllTasks();
+    const report = computeUatGateReport({ tasks: all });
     const result = classifyGateResult(report);
     expect(
       result,
-      `gate classified as ${result} — actionable: ${JSON.stringify(report.actionable.tickets)}`,
+      `gate classified as ${result} — actionable: ${describeFlagged(report.actionable.tickets, all)}`,
     ).not.toBe(GATE_RESULT.VIOLATIONS);
   });
 });

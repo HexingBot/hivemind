@@ -3,8 +3,8 @@
 // TASK-223 — CLI: list `status: "done"` tickets missing a valid UAT verdict
 // (per task-store.js's hasRecordedUatVerdict — the SAME check the close
 // guard enforces, not a copy), split into a frozen historical baseline
-// (closed on/before docs/uat-baseline.md's cutoff date) and actionable
-// violations (closed after it). See docs/uat-baseline.md for the cutoff's
+// (closed on/before docs/uat-baseline.md's cutoff date) and post-cutoff
+// debt (closed after it). See docs/uat-baseline.md for the cutoff's
 // justification and the measured baseline this ticket's own first run
 // produced.
 //

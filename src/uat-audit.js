@@ -1,8 +1,8 @@
 // src/uat-audit.js
 // TASK-223 — pure detection logic for the "board audit" sensor: which
 // `status: "done"` tickets lack a valid UAT verdict, split into a frozen
-// historical baseline (closed on/before the cutoff date) and actionable
-// violations (closed after it). See docs/uat-baseline.md for the cutoff's
+// historical baseline (closed on/before the cutoff date) and post-cutoff
+// debt (closed after it). See docs/uat-baseline.md for the cutoff's
 // full justification and the measured baseline numbers — this module is the
 // ONE place the cutoff date lives in code; the doc is the canonical
 // explanation, this constant is its machine-readable mirror (AC3: no magic
