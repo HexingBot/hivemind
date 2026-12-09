@@ -57,17 +57,18 @@ cutoff, is a real, actionable regression.
 2026-09-09 is the date this decision was made and the date the baseline below was measured
 — the cutoff is the day the freeze took effect, not an arbitrarily chosen earlier date.
 
-### Closed-date proxy
+### Closed-date: `closed_at` (TASK-248)
 
-`tasks/schema.json` carries no dedicated `closed_at` field. The audit uses a task's
-`updated_at` as a proxy for "when this ticket closed": `closeTask`/`transitionStatus`
-(`src/task-store.js`) both refresh `updated_at` on every write, including the transition to
-`done`, so for a `done` ticket `updated_at` is the timestamp of its most recent write —
-which, absent a later out-of-band edit, is the close itself. This is documented as a proxy,
-not a guarantee, in `src/uat-audit.js`'s `closedAtOf` comment. An undated or unparseable
-`updated_at` fails closed toward the **baseline** side (never silently promoted to
-"actionable") — the real board never hits this branch (every `done` ticket has a valid
-`updated_at`), but the function is answerable for it if that ever changes.
+The audit uses a task's `closed_at` as the close instant. `closeTask`/`transitionStatus`
+(`src/task-store.js`) write it on every transition INTO `done` (a re-close after leaving
+`done` records the new instant; leaving `done` clears it). A later comment or edit on a
+closed ticket refreshes `updated_at` but never `closed_at`, so it cannot make an old
+ticket look closed after the cutoff. A ticket with no `closed_at` (closed before TASK-248
+and not backfilled) falls back to `updated_at` — the original TASK-223 proxy,
+see `src/uat-audit.js`'s `closedAtOf`. `scripts/backfill-closed-at.mjs` stamped every
+existing `done` ticket with its then-current `updated_at`. An undated or unparseable
+timestamp fails closed toward the **baseline** side (never silently promoted to
+"actionable").
 
 ### What "a valid UAT verdict" means
 

@@ -237,3 +237,18 @@ describe('uat-audit sensor — the real board has zero actionable (post-cutoff) 
     expect(keys).toEqual(['TASK-501', 'TASK-502']);
   });
 });
+
+// TASK-248 CU2/CU5 — closed_at is the close instant; updated_at only a fallback.
+// Harm: a comment on an old done ticket (updated_at refreshed) would be audited
+// as closed after the cutoff and turn CI red.
+describe('TASK-248 closed_at as the close instant', () => {
+  const mk = (extra) => ({ key: 'TASK-900', status: 'done', verification_tier: 'uat-only', acceptance_criteria: ['a'], comments: [], ...extra });
+  it('closed_at_wins_over_a_refreshed_updated_at_and_absent_falls_back', () => {
+    const r = computeUatAuditReport({ tasks: [
+      mk({ key: 'TASK-901', closed_at: '2026-06-16T00:00:00Z', updated_at: '2026-12-09T00:00:00Z' }),
+      mk({ key: 'TASK-902', updated_at: '2026-12-09T00:00:00Z' }),
+    ] });
+    expect(r.baseline.tickets.map((t) => t.key)).toEqual(['TASK-901']);
+    expect(r.actionable.tickets.map((t) => t.key)).toEqual(['TASK-902']);
+  });
+});

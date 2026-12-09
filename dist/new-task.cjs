@@ -7892,6 +7892,11 @@ var schema_default = {
     },
     created_at: { type: "string", format: "date-time" },
     updated_at: { type: "string", format: "date-time" },
+    closed_at: {
+      type: "string",
+      format: "date-time",
+      description: "OPTIONAL (TASK-248). The instant the ticket last transitioned INTO done; written by closeTask/transitionStatus, cleared when the ticket leaves done, never touched by comments or other edits. Absent on tickets closed before TASK-248 and on non-done tickets; UAT auditors fall back to updated_at when absent."
+    },
     jira_key: {
       type: ["string", "null"],
       default: null,

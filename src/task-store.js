@@ -2624,6 +2624,11 @@ export async function transitionStatus({
     const stamp = now();
     task.status = status;
     task.updated_at = stamp;
+    // TASK-248 — closed_at is the close instant: set only on a real transition
+    // INTO done (the no-op re-close returned above) and cleared when the
+    // ticket leaves done, so a later re-close records the new instant (CU3).
+    if (status === 'done') task.closed_at = stamp;
+    else delete task.closed_at;
     // WG2-M-04 (wargaming 2026-09-17) — a genuine NEW closure reached through
     // this path (not the no-op re-close returned above, and not a bypass via
     // `exception`, which is its own auditable [CLOSE-EXCEPTION] marker below)
@@ -2894,6 +2899,7 @@ export async function closeTask({
     // reintroduce the "two call sites can drift" shape this fix removes).
     const newComment = { author: comment.author, at: stamp, body: sanitizedBody };
     task.status = 'done';
+    task.closed_at = stamp; // TASK-248
     task.comments = Array.isArray(task.comments) ? [...task.comments, newComment] : [newComment];
     // Only append the exception marker when this call actually MOVED the
     // status (previousStatus !== 'done') — an idempotent re-close is not a

@@ -31,13 +31,17 @@ function tierKeyOf(task) {
     : '(none)';
 }
 
-// TASK-223 — "closed date" proxy. The task schema carries no dedicated
-// `closed_at` field; `updated_at` is refreshed on every write, and
+// TASK-223 — "closed date" proxy, superseded by TASK-248: `closed_at` is the
+// close instant when present; the fallback below is the original proxy.
+// `updated_at` is refreshed on every write, and
 // task-store.js's closeTask/transitionStatus both bump it on the transition
 // to 'done' (CLAUDE.md's close protocol: "refresh updated_at"), so it is the
 // best available proxy for "when this ticket closed". Documented here rather
 // than silently assumed — see docs/uat-baseline.md's "closed-date proxy" note.
 function closedAtOf(task) {
+  // TASK-248 — prefer the dedicated closed_at; fall back to updated_at for
+  // tickets that carry none (CU5).
+  if (typeof task?.closed_at === 'string') return task.closed_at;
   return typeof task?.updated_at === 'string' ? task.updated_at : null;
 }
 
