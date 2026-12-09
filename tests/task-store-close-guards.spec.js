@@ -1368,7 +1368,7 @@ describe('WG2-M-05 — a finding marker quoted inside another comment does not o
             {
               author: 'orchestrator',
               at: '2026-09-17T00:01:00Z',
-              body: '[WARGAMING] Atacado CU1 y su path de fallo. [FINDING-HIGH: WG-H-050] bug real sin arreglar.',
+              body: '[WARGAMING] Atacado: CU1 y su path de fallo. [FINDING-HIGH: WG-H-050] bug real sin arreglar.',
             },
             {
               author: 'orchestrator',
@@ -1461,8 +1461,10 @@ describe('TASK-238 — FINDING_HIGH_RE id-shape bound and malformed-marker repor
           linked_commits: ['abc1234'],
           comments: [
             { author: 'reviewer', at: '2026-09-17T00:00:00Z', body: 'APPROVE.' },
-            wargamingComment(),
             runawayProseComment,
+            // TASK-242: the real comment[3] itself opens with [WARGAMING] but carries no "Atacado:" line, so the
+            // fixture closes on a genuine record placed AFTER it (the guard reads the most recent one).
+            wargamingComment(),
             // The real comment ALSO carries three legitimate, short HIGH ids
             // (WG2-234-001, WG2-234-002, WG-H-050) alongside the offset-3213
             // runaway prose — resolve those three here so this test isolates
@@ -1670,8 +1672,10 @@ describe('WG5-238-001 — a scan-cap-evading marker attempt is reported, never s
           linked_commits: ['abc1234'],
           comments: [
             { author: 'reviewer', at: '2026-09-17T00:00:00Z', body: 'APPROVE.' },
-            wargamingComment(),
             runawayProseComment,
+            // TASK-242: the real comment[3] itself opens with [WARGAMING] but carries no "Atacado:" line, so the
+            // fixture closes on a genuine record placed AFTER it (the guard reads the most recent one).
+            wargamingComment(),
             { author: 'orchestrator', at: '2026-09-17T00:05:00Z', body: '[FINDING-RESOLVED: WG2-234-001] arreglado.' },
             { author: 'orchestrator', at: '2026-09-17T00:06:00Z', body: '[FINDING-RESOLVED: WG2-234-002] arreglado.' },
             { author: 'orchestrator', at: '2026-09-17T00:07:00Z', body: '[FINDING-RESOLVED: WG-H-050] arreglado.' },

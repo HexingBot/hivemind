@@ -119,13 +119,20 @@ el del bloque de wargaming que no nombra nada (WG-H-003), y los tres ahora se **
   ofensor.
 - **Que exige, exactamente:** los cuatro bloques numerados del formulario de arriba
   (`1. CASOS DE USO APROBADOS`, `2. RESULTADO`, `3. WARGAMING`, `4. UAT`), cada uno con contenido
-  que no sea solo un bullet vacio ni relleno tipo `OK`/`N/A`/`...`; que el bloque 3 nombre al
-  menos un caso (`CU3`, `caso 3`) y al menos un path atacado (`path`/`camino`/`alternativo`/
-  `fallo`); y que el bloque 4 registre un veredicto o diga explicitamente que el UAT no se pidio
+  que no sea solo un bullet vacio ni relleno tipo `OK`/`N/A`/`...`; que el bloque 3 lleve una linea de forma fija
+  `Atacado: CU1 (principal, fallo), CU3 (...)` (TASK-242; analoga a `Verdict: PASS` del UAT) con al
+  menos un id `CU<n>` realmente atacado — sin la linea, con la linea vacia o con `Atacado: ninguno`
+  se rechaza; y que el bloque 4 registre un veredicto o diga explicitamente que el UAT no se pidio
   (`UAT no solicitado`, o `Solicitado: no`). Un comentario `[WARGAMING]` ya registrado en el
-  ticket satisface la enumeracion caso/path del bloque 3 **en lugar** de que el cuerpo la repita —
+  ticket satisface la linea `Atacado:` del bloque 3 **en lugar** de que el cuerpo la repita —
   un cierre legitimo nunca necesita las dos cosas. El bloque 5 no es obligatorio: la plantilla
   admite que no haya deudas.
+- **Procedencia (residual documentado, TASK-242).** Un registro escrito a mano con la forma
+  correcta **pasa**: una linea `Atacado: CU<n> ...` no vacia satisface al guard aunque ningun
+  wargaming haya corrido, porque la procedencia no se puede probar sin identidad del que llama
+  (la misma razon por la que `bin/audit-reviewer-verdict.js` es solo corroboracion). El guard
+  rechaza el registro que admite no haber atacado nada; no detecta negaciones en prosa libre.
+  Los tickets ya cerrados no se revalidan.
 - **Que NO puede hacer, dicho sin adornos:** es un chequeo **estructural**. No distingue una
   entrega veraz de una mentira fluida, y no lo pretende — solo vuelve mecanicamente imposible el
   caso vacio/ausente, que es el que se midio en la realidad. Leer "el cierre paso el sensor" como

@@ -97,7 +97,7 @@
 // to update — grepped at TASK-235 time; only this module's own header carried
 // the retired assumption.)
 
-import { collectFindingMarkerState, FINDING_ID_MAX_LEN, IGNORABLE_OR_BLANK_RE } from './finding-markers.js';
+import { collectFindingMarkerState, FINDING_ID_MAX_LEN, IGNORABLE_OR_BLANK_RE, checkAtacadoLine, ATACADO_REASON_TEXT } from './finding-markers.js';
 import {
   readFile, readdir, unlink,
 } from 'node:fs/promises';
@@ -1549,6 +1549,16 @@ function checkCloseEvidence(task, linkedCommits, resolvedException) {
 // one file); the gap it points at is behavioral (nothing blocks an unattacked
 // or unresolved-HIGH close), and that is what is fixed below.
 //
+// TASK-242 (2026-12-09, human-approved "camino A") — WHAT MAKES A WARGAMING RECORD VALID NOW: a line of fixed
+// form, `Atacado: CU1 (principal, fallo), CU3 (...)`, analogous to UAT's `Verdict: PASS` (see checkAtacadoLine in
+// src/finding-markers.js, the one definition shared with the Wrecker record builder). The old case-word + path-word
+// keyword test is gone from the guard: it let "Wrecker not connected, nothing was attacked, CU1..CU9 and their paths
+// pending" close a ticket as verified (TASK-240 round 17). NO negation detection in free prose — a fixed-form field,
+// not a prose matcher. DOCUMENTED RESIDUAL (provenance): a HAND-WRITTEN record with the right shape PASSES; the guard
+// checks shape, not origin, and origin cannot be proven without caller identity (same reason as
+// bin/audit-reviewer-verdict.js). Already-done tickets are never re-validated; the advisory audit judges closes dated
+// before ATACADO_REQUIRED_FROM by the pre-TASK-242 rule (legacyWargaming), so the historical record is not rewritten.
+//
 // MARKER CONVENTION (mirrors the existing `[CLOSE-EXCEPTION]` marker
 // precedent — a structural, mechanically-greppable convention, never a
 // judgment call on arbitrary prose content):
@@ -1639,12 +1649,16 @@ export class OpenHighFindingError extends Error {
 // says wargaming was NOT run ("[WARGAMING] NO se corrio...") — full
 // negation-detection is a different, larger problem and out of scope here.
 const WARGAMING_MARKER_RE = /^\s*\[WARGAMING\]([\s\S]*)/;
-// A named case: "CU1", "CU 1", "caso 1" (the Orchestrator's own numbering
-// convention — see the use-case-list comment format documented in CLAUDE.md
-// Workflow step 2). A named path: the literal words this repo already uses
-// for the concept ("path"/"paths"/"camino"/"alternativ*"/"fallo").
-const WARGAMING_CASE_RE = /\bCU\s?\d+\b|\bcaso\s*\d+/i;
-const WARGAMING_PATH_RE = /\bpaths?\b|\bcaminos?\b|\balternativ\w*|\bfallo\w*/i;
+// TASK-242 (CU6) — the PRE-TASK-242 content test (a case word plus a path word), kept ONLY so the advisory
+// audit (src/close-verification.js) judges a ticket closed BEFORE the "Atacado:" line existed by the rule that
+// was in force when it closed, instead of flipping 7 honest historical closes to not-verified. It is never used
+// by the close guard itself: closeTask / transitionStatus always demand the Atacado line.
+export const ATACADO_REQUIRED_FROM = '2026-12-09T00:00:00Z';
+const LEGACY_WARGAMING_CASE_RE = /\bCU\s?\d+\b|\bcaso\s*\d+/i;
+const LEGACY_WARGAMING_PATH_RE = /\bpaths?\b|\bcaminos?\b|\balternativ\w*|\bfallo\w*/i;
+function legacyWargamingOk(text) {
+  return LEGACY_WARGAMING_CASE_RE.test(text) && LEGACY_WARGAMING_PATH_RE.test(text);
+}
 
 /**
  * TASK-234 (WG-H-003/WG-H-004) — throws WargamingRecordError unless the most
@@ -1678,12 +1692,12 @@ function wargamingMarkerCapture(body) {
  * True when the most recent `[WARGAMING]`-marked comment names at least one
  * approved case AND at least one attacked path.
  */
-export function hasValidWargamingComment(task) {
+export function hasValidWargamingComment(task, { legacyWargaming = false } = {}) {
   const marked = wargamingComments(task);
   if (marked.length === 0) return false;
   const body = String(marked[marked.length - 1].body || '');
   const text = wargamingMarkerCapture(body);
-  return WARGAMING_CASE_RE.test(text) && WARGAMING_PATH_RE.test(text);
+  return legacyWargaming ? legacyWargamingOk(text) : checkAtacadoLine(text).ok;
 }
 
 function checkWargamingRecord(task, resolvedException) {
@@ -1702,14 +1716,14 @@ function checkWargamingRecord(task, resolvedException) {
   const last = marked[marked.length - 1];
   const body = String(last.body || '');
   const text = wargamingMarkerCapture(body);
-  const hasCase = WARGAMING_CASE_RE.test(text);
-  const hasPath = WARGAMING_PATH_RE.test(text);
-  if (!hasCase || !hasPath) {
+  const atacado = checkAtacadoLine(text);
+  if (!atacado.ok) {
     throw new WargamingRecordError(
-      `task ${task.key}'s most recent "[WARGAMING]" comment names no ${!hasCase ? 'approved case (e.g. "CU3")' : ''}`
-      + `${!hasCase && !hasPath ? ' and no' : ''}${!hasPath ? ' path/alternative it attacked' : ''} — a wargaming `
-      + 'record that names neither a case nor a path is not a wargaming record (WG-H-003). Record what was '
-      + 'actually attacked, or use the documented `exception: { reason }` escape hatch for a genuine exception.',
+      `task ${task.key}'s most recent "[WARGAMING]" comment ${ATACADO_REASON_TEXT[atacado.reason]} — TASK-242: a `
+      + 'wargaming record must carry a line of fixed form, `Atacado: CU1 (principal, fallo), CU3 (...)`, naming '
+      + 'the approved case(s) actually attacked (like UAT\'s `Verdict: PASS`). A record that says nothing was '
+      + 'attacked, or has no such line, is not a wargaming record. Record what was actually attacked, or use the '
+      + 'documented `exception: { reason }` escape hatch for a genuine exception.',
     );
   }
 }
@@ -2036,7 +2050,7 @@ const UAT_NOT_REQUESTED_RE = /\bno\s+solicitad\w*|\bsolicitado\s*:?\s*no\b|\bnot
  * itself is still required to exist with real content: the delivery is where a
  * reader looks, and "see the other comment" is a pointer, not an absence.
  */
-export function findDeliveryBodyProblems(body, { wargamingSatisfiedByComment = false } = {}) {
+export function findDeliveryBodyProblems(body, { wargamingSatisfiedByComment = false, legacyWargaming = false } = {}) {
   const problems = [];
   const blocks = parseDeliveryBlocks(body);
 
@@ -2052,14 +2066,12 @@ export function findDeliveryBodyProblems(body, { wargamingSatisfiedByComment = f
     }
     const text = block.content.join('\n');
     if (spec.n === 3 && !wargamingSatisfiedByComment) {
-      const hasCase = WARGAMING_CASE_RE.test(text);
-      const hasPath = WARGAMING_PATH_RE.test(text);
-      if (!hasCase || !hasPath) {
+      const atacado = legacyWargaming ? { ok: legacyWargamingOk(text), reason: 'missing' } : checkAtacadoLine(text);
+      if (!atacado.ok) {
         problems.push(
-          `block "${spec.label}" names ${hasCase ? '' : 'no approved case (e.g. "CU3")'}`
-          + `${!hasCase && !hasPath ? ' and ' : ''}${hasPath ? '' : 'no attacked path (e.g. "path"/"camino"/'
-          + '"alternativo"/"fallo")'} — a wargaming report that names neither a case nor a path is not a `
-          + 'wargaming report (WG-H-003)',
+          `block "${spec.label}" ${ATACADO_REASON_TEXT[atacado.reason]} (TASK-242: write a line of fixed form `
+          + '`Atacado: CU1 (principal, fallo), ...` naming the approved case(s) actually attacked; a report that '
+          + 'says nothing was attacked is not a wargaming report)',
         );
       }
     }

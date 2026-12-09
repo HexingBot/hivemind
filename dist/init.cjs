@@ -9540,6 +9540,7 @@ function buildWreckerRecord(input2, { comments, ticketApproved } = {}) {
   const highMarkers = [];
   const questions = [];
   const attacked = [];
+  const atacadoIds = [];
   const notAttacked = not_attacked.map((n) => `${tok(n.case)} (${oneLine(n.reason) || "no reason given"})`);
   const seen = /* @__PURE__ */ new Set();
   const seenOrig = /* @__PURE__ */ new Map();
@@ -9645,6 +9646,7 @@ function buildWreckerRecord(input2, { comments, ticketApproved } = {}) {
     if (c.spec) line += `; spec ${tok(c.spec)}`;
     if (c.session_id) line += `; session ${tok(c.session_id)}`;
     attacked.push(line);
+    atacadoIds.push(`${caseId} (${tok(c.path, "main")})`);
     if (never.length > 0) {
       const why = c.dry_run_only ? "dry_run only (run_session not performed)" : "not reached in the session";
       notAttacked.push(`${caseId} steps ${never.join(", ")} (${why})`);
@@ -9666,6 +9668,8 @@ function buildWreckerRecord(input2, { comments, ticketApproved } = {}) {
   const body = [
     `[WARGAMING] engine: wrecker${header ? ` (${header})` : ""}.`,
     `Attacked (case + path): ${attacked.join(" | ") || "none"}.`,
+    // TASK-242: the structured line the close guard requires (src/finding-markers.js checkAtacadoLine) — exactly the cases attacked, never the not_attacked ones.
+    `Atacado: ${[...new Set(atacadoIds)].join(", ")}`,
     `Not attacked: ${notAttacked.join(" | ") || (approvedList && approvedList.length > 0 ? "none (every approved case was attacked)" : "none declared")}.${approvedNote}`,
     hist ? null : "Ticket history NOT PROVIDED: a candidate that came back after RESOLVED cannot be detected (pass the ticket).",
     ...cameBack.length > 0 ? [`Came back after RESOLVED, fresh marker ids (old -> new): ${cameBack.join("; ")}.`] : [],

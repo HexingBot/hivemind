@@ -52,7 +52,7 @@
 // upgraded to 'verified' by trusting unverified data (the same empty-result
 // discipline, TASK-192, this whole module already applies everywhere else).
 
-import { findDeliveryBodyProblems, hasValidWargamingComment } from './task-store.js';
+import { findDeliveryBodyProblems, hasValidWargamingComment, ATACADO_REQUIRED_FROM } from './task-store.js';
 import { verifyCommitExistence, COMMIT_STATE } from './commit-existence.js';
 
 export const CLOSE_VERIFICATION_STATUS = {
@@ -118,8 +118,14 @@ export function auditCloseVerification(task, { repoRoot = null, commitVerifier =
   // edited by hand after the close — the documented degraded fallback that runs
   // through none of the guards.
   const last = comments.length > 0 ? comments[comments.length - 1] : null;
+  // TASK-242 (CU6) — a close whose closing comment predates the "Atacado:" line convention is judged by the
+  // rule in force when it closed (case word + path word); only closes from ATACADO_REQUIRED_FROM on need the line.
+  // An unparseable/missing timestamp is NOT treated as legacy (the stricter rule applies).
+  const closedAt = last ? Date.parse(last.at) : NaN;
+  const legacyWargaming = Number.isFinite(closedAt) && closedAt < Date.parse(ATACADO_REQUIRED_FROM);
   const problems = findDeliveryBodyProblems(last ? last.body : '', {
-    wargamingSatisfiedByComment: hasValidWargamingComment(task),
+    wargamingSatisfiedByComment: hasValidWargamingComment(task, { legacyWargaming }),
+    legacyWargaming,
   });
   if (problems.length > 0) {
     return {

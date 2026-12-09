@@ -203,7 +203,7 @@ describe('TASK-234 — the close seam, one lock per approved use case that broke
       comments: [REVIEWER, {
         author: 'orchestrator',
         at: '2026-09-16T01:00:00Z',
-        body: '[WARGAMING] Atacado CU1 y su path de fallo. [FINDING-HIGH: WG-H-099] el cierre no valida nada.',
+        body: '[WARGAMING] Atacado: CU1 y su path de fallo. [FINDING-HIGH: WG-H-099] el cierre no valida nada.',
       }],
     });
     const close = () => closeTask({
@@ -234,7 +234,7 @@ describe('TASK-234 — the close seam, one lock per approved use case that broke
       comments: [REVIEWER, {
         author: 'reviewer',
         at: '2026-09-16T01:00:00Z',
-        body: '[WARGAMING] Atacado CU1, path alternativo. [FINDING-HIGH: R-1] evidencia insuficiente.',
+        body: '[WARGAMING] Atacado: CU1, path alternativo. [FINDING-HIGH: R-1] evidencia insuficiente.',
       }],
     });
     const close = () => closeTask({
@@ -457,7 +457,7 @@ describe('TASK-234 — the close seam, one lock per approved use case that broke
         {
           author: 'reviewer',
           at: '2026-09-17T00:01:00Z',
-          body: '[WARGAMING] Atacado CU1 y su path de fallo. [FINDING-HIGH: WG3-234-A] el cierre no valida nada.',
+          body: '[WARGAMING] Atacado: CU1 y su path de fallo. [FINDING-HIGH: WG3-234-A] el cierre no valida nada.',
         },
         { author: 'orchestrator', at: '2026-09-17T00:02:00Z', body: 'otro comentario con cerco de cierre:\n```\nmore code' },
       ],
@@ -476,7 +476,7 @@ describe('TASK-234 — the close seam, one lock per approved use case that broke
         {
           author: 'reviewer',
           at: '2026-09-17T00:01:00Z',
-          body: '[WARGAMING] Atacado CU1 y su path de fallo. [FINDING-HIGH: WG3-234-B] el cierre no valida nada.\n'
+          body: '[WARGAMING] Atacado: CU1 y su path de fallo. [FINDING-HIGH: WG3-234-B] el cierre no valida nada.\n'
             + 'Evidencia:\n```\nconsole.log(1)\n```',
         },
       ],

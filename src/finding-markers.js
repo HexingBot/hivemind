@@ -337,3 +337,39 @@ export function collectFindingMarkerState(comments) {
 
   return { opened, closed, resolved, degraded, malformed };
 }
+
+// TASK-242 (CU1-CU4) — the structured "Atacado:" line of a wargaming record. Analogous to UAT's
+// `Verdict: PASS`: a line of FIXED form, never a negation matcher over free prose. The close guard
+// (checkWargamingRecord / findDeliveryBodyProblems) and the record builder (src/wargame-wrecker.js)
+// share this ONE definition. Form: `Atacado: CU1 (principal, fallo), CU3 (...)` (`Attacked:` is the
+// accepted English label), at the start of a line (an optional list bullet / bold marker before it is
+// tolerated). It must carry at least one case id CU<n>, and must not open with ninguno/ninguna/none/nada.
+// Quoted, backticked and fenced mentions do not count (same blanking as the finding markers).
+const ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
+const ATACADO_NOTHING_RE = /^(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
+const ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
+
+/**
+ * @param {string} text the record text (a [WARGAMING] comment's capture, or a delivery block's content)
+ * @returns {{ok: true} | {ok: false, reason: 'missing'|'empty'|'nothing'|'no-case'}}
+ *   Every "Atacado:" line found must be valid, and there must be at least one.
+ */
+export function checkAtacadoLine(text) {
+  const live = blankQuotedAndFencedSpans(String(text || '').normalize('NFKC').replace(IGNORABLE_OR_BLANK_RE, ''));
+  let found = 0;
+  for (const m of live.matchAll(ATACADO_LINE_RE)) {
+    found++;
+    const value = m[1].trim();
+    if (value === '') return { ok: false, reason: 'empty' };
+    if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: 'nothing' };
+    if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: 'no-case' };
+  }
+  return found === 0 ? { ok: false, reason: 'missing' } : { ok: true };
+}
+
+export const ATACADO_REASON_TEXT = {
+  missing: 'has no "Atacado: CU<n> (...)" line',
+  empty: 'has an empty "Atacado:" line',
+  nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
+  'no-case': 'has an "Atacado:" line naming no approved case (CU<n>)',
+};

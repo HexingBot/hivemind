@@ -7824,6 +7824,27 @@ function collectFindingMarkerState(comments) {
   }
   return { opened, closed, resolved, degraded, malformed };
 }
+var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
+var ATACADO_NOTHING_RE = /^(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
+var ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
+function checkAtacadoLine(text) {
+  const live = blankQuotedAndFencedSpans(String(text || "").normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, ""));
+  let found = 0;
+  for (const m of live.matchAll(ATACADO_LINE_RE)) {
+    found++;
+    const value = m[1].trim();
+    if (value === "") return { ok: false, reason: "empty" };
+    if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: "nothing" };
+    if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: "no-case" };
+  }
+  return found === 0 ? { ok: false, reason: "missing" } : { ok: true };
+}
+var ATACADO_REASON_TEXT = {
+  missing: 'has no "Atacado: CU<n> (...)" line',
+  empty: 'has an empty "Atacado:" line',
+  nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
+  "no-case": 'has an "Atacado:" line naming no approved case (CU<n>)'
+};
 
 // src/task-store.js
 var import_promises = require("node:fs/promises");
@@ -8709,8 +8730,6 @@ var OpenHighFindingError = class extends Error {
   }
 };
 var WARGAMING_MARKER_RE = /^\s*\[WARGAMING\]([\s\S]*)/;
-var WARGAMING_CASE_RE = /\bCU\s?\d+\b|\bcaso\s*\d+/i;
-var WARGAMING_PATH_RE = /\bpaths?\b|\bcaminos?\b|\balternativ\w*|\bfallo\w*/i;
 function wargamingComments(task) {
   const comments = Array.isArray(task.comments) ? task.comments : [];
   return comments.filter((c) => c && WARGAMING_MARKER_RE.test(String(c.body || "")));
@@ -8731,11 +8750,10 @@ function checkWargamingRecord(task, resolvedException) {
   const last = marked[marked.length - 1];
   const body = String(last.body || "");
   const text = wargamingMarkerCapture(body);
-  const hasCase = WARGAMING_CASE_RE.test(text);
-  const hasPath = WARGAMING_PATH_RE.test(text);
-  if (!hasCase || !hasPath) {
+  const atacado = checkAtacadoLine(text);
+  if (!atacado.ok) {
     throw new WargamingRecordError(
-      `task ${task.key}'s most recent "[WARGAMING]" comment names no ${!hasCase ? 'approved case (e.g. "CU3")' : ""}${!hasCase && !hasPath ? " and no" : ""}${!hasPath ? " path/alternative it attacked" : ""} \u2014 a wargaming record that names neither a case nor a path is not a wargaming record (WG-H-003). Record what was actually attacked, or use the documented \`exception: { reason }\` escape hatch for a genuine exception.`
+      `task ${task.key}'s most recent "[WARGAMING]" comment ${ATACADO_REASON_TEXT[atacado.reason]} \u2014 TASK-242: a wargaming record must carry a line of fixed form, \`Atacado: CU1 (principal, fallo), CU3 (...)\`, naming the approved case(s) actually attacked (like UAT's \`Verdict: PASS\`). A record that says nothing was attacked, or has no such line, is not a wargaming record. Record what was actually attacked, or use the documented \`exception: { reason }\` escape hatch for a genuine exception.`
     );
   }
 }
