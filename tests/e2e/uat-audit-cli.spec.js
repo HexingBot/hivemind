@@ -87,6 +87,7 @@ describe('AC6 state (a) — real CLI run: qualified zero, board read OK', () => 
     const { status, stdout } = runCli([], { cwd: repoDir });
     expect(status).toBe(0);
     expect(stdout).toMatch(/QUALIFIED/);
+    expect(stdout).not.toMatch(/violations|UAT_AUDIT_DEBT/);
     expect(stdout).toMatch(/1 done ticket\(s\) examined/);
   });
 });
@@ -128,8 +129,9 @@ describe('AC6 state (c) — real CLI run: board read failure exits non-zero, dis
 // exit from both the qualified-zero and the read-failure cases.
 // ---------------------------------------------------------------------------
 
-describe('actionable violation — real CLI run exits 2, distinct from 0 and 1', () => {
-  it('a done ticket closed after the cutoff with no uat comment exits 2', () => {
+// TASK-249 CU1/CU2. Harm: a debt-only audit exiting non-zero reads as a broken build and trains people to ignore the real gate (gate:uat).
+describe('post-cutoff debt — real CLI run exits 0 with a distinct UAT_AUDIT_DEBT marker, not "violations"', () => {
+  it('a done ticket closed after the cutoff with no uat comment exits 0 and prints the debt marker', () => {
     const repoDir = makeTmpDir('af-uat-audit-actionable');
     makeRepoSkeleton(repoDir, {
       tasks: {
@@ -138,8 +140,15 @@ describe('actionable violation — real CLI run exits 2, distinct from 0 and 1',
       },
     });
 
+    const human = runCli([], { cwd: repoDir });
+    expect(human.status).toBe(0);
+    expect(human.stdout).toMatch(/^UAT_AUDIT_DEBT: count=1$/m);
+    expect(human.stdout).toMatch(/RESULT: debt/);
+    expect(human.stdout).toMatch(/gate:uat/);
+    expect(human.stdout).not.toMatch(/violations/);
+
     const { status, stdout } = runCli(['--json'], { cwd: repoDir });
-    expect(status).toBe(2);
+    expect(status).toBe(0);
     const payload = JSON.parse(stdout);
     expect(payload.actionable.count).toBe(1);
     expect(payload.actionable.tickets.map((t) => t.key)).toEqual(['TASK-002']);
@@ -170,7 +179,7 @@ describe('AC5 — the audit never modifies tasks/', () => {
     const before = files.map((f) => ({ mtimeMs: statSync(f).mtimeMs, hash: hashFile(f) }));
 
     const { status } = runCli(['--json'], { cwd: repoDir });
-    expect(status).toBe(2); // sanity: the run actually happened and found the actionable ticket
+    expect(status).toBe(0); // sanity: the run actually happened and found the actionable ticket
 
     const after = files.map((f) => ({ mtimeMs: statSync(f).mtimeMs, hash: hashFile(f) }));
     expect(after).toEqual(before);

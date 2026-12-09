@@ -15,23 +15,21 @@
 // Exit codes (TASK-223 AC6 — empty-result contract: an ambiguous
 // empty/zero result must be distinguishable from "the thing that finds
 // work is broken and found nothing"):
-//   0 — board read OK, no actionable (post-cutoff) violations. Two distinct
-//       sub-cases, both printed explicitly (never a bare "OK"):
-//         (a) examined_done_count > 0 — a QUALIFIED zero: "N done tickets
-//             examined, N_baseline frozen, 0 actionable".
-//         (b) examined_done_count === 0 — a DIFFERENT qualified message:
-//             "no done tickets on the board to examine" (nothing to audit,
-//             not a pass on an audited set).
+//   0 — board read OK (TASK-249: the audit is a DEBT view, never a gate). Three
+//       distinct printed sub-cases, never a bare "OK":
+//         (a) examined_done_count > 0, no debt — a QUALIFIED zero: "N done
+//             tickets examined, N_baseline frozen, 0 post-cutoff without a uat verdict".
+//         (b) examined_done_count === 0 — "no done tickets on the board to examine".
+//         (c) actionable.count > 0 — post-cutoff closes without a uat verdict
+//             (any tier). Prints `UAT_AUDIT_DEBT: count=N` plus the ticket keys;
+//             the RESULT says "debt", not "violations", and points to
+//             `npm run gate:uat`, the control that blocks (exit 2 there).
 //   1 — board read/parse failure (tasks/ missing or unreadable, or a task
 //       file failed to parse). `{ok:false, code:'E_BOARD_READ_FAILURE',
 //       message}` on stdout, message on stderr — mirrors bin/pack-ctl.js's
 //       {ok:false, code, message} convention.
-//   2 — actionable.count > 0 — post-cutoff done tickets without a valid uat
-//       verdict (broad scope: ANY tier, needed UAT or not — a debt view, per
-//       TASK-247). The regression signal is the needsUat-scoped sensors and
-//       `npm run gate:uat`, not this count. Distinct from a read failure so
-//       a caller can tell "the audit ran and found debt" apart from "the
-//       audit itself is broken".
+//   (no exit 2 here: only `npm run gate:uat` exits 2, on a real needs-UAT violation.
+//   The regression signal is the needsUat-scoped sensors and gate:uat, not this count.)
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -81,6 +79,9 @@ export function readBoardTasks(repoRoot) {
   return tasks;
 }
 
+/** Marker line printed when post-cutoff debt exists (TASK-249). */
+export const DEBT_MARKER = 'UAT_AUDIT_DEBT';
+
 /** Human-readable rendering of a computeUatAuditReport result. */
 export function formatReport(report) {
   const lines = [];
@@ -105,20 +106,25 @@ export function formatReport(report) {
 
   if (report.actionable.count > 0) {
     lines.push(`  ${report.actionable.tickets.map((t) => t.key).join(', ')}`);
-    lines.push('RESULT: actionable violations found — see docs/uat-baseline.md.');
+    // Stable machine-greppable marker (TASK-249 CU1) — debt, not a failure.
+    lines.push(`${DEBT_MARKER}: count=${report.actionable.count}`);
+    lines.push(
+      'RESULT: debt — post-cutoff closes without a uat verdict (any tier, needed UAT or not). '
+        + 'This is NOT a violation; the control that blocks is `npm run gate:uat` (see docs/uat-baseline.md).',
+    );
   } else {
     lines.push(
-      `RESULT: 0 actionable violations — QUALIFIED: board read OK, `
+      `RESULT: 0 debt — QUALIFIED: board read OK, `
         + `${report.examined_done_count} done ticket(s) examined, `
-        + `${report.baseline.count} frozen baseline, 0 actionable.`,
+        + `${report.baseline.count} frozen baseline, 0 post-cutoff without a uat verdict.`,
     );
   }
   return lines.join('\n');
 }
 
-/** Exit code for a successfully-computed report (AC6 — see header table). */
-export function exitCodeFor(report) {
-  return report.actionable.count > 0 ? 2 : 0;
+/** Exit code for a successfully-computed report: always 0 (debt is reported, not failed — TASK-249). */
+export function exitCodeFor(_report) {
+  return 0;
 }
 
 export function main(argv = process.argv.slice(2)) {

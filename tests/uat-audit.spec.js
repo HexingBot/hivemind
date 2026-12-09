@@ -96,14 +96,14 @@ describe('AC7 — actionable vs baseline-only reports genuinely differ', () => {
     expect(report.actionable.count).toBe(0);
   });
 
-  it('exitCodeFor distinguishes the two cases (2 vs 0)', () => {
+  it('exitCodeFor is 0 for debt too — the audit is a debt view, only gate:uat blocks (TASK-249)', () => {
     const withActionable = computeUatAuditReport({
       tasks: [doneTask({ key: 'TASK-101', updated_at: '2026-09-10T00:00:00Z' })],
     });
     const withoutActionable = computeUatAuditReport({
       tasks: [doneTask({ key: 'TASK-100', updated_at: '2026-01-01T00:00:00Z' })],
     });
-    expect(exitCodeFor(withActionable)).toBe(2);
+    expect(exitCodeFor(withActionable)).toBe(0);
     expect(exitCodeFor(withoutActionable)).toBe(0);
   });
 });
@@ -208,6 +208,11 @@ function loadAllTasks() {
 // TASK-247: the fast-tier sensor scopes to needsUat (the same union
 // checkUatGuard / bin/ci-uat-gate.js enforce), via computeUatGateReport (which applies it as filterFn). The
 // broad debt view stays in bin/audit-uat.js (see docs/uat-baseline.md).
+// TASK-249 CU4: say WHY each flagged ticket needed UAT. Harm: a red sensor naming only keys sends the reader digging to learn which rule fired.
+function whyNeededUat(task) {
+  return task?.verification_tier === 'uat-only' ? 'uat-only' : 'requires_uat: true';
+}
+
 function sensorActionableKeys(tasks) {
   const report = computeUatGateReport({ tasks });
   return { report, keys: report.actionable.tickets.map((t) => t.key) };
@@ -220,7 +225,7 @@ describe('uat-audit sensor — the real board has zero actionable (post-cutoff) 
       keys,
       `${report.actionable.count} ticket(s) needing UAT closed after ${CUTOFF} are missing a valid uat `
         + `verdict per the current hasRecordedUatVerdict check — see docs/uat-baseline.md: `
-        + JSON.stringify(report.actionable.tickets),
+        + report.actionable.tickets.map((t) => `${t.key} (needed UAT: ${whyNeededUat(loadAllTasks().find((x) => x.key === t.key))})`).join(', '),
     ).toEqual([]);
   });
 
