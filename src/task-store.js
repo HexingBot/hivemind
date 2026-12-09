@@ -1642,12 +1642,11 @@ export class OpenHighFindingError extends Error {
 // existed, but the comment was never genuinely OPENING with a wargaming
 // record, it was talking ABOUT the convention. Anchoring means only a
 // comment that truly starts with the marker is treated as a wargaming
-// record at all; the case/path regexes are then tested against the CAPTURED
+// record at all; the Atacado-line check is then run against the CAPTURED
 // group (the text after the marker) rather than the raw body, so the used
-// capture and the anchor work together. This still does not (and is not
-// meant to) catch a comment that opens with the marker and then explicitly
-// says wargaming was NOT run ("[WARGAMING] NO se corrio...") — full
-// negation-detection is a different, larger problem and out of scope here.
+// capture and the anchor work together. A comment that opens with the marker and says
+// wargaming was NOT run ("[WARGAMING] NO se corrio...") is rejected not by reading its
+// prose (no negation detection, out of scope) but because it lacks the Atacado line (TASK-242).
 const WARGAMING_MARKER_RE = /^\s*\[WARGAMING\]([\s\S]*)/;
 // TASK-242 (CU6) — the PRE-TASK-242 content test (a case word plus a path word), kept ONLY so the advisory
 // audit (src/close-verification.js) judges a ticket closed BEFORE the "Atacado:" line existed by the rule that
@@ -1662,8 +1661,8 @@ function legacyWargamingOk(text) {
 
 /**
  * TASK-234 (WG-H-003/WG-H-004) — throws WargamingRecordError unless the most
- * recent `[WARGAMING]`-marked comment on the task names at least one approved
- * case and at least one path/alternative it attacked. See the module-level
+ * recent `[WARGAMING]`-marked comment on the task carries a valid fixed-form
+ * `Atacado: CU<n> (...)` line (TASK-242). See the module-level
  * comment block above for the full rationale and marker convention.
  */
 function wargamingComments(task) {
@@ -1701,6 +1700,26 @@ export function hasValidWargamingComment(task, { legacyWargaming = false } = {})
   return legacyWargaming ? legacyWargamingOk(text) : checkAtacadoLine(text).ok;
 }
 
+/**
+ * TASK-242 WG-01 — throws WargamingRecordError when the LATEST `[WARGAMING]` comment exists but is invalid. Used by both
+ * close paths (transitionStatus via checkWargamingRecord, and closeTask): an invalid latest record is never skipped in
+ * favour of a valid block 3. No marker at all is NOT an error here (closeTask may still close on a valid block 3).
+ */
+function assertLatestWargamingCommentValid(task, resolvedException) {
+  if (resolvedException) return;
+  const marked = wargamingComments(task);
+  if (marked.length === 0) return;
+  const atacado = checkAtacadoLine(wargamingMarkerCapture(String(marked[marked.length - 1].body || '')));
+  if (atacado.ok) return;
+  throw new WargamingRecordError(
+    `task ${task.key}'s most recent "[WARGAMING]" COMMENT ${ATACADO_REASON_TEXT[atacado.reason]} — TASK-242: a `
+    + 'wargaming record must carry a line of fixed form, `Atacado: CU1 (principal, fallo), CU3 (...)`, naming '
+    + 'the approved case(s) actually attacked (like UAT\'s `Verdict: PASS`). A record that says nothing was '
+    + 'attacked, or has no such line, is not a wargaming record, and a valid closing block 3 does not override it. '
+    + 'Record what was actually attacked, or use the documented `exception: { reason }` escape hatch.',
+  );
+}
+
 function checkWargamingRecord(task, resolvedException) {
   if (resolvedException) return;
   if (task.status === 'done') return;
@@ -1710,7 +1729,7 @@ function checkWargamingRecord(task, resolvedException) {
       `task ${task.key} has no comment carrying a "[WARGAMING]" marker — CLAUDE.md's Workflow step 6 `
       + 'requires the adversarial wargaming pass to run, and its outcome to be recorded, AFTER the review '
       + 'and BEFORE close. Record it via `append_comment` (e.g. author: "orchestrator") with a body starting '
-      + '"[WARGAMING]" that names the attacked case(s) and path(s) before closing — or use the documented '
+      + '"[WARGAMING]" carrying an `Atacado: CU<n> (...)` line naming the attacked case(s) before closing — or use the documented '
       + '`exception: { reason }` escape hatch for a genuine exception.',
     );
   }
@@ -2045,9 +2064,9 @@ const UAT_NOT_REQUESTED_RE = /\bno\s+solicitad\w*|\bsolicitado\s*:?\s*no\b|\bnot
  * close guard applies, rather than a second, independently-drifting copy.
  *
  * `wargamingSatisfiedByComment` (see hasValidWargamingComment) relaxes ONLY
- * the case/path content requirement of block 3 — a ticket that already
+ * the "Atacado:" line requirement of block 3 — a ticket that already
  * recorded its wargaming pass as a separate `[WARGAMING]` comment does not
- * have to repeat the case/path enumeration inside the closing body. The block
+ * have to repeat the Atacado line inside the closing body. The block
  * itself is still required to exist with real content: the delivery is where a
  * reader looks, and "see the other comment" is a pointer, not an absence.
  */
@@ -2066,6 +2085,14 @@ export function findDeliveryBodyProblems(body, { wargamingSatisfiedByComment = f
       continue;
     }
     const text = block.content.join('\n');
+    if (spec.n === 3 && wargamingSatisfiedByComment && !legacyWargaming) {
+      // WG-01(b): a valid [WARGAMING] comment relaxes only a MISSING Atacado line in block 3; a line that is present
+      // and invalid ("Atacado: ninguno", empty, malformed) still rejects the close.
+      const present = checkAtacadoLine(text);
+      if (!present.ok && present.reason !== 'missing') {
+        problems.push(`block "${spec.label}" ${ATACADO_REASON_TEXT[present.reason]} (it overrides nothing: a valid [WARGAMING] comment does not excuse an invalid Atacado line in the closing body)`);
+      }
+    }
     if (spec.n === 3 && !wargamingSatisfiedByComment) {
       if (legacyWargaming && !legacyWargamingOk(text)) {
         // L-1: a close judged by the pre-TASK-242 rule is reported in that rule's own words.
@@ -2813,7 +2840,7 @@ export async function closeTask({
     // TASK-234 (WG-H-001/WG-H-002/WG-H-003) — the closing comment IS the
     // delivery; it must carry docs/PLANTILLA-ENTREGA.md's blocks with real
     // content. A `[WARGAMING]` comment already on the ticket satisfies block
-    // 3's case/path enumeration INSTEAD of the body repeating it (not in
+    // 3's "Atacado:" line INSTEAD of the body repeating it (not in
     // addition to it) — a legitimate close never needs both.
     //
     // WG2-H-01 (wargaming 2026-09-17) — validate the SANITIZED body, i.e.
@@ -2829,6 +2856,9 @@ export async function closeTask({
     // design is now "sanitize once, validate and persist the same value",
     // never "validate raw, then store a different, sanitized value".
     const sanitizedBody = sanitizeCommentBody(comment.body);
+    // TASK-242 WG-01(a): an invalid LATEST [WARGAMING] comment rejects the close on this path too, never skipped
+    // in favour of a valid block 3 (transitionStatus already rejected it; the two paths must agree).
+    assertLatestWargamingCommentValid(task, resolvedException);
     checkDeliveryBody(sanitizedBody, {
       taskKey: key,
       wargamingSatisfiedByComment: hasValidWargamingComment(task),

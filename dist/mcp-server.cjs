@@ -25522,11 +25522,13 @@ var ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
 var ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
 var ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, "i");
 function checkAtacadoLine(text) {
-  const live = blankQuotedAndFencedSpans(String(text || "").normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, ""));
+  const norm = String(text || "").normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, "");
+  const live = blankQuotedAndFencedSpans(norm);
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
     found++;
-    const value = m[1].trim();
+    const start = m.index + m[0].length - m[1].length;
+    const value = norm.slice(start, start + m[1].length).trim();
     if (value === "") return { ok: false, reason: "empty" };
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: "nothing" };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: "no-case" };
@@ -25539,7 +25541,7 @@ var ATACADO_REASON_TEXT = {
   empty: 'has an empty "Atacado:" line',
   nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
   "no-case": 'has an "Atacado:" line naming no approved case (CU<n>)',
-  shape: 'has an "Atacado:" line that is not a list of `CU<n> (what was attacked)` items'
+  shape: 'has an "Atacado:" line that is not exactly a comma-separated list of `CU<n> (what was attacked)` items \u2014 e.g. `Atacado: CU1 (principal, fallo), CU3 (alternativo)`; nothing may sit outside the items, and nested parentheses are not allowed'
 };
 
 // src/task-store.js
@@ -26749,13 +26751,23 @@ function hasValidWargamingComment(task, { legacyWargaming = false } = {}) {
   const text = wargamingMarkerCapture(body);
   return legacyWargaming ? legacyWargamingOk(text) : checkAtacadoLine(text).ok;
 }
+function assertLatestWargamingCommentValid(task, resolvedException) {
+  if (resolvedException) return;
+  const marked = wargamingComments(task);
+  if (marked.length === 0) return;
+  const atacado = checkAtacadoLine(wargamingMarkerCapture(String(marked[marked.length - 1].body || "")));
+  if (atacado.ok) return;
+  throw new WargamingRecordError(
+    `task ${task.key}'s most recent "[WARGAMING]" COMMENT ${ATACADO_REASON_TEXT[atacado.reason]} \u2014 TASK-242: a wargaming record must carry a line of fixed form, \`Atacado: CU1 (principal, fallo), CU3 (...)\`, naming the approved case(s) actually attacked (like UAT's \`Verdict: PASS\`). A record that says nothing was attacked, or has no such line, is not a wargaming record, and a valid closing block 3 does not override it. Record what was actually attacked, or use the documented \`exception: { reason }\` escape hatch.`
+  );
+}
 function checkWargamingRecord(task, resolvedException) {
   if (resolvedException) return;
   if (task.status === "done") return;
   const marked = wargamingComments(task);
   if (marked.length === 0) {
     throw new WargamingRecordError(
-      `task ${task.key} has no comment carrying a "[WARGAMING]" marker \u2014 CLAUDE.md's Workflow step 6 requires the adversarial wargaming pass to run, and its outcome to be recorded, AFTER the review and BEFORE close. Record it via \`append_comment\` (e.g. author: "orchestrator") with a body starting "[WARGAMING]" that names the attacked case(s) and path(s) before closing \u2014 or use the documented \`exception: { reason }\` escape hatch for a genuine exception.`
+      `task ${task.key} has no comment carrying a "[WARGAMING]" marker \u2014 CLAUDE.md's Workflow step 6 requires the adversarial wargaming pass to run, and its outcome to be recorded, AFTER the review and BEFORE close. Record it via \`append_comment\` (e.g. author: "orchestrator") with a body starting "[WARGAMING]" carrying an \`Atacado: CU<n> (...)\` line naming the attacked case(s) before closing \u2014 or use the documented \`exception: { reason }\` escape hatch for a genuine exception.`
     );
   }
   const last = marked[marked.length - 1];
@@ -26864,6 +26876,12 @@ function findDeliveryBodyProblems(body, { wargamingSatisfiedByComment = false, l
       continue;
     }
     const text = block.content.join("\n");
+    if (spec.n === 3 && wargamingSatisfiedByComment && !legacyWargaming) {
+      const present = checkAtacadoLine(text);
+      if (!present.ok && present.reason !== "missing") {
+        problems.push(`block "${spec.label}" ${ATACADO_REASON_TEXT[present.reason]} (it overrides nothing: a valid [WARGAMING] comment does not excuse an invalid Atacado line in the closing body)`);
+      }
+    }
     if (spec.n === 3 && !wargamingSatisfiedByComment) {
       if (legacyWargaming && !legacyWargamingOk(text)) {
         problems.push(`block "${spec.label}" names no approved case (e.g. "CU3") or no attacked path (pre-TASK-242 rule, closes before ${ATACADO_REQUIRED_FROM})`);
@@ -27089,6 +27107,7 @@ async function closeTask({
     }
     if (task.status === "done") return;
     const sanitizedBody = sanitizeCommentBody(comment.body);
+    assertLatestWargamingCommentValid(task, resolvedException);
     checkDeliveryBody(sanitizedBody, {
       taskKey: key,
       wargamingSatisfiedByComment: hasValidWargamingComment(task),
@@ -27920,7 +27939,7 @@ function createServer({
   server.registerTool(
     "close_task",
     {
-      description: "Atomically close a task: transition to done, append the closing comment, and record linked_commits/linked_prs in a single validate-then-write pass (TASK-082). Enforces the uat-only done-guard, the loop-mode close guard, (TASK-163) the loop-mode uat-comment write guard on comment.author, (TASK-188) rejects comment.author 'reviewer', and (TASK-187) requires status 'in_review' plus, for the 'tests-after' tier, a pre-existing reviewer comment and a non-empty linked_commits \u2014 the compliant path is transitioning to 'in_review' when spawning the Reviewer, then append_comment({ author: 'reviewer' }) recording the verdict, THEN close_task. `exception: { reason, author? }` is the documented, auditable escape hatch for a genuine exception (e.g. a won't-do closure) \u2014 never a routine substitute for the compliant path \u2014 it records a separate '[CLOSE-EXCEPTION]'-prefixed comment rather than bypassing silently. (TASK-187 fix round MEDIUM-1) the exception does NOT work for verification_tier 'uat-only': the uat-only done-guard runs BEFORE the exception is considered and is never bypassed by it \u2014 a won't-do uat-only closure still needs its own recognizable 'uat'-authored verdict comment. (TASK-234, WG2-L-07) THREE MORE guards block this call, none of them bypassable except by the same `exception`: comment.body must itself carry the delivery (docs/PLANTILLA-ENTREGA.md's four numbered blocks with real content \u2014 DeliveryBodyError); the ticket must carry a `[WARGAMING] <what was attacked>` comment carrying an `Atacado: CU<n> (...)` line \u2014 missing, empty or `ninguno` is rejected; a hand-written record with the right shape passes, provenance is not provable (TASK-242) \u2014 (OR the closing body's own \"3. WARGAMING\" block does \u2014 WargamingRecordError); and the ticket must carry no unresolved `[FINDING-HIGH: <id>]` marker \u2014 resolve with `[FINDING-RESOLVED: <id>]` or a justified `[FINDING-DEGRADED: <id> \u2014 <reason>]` first (OpenHighFindingError; see agents/reviewer.md for the full marker convention). Every linked_commits sha (existing + incoming) is also resolved against the repository: a sha git confirms does NOT exist BLOCKS the close (LinkedCommitNotFoundError); a sha git could not check at all is recorded on the task as \"unverifiable\" and does NOT block (three-state, never collapsed to a pass/fail binary) \u2014 this is DISTINCT from the best-effort, advisory-only linked_commits_verification reported in the TOOL RESPONSE below, which never blocks and is a separate, response-only echo \u2014 see the TASK-188 hand-off / tasks/schema.json for both.",
+      description: "Atomically close a task: transition to done, append the closing comment, and record linked_commits/linked_prs in a single validate-then-write pass (TASK-082). Enforces the uat-only done-guard, the loop-mode close guard, (TASK-163) the loop-mode uat-comment write guard on comment.author, (TASK-188) rejects comment.author 'reviewer', and (TASK-187) requires status 'in_review' plus, for the 'tests-after' tier, a pre-existing reviewer comment and a non-empty linked_commits \u2014 the compliant path is transitioning to 'in_review' when spawning the Reviewer, then append_comment({ author: 'reviewer' }) recording the verdict, THEN close_task. `exception: { reason, author? }` is the documented, auditable escape hatch for a genuine exception (e.g. a won't-do closure) \u2014 never a routine substitute for the compliant path \u2014 it records a separate '[CLOSE-EXCEPTION]'-prefixed comment rather than bypassing silently. (TASK-187 fix round MEDIUM-1) the exception does NOT work for verification_tier 'uat-only': the uat-only done-guard runs BEFORE the exception is considered and is never bypassed by it \u2014 a won't-do uat-only closure still needs its own recognizable 'uat'-authored verdict comment. (TASK-234, WG2-L-07) THREE MORE guards block this call, none of them bypassable except by the same `exception`: comment.body must itself carry the delivery (docs/PLANTILLA-ENTREGA.md's four numbered blocks with real content \u2014 DeliveryBodyError); the ticket must carry a `[WARGAMING] <what was attacked>` comment carrying an `Atacado: CU<n> (...)` line (OR the closing body's own \"3. WARGAMING\" block does). Missing, empty, `ninguno` or malformed is rejected: an invalid LATEST [WARGAMING] comment is rejected with WargamingRecordError even if block 3 is valid, and an invalid Atacado line inside block 3 is rejected with DeliveryBodyError even if a valid comment exists. A hand-written record with the right shape passes: provenance is not provable (TASK-242); and the ticket must carry no unresolved `[FINDING-HIGH: <id>]` marker \u2014 resolve with `[FINDING-RESOLVED: <id>]` or a justified `[FINDING-DEGRADED: <id> \u2014 <reason>]` first (OpenHighFindingError; see agents/reviewer.md for the full marker convention). Every linked_commits sha (existing + incoming) is also resolved against the repository: a sha git confirms does NOT exist BLOCKS the close (LinkedCommitNotFoundError); a sha git could not check at all is recorded on the task as \"unverifiable\" and does NOT block (three-state, never collapsed to a pass/fail binary) \u2014 this is DISTINCT from the best-effort, advisory-only linked_commits_verification reported in the TOOL RESPONSE below, which never blocks and is a separate, response-only echo \u2014 see the TASK-188 hand-off / tasks/schema.json for both.",
       inputSchema: {
         key: external_exports.string().describe("Task key, e.g. TASK-026"),
         comment: external_exports.object({ author: COMMENT_AUTHOR, body: external_exports.string() }),

@@ -7830,11 +7830,13 @@ var ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
 var ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
 var ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, "i");
 function checkAtacadoLine(text) {
-  const live = blankQuotedAndFencedSpans(String(text || "").normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, ""));
+  const norm = String(text || "").normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, "");
+  const live = blankQuotedAndFencedSpans(norm);
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
     found++;
-    const value = m[1].trim();
+    const start = m.index + m[0].length - m[1].length;
+    const value = norm.slice(start, start + m[1].length).trim();
     if (value === "") return { ok: false, reason: "empty" };
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: "nothing" };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: "no-case" };
@@ -7847,7 +7849,7 @@ var ATACADO_REASON_TEXT = {
   empty: 'has an empty "Atacado:" line',
   nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
   "no-case": 'has an "Atacado:" line naming no approved case (CU<n>)',
-  shape: 'has an "Atacado:" line that is not a list of `CU<n> (what was attacked)` items'
+  shape: 'has an "Atacado:" line that is not exactly a comma-separated list of `CU<n> (what was attacked)` items \u2014 e.g. `Atacado: CU1 (principal, fallo), CU3 (alternativo)`; nothing may sit outside the items, and nested parentheses are not allowed'
 };
 
 // src/task-store.js
@@ -8748,7 +8750,7 @@ function checkWargamingRecord(task, resolvedException) {
   const marked = wargamingComments(task);
   if (marked.length === 0) {
     throw new WargamingRecordError(
-      `task ${task.key} has no comment carrying a "[WARGAMING]" marker \u2014 CLAUDE.md's Workflow step 6 requires the adversarial wargaming pass to run, and its outcome to be recorded, AFTER the review and BEFORE close. Record it via \`append_comment\` (e.g. author: "orchestrator") with a body starting "[WARGAMING]" that names the attacked case(s) and path(s) before closing \u2014 or use the documented \`exception: { reason }\` escape hatch for a genuine exception.`
+      `task ${task.key} has no comment carrying a "[WARGAMING]" marker \u2014 CLAUDE.md's Workflow step 6 requires the adversarial wargaming pass to run, and its outcome to be recorded, AFTER the review and BEFORE close. Record it via \`append_comment\` (e.g. author: "orchestrator") with a body starting "[WARGAMING]" carrying an \`Atacado: CU<n> (...)\` line naming the attacked case(s) before closing \u2014 or use the documented \`exception: { reason }\` escape hatch for a genuine exception.`
     );
   }
   const last = marked[marked.length - 1];

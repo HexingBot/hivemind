@@ -61,7 +61,7 @@ was caught by the suite. This section is the highest-yield part of the checklist
       implementation; a ticket with no such list, or no record of the approval, is a finding — the
       wargaming pass has nothing to verify the finished change against.
 - [ ] **Do NOT check that a wargaming record exists (TASK-231)** — you run BEFORE the wargaming, so its
-      absence is not judgeable in your single pass. The close guard (`checkWargamingRecord`, requiring the
+      absence is not judgeable in your single pass. The close guard (`checkWargamingRecord` on `transitionStatus` and the latest-record check in `closeTask`, requiring the
       fixed-form `Atacado: CU<n> (...)` line, TASK-242) enforces it after the wargaming. A green review is not the
       verification of record; the adversarial pass is.
 - [ ] **Confirm the affected e2e specs were named at hand-off and run at the wargaming step** — not

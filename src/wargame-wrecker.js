@@ -210,6 +210,16 @@ function ticketHistory(comments) {
   return { opened: st.opened, resolved: st.resolved, degraded: st.degraded, all: new Set([...st.opened, ...st.closed]) };
 }
 
+// TASK-242 WG-05: a CU-shaped id (`CU 1`, `CU-1`, `cu1`, `CU01`) becomes `CU<n>`, the only form the close guard's Atacado line accepts.
+// An id that cannot become CU<n> (`UC-1`, `X`) fails LOUDLY instead of printing a record that will not close.
+function cuId(raw) {
+  const m = /^\s*cu[\s_-]*0*(\d+)\s*$/i.exec(String(raw ?? ''));
+  if (!m || Number(m[1]) === 0) {
+    throw new Error(`buildWreckerRecord: case id "${tok(raw)}" is not an approved-case id (CU<n>) — name the case CU<n> (or map it with case_map), otherwise the record's Atacado line cannot pass the close guard`);
+  }
+  return `CU${Number(m[1])}`;
+}
+
 // CU ids compare with leading zeros normalized (CU07 == CU7), everywhere.
 function normCu(x) {
   return tok(x).toUpperCase().replace(/^CU0+(\d)/, 'CU$1');
@@ -234,7 +244,8 @@ export function approvedFromAcceptanceCriteria(acs) {
 
 export function buildWreckerRecord(input, { comments, ticketApproved } = {}) {
   if (input && (input.engine === 'wrecker' || input.error || Array.isArray(input.specs))) input = fromSkill(input);
-  const { cases, not_attacked = [], header = null, approved } = input ?? {};
+  const { cases, not_attacked = [], header: rawHeader = null, approved } = input ?? {};
+  const header = rawHeader == null ? null : oneLine(rawHeader); // WG-06: no raw newline can forge an Atacado line
   const hist = ticketHistory(comments);
   let approvedList = Array.isArray(approved) ? [...new Set(approved.map((x) => normCu(x)))] : null;
   if (Array.isArray(ticketApproved)) {
@@ -267,7 +278,7 @@ export function buildWreckerRecord(input, { comments, ticketApproved } = {}) {
 
   for (const c of cases) {
     if (!c.case) throw new Error('buildWreckerRecord: every case needs a "case" id (e.g. CU1)');
-    const caseId = tok(c.case);
+    const caseId = cuId(c.case);
     const lint = c.lint;
     const src = FROM_SKILL.get(c); // 'skill' | 'resumed' | undefined
     if (!src && (!lint || typeof lint !== 'object' || !Array.isArray(lint.findings) || lint.findings.length > 0
@@ -389,7 +400,7 @@ export function buildWreckerRecord(input, { comments, ticketApproved } = {}) {
   }
 
   const high = highMarkers.length;
-  const attackedIds = new Set(cases.map((x) => normCu(x.case)));
+  const attackedIds = new Set(cases.map((x) => normCu(cuId(x.case))));
   let approvedNote;
   if (approvedList && approvedList.length > 0) {
     const have = new Set(notAttacked.map((n) => normCu(String(n).split(/[ (]/)[0])));

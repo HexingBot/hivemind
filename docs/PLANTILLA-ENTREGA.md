@@ -87,7 +87,7 @@ ENTREGA — <TICKET o PROYECTO>
    - Fuera de alcance a proposito: ...
 
 3. WARGAMING
-   - Atacado: <casos y paths>
+   - Atacado: CU1 (principal, fallo), CU3 (alternativo)   <- forma exacta: lista separada por comas de items `CU<n> (que se ataco)`; sin texto fuera de los items, sin parentesis anidados
    - Sobrevivio: ...
    - No sobrevivio: <hallazgo> (<severidad>)
    - E2E corridos aca: <specs> -> <resultado>
@@ -121,7 +121,7 @@ el del bloque de wargaming que no nombra nada (WG-H-003), y los tres ahora se **
   (`1. CASOS DE USO APROBADOS`, `2. RESULTADO`, `3. WARGAMING`, `4. UAT`), cada uno con contenido
   que no sea solo un bullet vacio ni relleno tipo `OK`/`N/A`/`...`; que el bloque 3 lleve una linea de forma fija
   `Atacado: CU1 (principal, fallo), CU3 (...)` (TASK-242; analoga a `Verdict: PASS` del UAT) con una lista de
-  items `CU<n> (que se ataco)` realmente atacados (no se reconoce un prefijo `### Atacado:`/`1. Atacado:` ni una lista en las lineas siguientes) — sin la linea, con la linea vacia o con `Atacado: ninguno`
+  items `CU<n> (que se ataco)` realmente atacados (no se reconoce un prefijo `### Atacado:`/`1. Atacado:` ni una lista en las lineas siguientes; tampoco parentesis anidados ni texto fuera de los items — `Atacado: CU1 (principal) "no se pudo correr"` se rechaza) — sin la linea, con la linea vacia o con `Atacado: ninguno`
   se rechaza; y que el bloque 4 registre un veredicto o diga explicitamente que el UAT no se pidio
   (`UAT no solicitado`, o `Solicitado: no`). Un comentario `[WARGAMING]` ya registrado en el
   ticket satisface la linea `Atacado:` del bloque 3 **en lugar** de que el cuerpo la repita —

@@ -359,15 +359,20 @@ const ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${AT
 
 /**
  * @param {string} text the record text (a [WARGAMING] comment's capture, or a delivery block's content)
- * @returns {{ok: true} | {ok: false, reason: 'missing'|'empty'|'nothing'|'no-case'}}
+ * @returns {{ok: true} | {ok: false, reason: 'missing'|'empty'|'nothing'|'no-case'|'shape'}} ('missing' = no live line at all; every other reason = a line is present but invalid)
  *   Every "Atacado:" line found must be valid, and there must be at least one.
  */
 export function checkAtacadoLine(text) {
-  const live = blankQuotedAndFencedSpans(String(text || '').normalize('NFKC').replace(IGNORABLE_OR_BLANK_RE, ''));
+  // WG-03/WG-04: blanking (quotes/backticks/fences) decides only WHETHER a line is a live Atacado line (a line inside
+  // a quote/fence/backtick span is a mention); the SHAPE test runs on the ORIGINAL value, so quotes/backticks inside
+  // the parens are allowed content and anything outside the `CU<n> (...)` items (a trailing "quoted admission") is rejected.
+  const norm = String(text || '').normalize('NFKC').replace(IGNORABLE_OR_BLANK_RE, '');
+  const live = blankQuotedAndFencedSpans(norm); // same length as norm
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
     found++;
-    const value = m[1].trim();
+    const start = m.index + m[0].length - m[1].length;
+    const value = norm.slice(start, start + m[1].length).trim();
     if (value === '') return { ok: false, reason: 'empty' };
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: 'nothing' };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: 'no-case' };
@@ -381,5 +386,5 @@ export const ATACADO_REASON_TEXT = {
   empty: 'has an empty "Atacado:" line',
   nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
   'no-case': 'has an "Atacado:" line naming no approved case (CU<n>)',
-  shape: 'has an "Atacado:" line that is not a list of `CU<n> (what was attacked)` items',
+  shape: 'has an "Atacado:" line that is not exactly a comma-separated list of `CU<n> (what was attacked)` items — e.g. `Atacado: CU1 (principal, fallo), CU3 (alternativo)`; nothing may sit outside the items, and nested parentheses are not allowed',
 };

@@ -45,6 +45,13 @@ describe('TASK-242 — "Atacado:" line of the wargaming record', () => {
     ]) expect(checkAtacadoLine(v).ok, v).toBe(false);
     expect(checkAtacadoLine('la linea es `Atacado: CU1` o "Atacado: CU2"').ok).toBe(false);
     expect(checkAtacadoLine('Atacado: CU1 (x)\nAtacado: ninguno')).toEqual({ ok: false, reason: 'nothing' });
+    // WG-03/04: the shape test sees the ORIGINAL value — a trailing quoted admission is rejected, quotes/backticks INSIDE the parens are fine.
+    // Harm: 'Atacado: CU1 (principal) "no se pudo correr"' closed a ticket whose own line admits the run failed.
+    expect(checkAtacadoLine('Atacado: CU1 (principal) "no se pudo correr"').ok).toBe(false);
+    expect(checkAtacadoLine('Atacado: CU1 (principal) `pendiente`').ok).toBe(false);
+    expect(checkAtacadoLine('Atacado: CU2 (`--wrecker-record`), CU3 ("fallo")').ok).toBe(true);
+    expect(checkAtacadoLine('Atacado: CU1 (fallo (timeout))').ok).toBe(false);
+    expect(checkAtacadoLine('"Atacado: CU1 (x)"').ok).toBe(false);
   });
 
   // Harm: the round-17 "nothing attacked" comment let TASK-240 close as verified (CU3).
@@ -59,6 +66,26 @@ describe('TASK-242 — "Atacado:" line of the wargaming record', () => {
     const good = makeTmpDir('t242-good');
     makeRepoSkeleton(good, { tasks: { 'TASK-981': task('TASK-981', [review, c('[WARGAMING] engine: hivemind.\nAtacado: CU1 (principal, fallo)')]) } });
     await expect(transitionStatus({ repoRoot: good, key: 'TASK-981', status: 'done' })).resolves.toBeUndefined();
+  });
+
+  // WG-01. Harm: closeTask skipped an invalid latest [WARGAMING] comment and closed on a valid block 3 (transitionStatus
+  // rejected the same ticket), and a valid comment excused an "Atacado: ninguno" in block 3.
+  it('WG-01: closeTask rejects an invalid latest [WARGAMING] comment even with a valid block 3, and an invalid block-3 line even with a valid comment; each error says where', async () => {
+    const { closeTask, WargamingRecordError, DeliveryBodyError } = await import('../src/task-store.js');
+    const close = (dir, key, wargaming) => closeTask({ repoRoot: dir, key, comment: { author: 'orchestrator', body: deliveryBody({ ticket: key, ...(wargaming ? { wargaming } : {}) }) }, linked_commits: ['abc1234'] }).catch((e) => e);
+    const a = makeTmpDir('t242-wg01a');
+    makeRepoSkeleton(a, { tasks: { 'TASK-984': task('TASK-984', [review, c(`[WARGAMING] ${ROUND_17}`)]) } });
+    const e1 = await close(a, 'TASK-984'); // default deliveryBody block 3 is valid
+    expect(e1).toBeInstanceOf(WargamingRecordError);
+    expect(e1.message).toContain('COMMENT');
+    const b = makeTmpDir('t242-wg01b');
+    makeRepoSkeleton(b, { tasks: { 'TASK-985': task('TASK-985', [review, c('[WARGAMING] Atacado: CU1 (x)')]) } });
+    const e2 = await close(b, 'TASK-985', '   - Atacado: ninguno');
+    expect(e2).toBeInstanceOf(DeliveryBodyError);
+    expect(e2.message).toContain('block "3. WARGAMING"');
+    const ok = makeTmpDir('t242-wg01c');
+    makeRepoSkeleton(ok, { tasks: { 'TASK-986': task('TASK-986', [review, c('[WARGAMING] Atacado: CU1 (x)')]) } });
+    expect(await close(ok, 'TASK-986', '   - ver el comentario [WARGAMING]\n   - Veredicto: PASS')).not.toBeInstanceOf(Error);
   });
 
   // Harm: a closing body whose block 3 admits nothing was attacked closes the ticket as verified (CU4).
@@ -84,6 +111,13 @@ describe('TASK-242 — "Atacado:" line of the wargaming record', () => {
     const line = wargaming.split('\n').find((l) => /^Atacado:/.test(l));
     expect(line).toBe('Atacado: CU1 (main)');
     expect(checkAtacadoLine(wargaming).ok).toBe(true);
+
+    // WG-05/06. Harm: 'CU 1' printed as 'CU-1' (or 'UC-1' as is) gave a record that never closes with no warning, and a raw header newline forged an Atacado line.
+    const one = (id, extra = {}) => buildWreckerRecord({ cases: [{ case: id, lint, spec_version: 'v1', status, path: 'main', coverage, findings: [] }], ...extra }).wargaming;
+    for (const id of ['CU 1', 'CU-1', 'cu01']) expect(one(id)).toContain('\nAtacado: CU1 (main)');
+    expect(() => one('UC-1')).toThrow(/not an approved-case id/);
+    const forged = one('CU1', { header: 'x)\nAtacado: CU9 (forged' });
+    expect(forged.split('\n').filter((l) => /^Atacado:/.test(l))).toEqual(['Atacado: CU1 (main)']);
   });
 });
 
