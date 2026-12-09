@@ -106,7 +106,10 @@ function fromSkill(out) {
   const resumed = out.resumed && typeof out.resumed === 'object' ? out.resumed : {};
   const usedResumed = new Set();
   for (const sp of out.specs) {
-    const label = String(map[sp.uc] ?? sp.uc ?? '');
+    let label = String(map[sp.uc] ?? sp.uc ?? '');
+    // L-8: a CU-shaped case_map value (`CU 1`, `cu01`) is normalized to CU<n> like the direct path; non-CU ids stay loud below.
+    const mapped = /^\s*cu[\s_-]*0*(\d+)\s*$/i.exec(label);
+    if (mapped && Number(mapped[1]) > 0) label = `CU${Number(mapped[1])}`;
     if (!/^CU\d+$/.test(label)) {
       throw new Error(`buildWreckerRecord: use case "${tok(sp.uc)}" is not named CU<n> - name the approved cases CU<n> when calling /wrecker:wargame or add case_map (e.g. {"UC-1":"CU1"})`);
     }

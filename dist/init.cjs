@@ -9356,6 +9356,8 @@ function collectFindingMarkerState(comments) {
   }
   return { opened, closed, resolved, degraded, malformed };
 }
+var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
+var ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, "i");
 var ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
 var ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, "i");
 
@@ -9401,7 +9403,9 @@ function fromSkill(out) {
   const resumed = out.resumed && typeof out.resumed === "object" ? out.resumed : {};
   const usedResumed = /* @__PURE__ */ new Set();
   for (const sp of out.specs) {
-    const label = String(map[sp.uc] ?? sp.uc ?? "");
+    let label = String(map[sp.uc] ?? sp.uc ?? "");
+    const mapped = /^\s*cu[\s_-]*0*(\d+)\s*$/i.exec(label);
+    if (mapped && Number(mapped[1]) > 0) label = `CU${Number(mapped[1])}`;
     if (!/^CU\d+$/.test(label)) {
       throw new Error(`buildWreckerRecord: use case "${tok(sp.uc)}" is not named CU<n> - name the approved cases CU<n> when calling /wrecker:wargame or add case_map (e.g. {"UC-1":"CU1"})`);
     }

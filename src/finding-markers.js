@@ -348,6 +348,7 @@ export function collectFindingMarkerState(comments) {
 // NOT recognised (L-2): write the line as `Atacado: CU1 (...), CU2 (...)`.
 // Quoted, backticked and fenced mentions do not count (same blanking as the finding markers).
 const ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
+const ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, 'i'); // single-line, anchored, applied to the ORIGINAL line
 const ATACADO_NOTHING_RE = /^[\s(]*(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
 const ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
 // R-1 (review of TASK-242): the field is FIXED-FORM BY SHAPE, not by negation detection. The whole trimmed value
@@ -371,8 +372,13 @@ export function checkAtacadoLine(text) {
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
     found++;
-    const start = m.index + m[0].length - m[1].length;
-    const value = norm.slice(start, start + m[1].length).trim();
+    // R-3: the blanked match only says the line is LIVE. Re-match the label on the whole ORIGINAL span: a quote/fence/
+    // backtick before the label or right after the colon ("no se corrio" Atacado: CU1 (x) / Atacado: `nada` CU1 (x)) fails
+    // the anchored label regex, and a span that crosses a line break (multi-line fence inside the parens, L-7) is not one line.
+    const orig = norm.slice(m.index, m.index + m[0].length);
+    const om = /[\n\r\u2028\u2029\u0085\u000B\u000C]/.test(orig) ? null : ATACADO_ORIG_RE.exec(orig);
+    if (!om) return { ok: false, reason: 'shape' };
+    const value = om[1].trim();
     if (value === '') return { ok: false, reason: 'empty' };
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: 'nothing' };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: 'no-case' };

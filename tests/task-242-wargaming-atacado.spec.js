@@ -52,6 +52,11 @@ describe('TASK-242 — "Atacado:" line of the wargaming record', () => {
     expect(checkAtacadoLine('Atacado: CU2 (`--wrecker-record`), CU3 ("fallo")').ok).toBe(true);
     expect(checkAtacadoLine('Atacado: CU1 (fallo (timeout))').ok).toBe(false);
     expect(checkAtacadoLine('"Atacado: CU1 (x)"').ok).toBe(false);
+    // R-3/L-7. Harm: a quoted/fenced admission placed BEFORE the label or right after the colon was blanked away and the line passed.
+    for (const v of ['Atacado: "ninguno, no se pudo correr nada" CU1 (x)', '"no se corrio nada." Atacado: CU1 (x)',
+      'Atacado: `pendiente; nada corrio` CU1 (x)', 'Atacado: ```no se corrio``` CU1 (x)',
+      'Atacado: ```\nno se corrio\n``` CU1 (x)', 'Atacado: CU1 (a ```\nnada\n``` b)']) expect(checkAtacadoLine(v).ok, v).toBe(false);
+    expect(checkAtacadoLine('Atacado: CU3 ("nada atacado")').ok).toBe(true);
   });
 
   // Harm: the round-17 "nothing attacked" comment let TASK-240 close as verified (CU3).

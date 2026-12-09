@@ -25517,6 +25517,7 @@ function collectFindingMarkerState(comments) {
   return { opened, closed, resolved, degraded, malformed };
 }
 var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
+var ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, "i");
 var ATACADO_NOTHING_RE = /^[\s(]*(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
 var ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
 var ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
@@ -25527,8 +25528,10 @@ function checkAtacadoLine(text) {
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
     found++;
-    const start = m.index + m[0].length - m[1].length;
-    const value = norm.slice(start, start + m[1].length).trim();
+    const orig = norm.slice(m.index, m.index + m[0].length);
+    const om = /[\n\r\u2028\u2029\u0085\u000B\u000C]/.test(orig) ? null : ATACADO_ORIG_RE.exec(orig);
+    if (!om) return { ok: false, reason: "shape" };
+    const value = om[1].trim();
     if (value === "") return { ok: false, reason: "empty" };
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: "nothing" };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: "no-case" };
