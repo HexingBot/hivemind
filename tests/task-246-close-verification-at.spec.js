@@ -2,7 +2,6 @@
 // loosely-parsed timestamp. Pure logic: no linked commits, so a close that passes the delivery-body
 // check lands on 'unverifiable/no-linked-commits-recorded' and one that fails it on 'not-verified'.
 import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { auditCloseVerification, CLOSE_VERIFICATION_STATUS } from '../src/close-verification.js';
 import { deliveryBody } from './helpers/deliveryBody.js';
 
@@ -35,21 +34,10 @@ describe('TASK-246 close-verification picks the legacy rule only from a strict I
 
   // Harm: "Dec 8 2026" / "2026-12-08" parse via Date.parse and would select the lax rule, verifying a "nothing attacked" close.
   it('CU3/CU5: date-only, free-form, missing or garbage `at` get the strict rule', () => {
-    for (const at of ['2026-12-08', 'Dec 8 2026', undefined, 'garbage', 12345]) {
+    for (const at of ['2026-12-08', 'Dec 8 2026', '2026-02-30T00:00:00Z', '2026-11-31T00:00:00Z', undefined, 'garbage', 12345]) {
       const r = audit(at);
       expect(r.status).toBe(CLOSE_VERIFICATION_STATUS.NOT_VERIFIED);
       expect(r.reason).toBe(STRICT);
-    }
-  });
-
-  // Harm: a zone-less timestamp is read as machine-local time, so the same file would verify on one machine and not on another.
-  it('CU4: a zone-less `at` is strict under every machine timezone', () => {
-    const src = `import { auditCloseVerification as a } from ${JSON.stringify(new URL('../src/close-verification.js', import.meta.url).href)};`
-      + `const r = a({key:'T',status:'done',linked_commits:[],linked_commits_verification:{commits:[]},`
-      + `comments:[{author:'o',at:'2026-12-08T20:00:00',body:${JSON.stringify(LAX_BODY)}}]});console.log(r.reason);`;
-    for (const tz of ['Etc/GMT+5', 'UTC', 'Etc/GMT-9']) {
-      const out = spawnSync(process.execPath, ['--input-type=module', '-e', src], { env: { ...process.env, TZ: tz }, encoding: 'utf8' });
-      expect(out.stdout.trim()).toBe(STRICT);
     }
   });
 

@@ -69,6 +69,10 @@ const CLOSE_EXCEPTION_MARKER = '[CLOSE-EXCEPTION]';
 const STRICT_ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 function strictInstantMs(v) {
   if (typeof v !== 'string' || !STRICT_ISO_INSTANT.test(v)) return NaN;
+  // V8 rolls 2026-02-30 over to 03-02: require the calendar date to survive a round trip.
+  const [y, m, d] = v.slice(0, 10).split('-').map(Number);
+  const cal = new Date(Date.UTC(y, m - 1, d));
+  if (cal.getUTCFullYear() !== y || cal.getUTCMonth() !== m - 1 || cal.getUTCDate() !== d) return NaN;
   return Date.parse(v);
 }
 
