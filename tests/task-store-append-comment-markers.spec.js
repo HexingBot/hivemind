@@ -1,0 +1,124 @@
+// tests/task-store-append-comment-markers.spec.js
+// TASK-250 — append_comment (appendComment) refuses a finding marker the close guard would later reject
+// or silently ignore. Cases CU1-CU8 are the human-approved list of TASK-250.
+import { describe, it, expect, afterAll } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { makeRepoSkeleton } from './helpers/fixtures.js';
+import { makeTmpDir, cleanupAll } from './helpers/tmpRepo.js';
+import { wargamingComment } from './helpers/deliveryBody.js';
+import { appendComment, transitionStatus, MalformedFindingMarkerError } from '../src/task-store.js';
+
+afterAll(cleanupAll);
+
+const KEY = 'TASK-950';
+const fileOf = (dir) => join(dir, 'tasks', `${KEY}.json`);
+
+function makeRepo(name, comments = [], status = 'in_review') {
+  const dir = makeTmpDir(name);
+  makeRepoSkeleton(dir, {
+    tasks: {
+      [KEY]: {
+        key: KEY, title: 'Fixture', description: 'TASK-250 fixture', acceptance_criteria: ['x'],
+        status, priority: 'medium', labels: [], assignee: null, depends_on: [],
+        linked_commits: ['abc1234'], linked_prs: [], comments,
+        created_at: '2026-07-01T00:00:00Z', updated_at: '2026-07-01T00:00:00Z', jira_key: null,
+        verification_tier: 'tests-after',
+      },
+    },
+  });
+  return dir;
+}
+
+const append = (dir, body) => appendComment({ repoRoot: dir, key: KEY, author: 'orchestrator', body });
+
+async function rejected(dir, body) {
+  const before = readFileSync(fileOf(dir), 'utf8');
+  let caught;
+  try { await append(dir, body); } catch (e) { caught = e; }
+  expect(caught).toBeInstanceOf(MalformedFindingMarkerError);
+  expect(caught.code).toBe('E_MALFORMED_FINDING_MARKER');
+  expect(readFileSync(fileOf(dir), 'utf8'), 'a rejected comment must leave the ticket byte-identical').toBe(before);
+  return caught;
+}
+
+// What the close guard says about a ticket whose only marker comment is `body` (seeded directly).
+async function closeVerdict(body) {
+  const dir = makeRepo('t250-close', [
+    { author: 'reviewer', at: '2026-09-17T00:00:00Z', body: 'APPROVE.' },
+    wargamingComment(),
+    { author: 'orchestrator', at: '2026-09-17T00:01:00Z', body },
+  ]);
+  try { await transitionStatus({ repoRoot: dir, key: KEY, status: 'done' }); return null; } catch (e) { return e; }
+}
+
+const DEGRADED_732 = `[FINDING-DEGRADED: WG-2 — ${'x'.repeat(732)}]`;
+const NO_SEP = '[FINDING-DEGRADED: WG-2 falso positivo]';
+
+describe('TASK-250 — appendComment judges finding markers at write time', () => {
+  it('CU1 — valid HIGH then valid DEGRADED are accepted and the close guard counts it closed', async () => {
+    // HARM: over-eager rejection would block legitimate triage and make findings impossible to close.
+    const dir = makeRepo('t250-cu1');
+    await append(dir, '[FINDING-HIGH: WG-1] x');
+    await append(dir, '[FINDING-DEGRADED: WG-1 — falso positivo medido]');
+    expect(JSON.parse(readFileSync(fileOf(dir), 'utf8')).comments).toHaveLength(2);
+    const err = await closeVerdict('[FINDING-HIGH: WG-1] x\n[FINDING-DEGRADED: WG-1 — falso positivo medido]');
+    expect(err, 'a HIGH closed by a justified DEGRADED must let the ticket close').toBeNull();
+  });
+
+  it('CU2 — a DEGRADED whose "]" is past the 500 cap is rejected, ticket untouched, message names cap and max justification', async () => {
+    // HARM: prevents a comment the close guard will later reject from being persisted (TASK-248 became uncloseable without a hand edit).
+    const dir = makeRepo('t250-cu2');
+    const err = await rejected(dir, DEGRADED_732);
+    expect(err.message).toContain('500');
+    expect(err.message).toMatch(/justificación admite como máximo ~49\d/);
+    expect(err.message).not.toContain('id inválido');
+  });
+
+  it('CU3 — a DEGRADED with no separator is rejected with cause "falta el separador"', async () => {
+    // HARM: a separator-less DEGRADED is silently ignored at close, so the HIGH stays open while the writer believes it was downgraded.
+    const err = await rejected(makeRepo('t250-cu3'), NO_SEP);
+    expect(err.message).toContain('falta el separador');
+  });
+
+  it('CU4 — a 250-char id, or an id with spaces (HIGH and RESOLVED), is rejected with cause "id inválido"', async () => {
+    // HARM: an unparseable id can never be matched by a resolution, leaving the ticket permanently blocked.
+    for (const body of [`[FINDING-HIGH: ${'a'.repeat(250)}]`, '[FINDING-HIGH: id con espacios] x', '[FINDING-RESOLVED: id con espacios]']) {
+      const err = await rejected(makeRepo('t250-cu4'), body);
+      expect(err.message).toContain('id inválido');
+    }
+  });
+
+  it('CU5 — markers quoted in backticks, double quotes or a fenced block are accepted silently', async () => {
+    // HARM: rejecting a mere MENTION of the convention would stop agents documenting it (the close guard ignores mentions too).
+    const dir = makeRepo('t250-cu5');
+    for (const body of [`usá \`${NO_SEP}\``, `escribí "${DEGRADED_732}" así no`, `\`\`\`\n${NO_SEP}\n[FINDING-HIGH: a b]\n\`\`\``]) {
+      await append(dir, body);
+    }
+    expect(JSON.parse(readFileSync(fileOf(dir), 'utf8')).comments).toHaveLength(3);
+  });
+
+  it('CU6 — an old malformed marker already on the ticket does not block a marker-free new comment', async () => {
+    // HARM: judging the whole history would make a ticket with one old bad marker refuse every further comment, even the fix.
+    const dir = makeRepo('t250-cu6', [{ author: 'orchestrator', at: '2026-09-17T00:01:00Z', body: DEGRADED_732 }]);
+    await append(dir, 'comentario limpio, sin marcadores');
+    expect(JSON.parse(readFileSync(fileOf(dir), 'utf8')).comments).toHaveLength(2);
+  });
+
+  it('CU7 — for CU2-CU4 the write-time verdict matches the close guard (same parser, same malformed verdict)', async () => {
+    // HARM: two diverging detectors would let write accept what close rejects (the TASK-248 failure) or the reverse.
+    for (const body of [DEGRADED_732, `[FINDING-HIGH: ${'a'.repeat(250)}]`, '[FINDING-RESOLVED: id con espacios]']) {
+      await rejected(makeRepo('t250-cu7'), body);
+      expect(await closeVerdict(body)).toBeInstanceOf(MalformedFindingMarkerError);
+    }
+  });
+
+  it('CU8 — close_task names the cap, not an invalid id, for a cap-overflow marker', async () => {
+    // HARM: a false cause ("id inválido / máx 40" for a valid 4-char id) sends the fixer to the wrong place.
+    const err = await closeVerdict(DEGRADED_732);
+    expect(err).toBeInstanceOf(MalformedFindingMarkerError);
+    expect(err.message).toContain('scan cap de 500');
+    expect(err.message).not.toContain('id inválido');
+  });
+});

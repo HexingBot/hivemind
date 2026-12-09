@@ -97,7 +97,7 @@
 // to update — grepped at TASK-235 time; only this module's own header carried
 // the retired assumption.)
 
-import { collectFindingMarkerState, FINDING_ID_MAX_LEN, IGNORABLE_OR_BLANK_RE, checkAtacadoLine, ATACADO_REASON_TEXT } from './finding-markers.js';
+import { collectFindingMarkerState, describeDegradedWithoutSeparator, FINDING_ID_MAX_LEN, IGNORABLE_OR_BLANK_RE, checkAtacadoLine, ATACADO_REASON_TEXT } from './finding-markers.js';
 import {
   readFile, readdir, unlink,
 } from 'node:fs/promises';
@@ -1818,9 +1818,9 @@ function checkNoOpenHighFindings(task, resolvedException) {
 
   if (malformed.length > 0) {
     throw new MalformedFindingMarkerError(
-      `task ${task.key} has ${malformed.length} finding marker(s) that could not be parsed as a valid id `
-      + `(no spaces/newlines, at most ${FINDING_ID_MAX_LEN} chars): ${malformed.join('; ')} — this is `
-      + 'distinct from "no open findings" (TASK-238/AC4): fix the marker\'s id (or rewrite the surrounding '
+      `task ${task.key} has ${malformed.length} finding marker(s) that could not be parsed: `
+      + `${malformed.join('; ')} — this is `
+      + 'distinct from "no open findings" (TASK-238/AC4): fix the marker (or rewrite the surrounding '
       + 'prose so it does not open with the literal marker syntax) before closing, so it is never silently '
       + 'dropped nor silently counted as an opened/resolved finding.',
     );
@@ -2705,13 +2705,24 @@ export async function appendComment({
   // TASK-235 — see transitionStatus's matching comment: the full
   // read-mutate-write critical section runs under withTasksLock, not just
   // the write.
+  // TASK-250 — judge ONLY the new (sanitized) comment with the close guard's own parser, and refuse to
+  // persist a marker the close guard will later reject or silently ignore (TASK-248 became
+  // uncloseable without a hand edit after a 732-char DEGRADED was accepted here). Nothing is written.
+  const sanitizedBody = sanitizeCommentBody(body);
+  const { malformed: badMarkers, degradedWithoutSeparator } = collectFindingMarkerState([{ body: sanitizedBody }]);
+  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0) {
+    throw new MalformedFindingMarkerError(
+      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator)].join('; ')} `
+      + '— the close guard would reject or ignore this marker (TASK-250). Fix it and append again.',
+    );
+  }
   await withTasksLock(repoRoot, async () => {
     const allTasks = await readAllTasks(repoRoot);
     const task = allTasks.find((t) => t.key === key);
     if (!task) throw new Error(`unknown task key: ${key}`);
 
     const stamp = now();
-    const comment = { author, at: stamp, body: sanitizeCommentBody(body) };
+    const comment = { author, at: stamp, body: sanitizedBody };
     task.comments = Array.isArray(task.comments) ? [...task.comments, comment] : [comment];
     task.updated_at = stamp;
 

@@ -639,7 +639,13 @@ export function createServer({
         + 'thing in the body, and carry a line `Atacado: CU1 (principal, fallo), ...` naming the attacked cases — TASK-242), `[FINDING-HIGH: '
         + '<id>] <text>` to open a HIGH finding, `[FINDING-RESOLVED: <id>]` '
         + 'to close it, `[FINDING-DEGRADED: <id> — <justification>]` to '
-        + 'close it via a justified downgrade — see close_task\'s '
+        + 'close it via a justified downgrade. TASK-250: a marker the close '
+        + 'guard would reject or ignore is REJECTED here with '
+        + 'E_MALFORMED_FINDING_MARKER and nothing is written — an id with '
+        + 'spaces or over 40 chars, a "]" past the scan cap (200 for HIGH/'
+        + 'RESOLVED; 500 for DEGRADED counting id + separator + justification), '
+        + 'or a DEGRADED with no separator. Marker mentions in backticks, '
+        + 'double quotes or fenced blocks are not judged. See close_task\'s '
         + 'description and agents/reviewer.md for what reads each marker.',
       inputSchema: {
         key: z.string().describe('Task key, e.g. TASK-026'),

@@ -279,13 +279,22 @@ export function collectFindingMarkerState(comments) {
   // kept so the thrown message names what could not be parsed, not just
   // that something couldn't.
   const malformed = [];
+  // TASK-250 — structured twin of `malformed` ({ marker, cause: 'id'|'cap', ... }) so a caller can
+  // name the REAL cause (an over-long bracket is not an "invalid id"), plus the DEGRADED markers
+  // the close guard silently ignores for lack of a separator. Same parse, no second regex.
+  const malformedDetails = [];
+  const degradedWithoutSeparator = [];
+  const addMalformed = (detail) => {
+    malformedDetails.push(detail);
+    malformed.push(describeMalformed(detail));
+  };
 
   for (const m of allText.matchAll(FINDING_HIGH_RE)) {
     const raw = m[1];
     if (isValidFindingId(raw)) {
       opened.add(normalizeFindingId(raw));
     } else {
-      malformed.push(`FINDING-HIGH: "${truncatePreview(raw)}"`);
+      addMalformed({ marker: 'FINDING-HIGH', cause: 'id', preview: truncatePreview(raw) });
     }
   }
   for (const m of allText.matchAll(FINDING_RESOLVED_RE)) {
@@ -294,16 +303,19 @@ export function collectFindingMarkerState(comments) {
       closed.add(normalizeFindingId(raw));
       resolved.add(normalizeFindingId(raw));
     } else {
-      malformed.push(`FINDING-RESOLVED: "${truncatePreview(raw)}"`);
+      addMalformed({ marker: 'FINDING-RESOLVED', cause: 'id', preview: truncatePreview(raw) });
     }
   }
   for (const m of allText.matchAll(FINDING_DEGRADED_RE)) {
     const inner = m[1] || '';
     const sep = inner.search(DEGRADED_SEPARATOR_RE);
-    if (sep === -1) continue; // no separator at all: no justification recorded (unchanged pre-TASK-238 behavior)
+    if (sep === -1) { // no separator: no justification recorded (unchanged at close)
+      degradedWithoutSeparator.push(truncatePreview(inner)); // TASK-250: reported so append_comment can reject it
+      continue;
+    }
     const rawId = inner.slice(0, sep);
     if (!isValidFindingId(rawId)) {
-      malformed.push(`FINDING-DEGRADED: "${truncatePreview(rawId)}"`);
+      addMalformed({ marker: 'FINDING-DEGRADED', cause: 'id', preview: truncatePreview(rawId) });
       continue;
     }
     const justification = inner.slice(sep).replace(DEGRADED_SEPARATOR_RE, '').trim();
@@ -332,10 +344,36 @@ export function collectFindingMarkerState(comments) {
     if (wellFormedStarts.has(m.index)) continue;
     const token = m[2];
     if (!isLikelyMarkerAttempt(token)) continue; // ordinary prose (CU2) — stays silent, by design
-    malformed.push(`FINDING-${m[1].toUpperCase()}: "${truncatePreview(token)}" (no se encontro "]" de cierre dentro del scan cap, o sin el separador documentado, pero el primer token tiene forma de id)`);
+    const marker = `FINDING-${m[1].toUpperCase()}`;
+    // A first token over the id cap is an invalid id; a valid-length id whose "]" lies past the scan cap is a cap overflow.
+    addMalformed(token.length > FINDING_ID_MAX_LEN
+      ? { marker, cause: 'id', preview: truncatePreview(token) }
+      : {
+        marker, cause: 'cap', preview: truncatePreview(token), idLen: token.length,
+        cap: marker === 'FINDING-DEGRADED' ? FINDING_DEGRADED_SCAN_CAP : FINDING_MARKER_SCAN_CAP,
+      });
   }
 
-  return { opened, closed, resolved, degraded, malformed };
+  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator };
+}
+
+/**
+ * TASK-250 — one human-readable line per malformed marker, naming the REAL cause. The close guard
+ * and append_comment both render through this, so the two never disagree on why a marker failed.
+ */
+function describeMalformed(d) {
+  if (d.cause === 'cap') {
+    const room = d.marker === 'FINDING-DEGRADED'
+      ? ` — el tope cuenta id + separador + justificación: con este id la justificación admite como máximo ~${Math.max(0, d.cap - d.idLen - 3)} caracteres`
+      : ' — poné el texto libre DESPUÉS del "]", no dentro del corchete';
+    return `${d.marker}: "${d.preview}" (causa: el "]" de cierre cae más allá del scan cap de ${d.cap} caracteres${room})`;
+  }
+  return `${d.marker}: "${d.preview}" (causa: id inválido — sin espacios/saltos de línea y de a lo sumo ${FINDING_ID_MAX_LEN} caracteres)`;
+}
+
+/** TASK-250 — message for a DEGRADED marker with no separator (ignored at close, rejected at write). */
+export function describeDegradedWithoutSeparator(preview) {
+  return `FINDING-DEGRADED: "${preview}" (causa: falta el separador — usá [FINDING-DEGRADED: <id> — <justificación>] con em-dash o " - ")`;
 }
 
 // TASK-242 (CU1-CU4) — the structured "Atacado:" line of a wargaming record. Analogous to UAT's

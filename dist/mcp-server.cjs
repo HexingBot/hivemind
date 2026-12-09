@@ -25472,12 +25472,18 @@ function collectFindingMarkerState(comments) {
   const resolved = /* @__PURE__ */ new Set();
   const degraded = /* @__PURE__ */ new Set();
   const malformed = [];
+  const malformedDetails = [];
+  const degradedWithoutSeparator = [];
+  const addMalformed = (detail) => {
+    malformedDetails.push(detail);
+    malformed.push(describeMalformed(detail));
+  };
   for (const m of allText.matchAll(FINDING_HIGH_RE)) {
     const raw = m[1];
     if (isValidFindingId(raw)) {
       opened.add(normalizeFindingId(raw));
     } else {
-      malformed.push(`FINDING-HIGH: "${truncatePreview(raw)}"`);
+      addMalformed({ marker: "FINDING-HIGH", cause: "id", preview: truncatePreview(raw) });
     }
   }
   for (const m of allText.matchAll(FINDING_RESOLVED_RE)) {
@@ -25486,16 +25492,19 @@ function collectFindingMarkerState(comments) {
       closed.add(normalizeFindingId(raw));
       resolved.add(normalizeFindingId(raw));
     } else {
-      malformed.push(`FINDING-RESOLVED: "${truncatePreview(raw)}"`);
+      addMalformed({ marker: "FINDING-RESOLVED", cause: "id", preview: truncatePreview(raw) });
     }
   }
   for (const m of allText.matchAll(FINDING_DEGRADED_RE)) {
     const inner = m[1] || "";
     const sep = inner.search(DEGRADED_SEPARATOR_RE);
-    if (sep === -1) continue;
+    if (sep === -1) {
+      degradedWithoutSeparator.push(truncatePreview(inner));
+      continue;
+    }
     const rawId = inner.slice(0, sep);
     if (!isValidFindingId(rawId)) {
-      malformed.push(`FINDING-DEGRADED: "${truncatePreview(rawId)}"`);
+      addMalformed({ marker: "FINDING-DEGRADED", cause: "id", preview: truncatePreview(rawId) });
       continue;
     }
     const justification = inner.slice(sep).replace(DEGRADED_SEPARATOR_RE, "").trim();
@@ -25512,9 +25521,26 @@ function collectFindingMarkerState(comments) {
     if (wellFormedStarts.has(m.index)) continue;
     const token = m[2];
     if (!isLikelyMarkerAttempt(token)) continue;
-    malformed.push(`FINDING-${m[1].toUpperCase()}: "${truncatePreview(token)}" (no se encontro "]" de cierre dentro del scan cap, o sin el separador documentado, pero el primer token tiene forma de id)`);
+    const marker = `FINDING-${m[1].toUpperCase()}`;
+    addMalformed(token.length > FINDING_ID_MAX_LEN ? { marker, cause: "id", preview: truncatePreview(token) } : {
+      marker,
+      cause: "cap",
+      preview: truncatePreview(token),
+      idLen: token.length,
+      cap: marker === "FINDING-DEGRADED" ? FINDING_DEGRADED_SCAN_CAP : FINDING_MARKER_SCAN_CAP
+    });
   }
-  return { opened, closed, resolved, degraded, malformed };
+  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator };
+}
+function describeMalformed(d) {
+  if (d.cause === "cap") {
+    const room = d.marker === "FINDING-DEGRADED" ? ` \u2014 el tope cuenta id + separador + justificaci\xF3n: con este id la justificaci\xF3n admite como m\xE1ximo ~${Math.max(0, d.cap - d.idLen - 3)} caracteres` : ' \u2014 pon\xE9 el texto libre DESPU\xC9S del "]", no dentro del corchete';
+    return `${d.marker}: "${d.preview}" (causa: el "]" de cierre cae m\xE1s all\xE1 del scan cap de ${d.cap} caracteres${room})`;
+  }
+  return `${d.marker}: "${d.preview}" (causa: id inv\xE1lido \u2014 sin espacios/saltos de l\xEDnea y de a lo sumo ${FINDING_ID_MAX_LEN} caracteres)`;
+}
+function describeDegradedWithoutSeparator(preview) {
+  return `FINDING-DEGRADED: "${preview}" (causa: falta el separador \u2014 us\xE1 [FINDING-DEGRADED: <id> \u2014 <justificaci\xF3n>] con em-dash o " - ")`;
 }
 var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
 var ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, "i");
@@ -26802,7 +26828,7 @@ function checkNoOpenHighFindings(task, resolvedException) {
   const { opened, closed, malformed } = collectFindingMarkerState(comments);
   if (malformed.length > 0) {
     throw new MalformedFindingMarkerError(
-      `task ${task.key} has ${malformed.length} finding marker(s) that could not be parsed as a valid id (no spaces/newlines, at most ${FINDING_ID_MAX_LEN} chars): ${malformed.join("; ")} \u2014 this is distinct from "no open findings" (TASK-238/AC4): fix the marker's id (or rewrite the surrounding prose so it does not open with the literal marker syntax) before closing, so it is never silently dropped nor silently counted as an opened/resolved finding.`
+      `task ${task.key} has ${malformed.length} finding marker(s) that could not be parsed: ${malformed.join("; ")} \u2014 this is distinct from "no open findings" (TASK-238/AC4): fix the marker (or rewrite the surrounding prose so it does not open with the literal marker syntax) before closing, so it is never silently dropped nor silently counted as an opened/resolved finding.`
     );
   }
   const open = [...opened].filter((id) => !closed.has(id));
@@ -27060,12 +27086,19 @@ async function appendComment({
       `invalid comment author ${JSON.stringify(author)} \u2014 must be one of ${COMMENT_AUTHORS.join(", ")}`
     );
   }
+  const sanitizedBody = sanitizeCommentBody(body);
+  const { malformed: badMarkers, degradedWithoutSeparator } = collectFindingMarkerState([{ body: sanitizedBody }]);
+  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0) {
+    throw new MalformedFindingMarkerError(
+      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator)].join("; ")} \u2014 the close guard would reject or ignore this marker (TASK-250). Fix it and append again.`
+    );
+  }
   await withTasksLock(repoRoot, async () => {
     const allTasks = await readAllTasks(repoRoot);
     const task = allTasks.find((t) => t.key === key);
     if (!task) throw new Error(`unknown task key: ${key}`);
     const stamp = now();
-    const comment = { author, at: stamp, body: sanitizeCommentBody(body) };
+    const comment = { author, at: stamp, body: sanitizedBody };
     task.comments = Array.isArray(task.comments) ? [...task.comments, comment] : [comment];
     task.updated_at = stamp;
     validateTaskOrThrow(task);
@@ -27934,7 +27967,7 @@ function createServer({
   server.registerTool(
     "append_comment",
     {
-      description: "Append a comment ({ author, body }) to a task. Recognized marker conventions for `body` (TASK-234, WG2-H-02): `[CLOSE-EXCEPTION] <reason>`, `[WARGAMING] <what was attacked>` (must be the FIRST thing in the body, and carry a line `Atacado: CU1 (principal, fallo), ...` naming the attacked cases \u2014 TASK-242), `[FINDING-HIGH: <id>] <text>` to open a HIGH finding, `[FINDING-RESOLVED: <id>]` to close it, `[FINDING-DEGRADED: <id> \u2014 <justification>]` to close it via a justified downgrade \u2014 see close_task's description and agents/reviewer.md for what reads each marker.",
+      description: 'Append a comment ({ author, body }) to a task. Recognized marker conventions for `body` (TASK-234, WG2-H-02): `[CLOSE-EXCEPTION] <reason>`, `[WARGAMING] <what was attacked>` (must be the FIRST thing in the body, and carry a line `Atacado: CU1 (principal, fallo), ...` naming the attacked cases \u2014 TASK-242), `[FINDING-HIGH: <id>] <text>` to open a HIGH finding, `[FINDING-RESOLVED: <id>]` to close it, `[FINDING-DEGRADED: <id> \u2014 <justification>]` to close it via a justified downgrade. TASK-250: a marker the close guard would reject or ignore is REJECTED here with E_MALFORMED_FINDING_MARKER and nothing is written \u2014 an id with spaces or over 40 chars, a "]" past the scan cap (200 for HIGH/RESOLVED; 500 for DEGRADED counting id + separator + justification), or a DEGRADED with no separator. Marker mentions in backticks, double quotes or fenced blocks are not judged. See close_task\'s description and agents/reviewer.md for what reads each marker.',
       inputSchema: {
         key: external_exports.string().describe("Task key, e.g. TASK-026"),
         author: COMMENT_AUTHOR,
