@@ -26,7 +26,7 @@
 // because the hook that calls this module must always exit 0 (AC5 — see
 // hooks/persist-subagent.mjs's header for the exit-2-vs-persist decision).
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, openSync, readSync, fstatSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Shared "is this a real, usable string" test — a value that is a string
@@ -69,7 +69,10 @@ export function buildSubagentRecord(payload, { activeTicket = null } = {}) {
   // TASK-241 CU4: an event with neither agent_type nor a subagent transcript
   // is not a subagent's result (e.g. the human's chat message) — label it so
   // no reader counts it as one.
-  const kind = agentType === null && transcriptPath === null ? 'non-subagent' : 'subagent';
+  // Real payloads with agent_type null carry a path STRING whose file does not
+  // exist (R-1), so "no transcript" means string absent OR file absent.
+  const hasTranscript = transcriptPath !== null && existsSync(transcriptPath);
+  const kind = agentType === null && !hasTranscript ? 'non-subagent' : 'subagent';
 
   return {
     captured_at: new Date().toISOString(),
@@ -116,6 +119,33 @@ function resolveHandoff({ kind, lastMessage, transcriptPath }) {
   return { handoff_message: null, handoff_origin: 'unrecoverable', handoff_unrecoverable_reason: r.reason };
 }
 
+// M-2: cap the transcript read; the hand-off is the LAST tool_use so the tail
+// is enough. A partial first line (cut mid-line) is dropped.
+export const MAX_TRANSCRIPT_BYTES = 8 * 1024 * 1024;
+
+function readTail(path) {
+  const fd = openSync(path, 'r');
+  try {
+    const size = fstatSync(fd).size;
+    const len = Math.min(size, MAX_TRANSCRIPT_BYTES);
+    const buf = Buffer.alloc(len);
+    let off = 0;
+    while (off < len) {
+      const n = readSync(fd, buf, off, len - off, size - len + off);
+      if (n <= 0) break;
+      off += n;
+    }
+    let text = buf.subarray(0, off).toString('utf8');
+    if (size > len) {
+      const nl = text.indexOf('\n');
+      text = nl === -1 ? '' : text.slice(nl + 1);
+    }
+    return text;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
  * Read the last SubagentHandback tool_use's input.message from a subagent
  * transcript (JSONL). Corrupt lines are skipped; never throws.
@@ -126,7 +156,7 @@ export function readHandbackFromTranscript(transcriptPath) {
   let raw;
   try {
     if (!existsSync(transcriptPath)) return { text: null, reason: 'transcript-missing' };
-    raw = readFileSync(transcriptPath, 'utf8');
+    raw = readTail(transcriptPath);
   } catch {
     return { text: null, reason: 'transcript-unreadable' };
   }

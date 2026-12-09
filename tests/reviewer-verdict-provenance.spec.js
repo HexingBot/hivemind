@@ -724,5 +724,20 @@ describe('TASK-241 — record present but empty, namespaced reviewer', () => {
     expect(ns).toMatchObject({ status: PROVENANCE_STATUS.NOT_CORROBORATED, reason: 'verdict-mismatch' });
     const non = auditReviewerVerdictProvenance({ task: task(), log: { exists: true, records: [rec({ kind: 'non-subagent', last_assistant_message: '## Verdict\nPASS' })] } });
     expect(non.reason).toBe('no-reviewer-records');
+    // M-1: only 'reviewer' / 'hivemind:reviewer'; any other namespace is not the reviewer.
+    const evil = auditReviewerVerdictProvenance({ task: task(), log: { exists: true, records: [rec({ agent_type: 'evil:reviewer', last_assistant_message: '## Verdict\nPASS' })] } });
+    expect(evil.reason).toBe('no-reviewer-records');
+  });
+
+  // Harm: prevents a stale reviewer record from corroborating — or contradicting — the verdict of a later review whose hand-off could not be read (R-2).
+  it('R-2: the latest eligible record decides; an older record with text never stands in for a later empty one', () => {
+    for (const [commentVerdict, oldVerdict] of [['PASS', 'PASS'], ['BLOCK', 'PASS'], ['PASS', 'BLOCK'], ['BLOCK', 'BLOCK']]) {
+      const t = reviewerTask([{ author: 'reviewer', body: `## Verdict\n${commentVerdict}`, at: '2026-12-09T12:00:00Z' }]);
+      const records = [
+        rec({ captured_at: '2026-12-09T10:00:00Z', last_assistant_message: `## Verdict\n${oldVerdict}` }),
+        rec({ captured_at: '2026-12-09T11:00:00Z', last_assistant_message: null, handoff_origin: 'unrecoverable', handoff_unrecoverable_reason: 'transcript-missing' }),
+      ];
+      expect(auditReviewerVerdictProvenance({ task: t, log: { exists: true, records } })).toMatchObject({ status: PROVENANCE_STATUS.UNVERIFIABLE, reason: 'record-present-but-empty' });
+    }
   });
 });

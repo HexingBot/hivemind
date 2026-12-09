@@ -347,9 +347,33 @@ describe('buildSubagentRecord — hand-off recovery (TASK-241)', () => {
     } finally { rmSync(corrupt.d, { recursive: true, force: true }); rmSync(noTool.d, { recursive: true, force: true }); }
   });
 
+  // Harm (M-2): an unbounded read of a huge transcript could exhaust memory in the hook and lose the hand-off record entirely.
+  it('M-2: a transcript larger than the read cap still yields the handback found in its tail', () => {
+    const filler = JSON.stringify({ type: 'user', message: { content: 'x'.repeat(1000) } });
+    const last = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'SubagentHandback', input: { message: 'TAIL-OK' } }] } });
+    const lines = [];
+    for (let i = 0; i < 9 * 1024; i++) lines.push(filler); // ~9 MiB > 8 MiB cap
+    lines.push(last);
+    const t = transcript(lines);
+    const head = transcript([last, ...lines.slice(0, 9 * 1024)]);
+    try {
+      // proves the cap is real: a handback only in the unread head is not seen.
+      expect(buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: head.p }).handoff_unrecoverable_reason).toBe('no-handback-tool-use');
+      expect(buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: t.p })).toMatchObject({ handoff_message: 'TAIL-OK', handoff_origin: 'SubagentHandback' });
+    } finally { rmSync(t.d, { recursive: true, force: true }); rmSync(head.d, { recursive: true, force: true }); }
+  });
+
   // Harm: a human chat message counted as a subagent result would skew every audit of "what subagents returned" (CU4).
   it('CU4: an event with no agent_type and no transcript is kind "non-subagent"; plain text stays as-is (CU2)', () => {
     expect(buildSubagentRecord({ last_assistant_message: 'hola' }).kind).toBe('non-subagent');
+    // R-1 harm: prevents a non-subagent message (e.g. a prompt-suggestion string) being recorded as a subagent hand-off.
+    // Real payload shape: agent_type null, transcript path STRING present, file missing.
+    const ghost = join(tmpdir(), 'no-such-dir-241', 'agent-ghost.jsonl');
+    expect(buildSubagentRecord({ agent_type: null, agent_transcript_path: ghost, last_assistant_message: 'suggestion' }).kind).toBe('non-subagent');
+    expect(buildSubagentRecord({ agent_type: '', agent_transcript_path: ghost }).kind).toBe('non-subagent');
+    // agent_type null but transcript file present -> still subagent (orchestrator decision).
+    const t = transcript([JSON.stringify({ type: 'user' })]);
+    try { expect(buildSubagentRecord({ agent_type: null, agent_transcript_path: t.p }).kind).toBe('subagent'); } finally { rmSync(t.d, { recursive: true, force: true }); }
     const plain = buildSubagentRecord({ agent_type: 'developer', last_assistant_message: 'done' });
     expect(plain).toMatchObject({ kind: 'subagent', last_assistant_message: 'done', handoff_origin: 'last_assistant_message' });
   });

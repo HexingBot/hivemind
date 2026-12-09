@@ -84,7 +84,8 @@ real value.
 `SubagentHandback` tool leaves `last_assistant_message` empty — its real
 hand-off exists only in the agent transcript (`agent_transcript_path`). So
 each record also carries `kind` (`subagent`, or `non-subagent` when the event
-has neither `agent_type` nor a transcript — never a subagent result),
+has no `agent_type` and no transcript FILE on disk — a path string whose file
+does not exist counts as none — never a subagent result),
 `handoff_message` (plain text ending: the same `last_assistant_message`;
 `SubagentHandback` ending: the `input.message` of the LAST such `tool_use` in
 the transcript), `handoff_origin` (`last_assistant_message` | `SubagentHandback`

@@ -180,7 +180,7 @@ function isNonEmptyString(v) {
 // reviewer too. CU4: a record labeled kind "non-subagent" never counts.
 function isReviewerRecord(r) {
   if (!r || r.kind === 'non-subagent' || typeof r.agent_type !== 'string') return false;
-  return /^(?:[A-Za-z0-9_-]+:)?reviewer$/.test(r.agent_type);
+  return r.agent_type === 'reviewer' || r.agent_type === 'hivemind:reviewer';
 }
 
 // TASK-241: the hand-off text of a record — the recovered SubagentHandback
@@ -575,12 +575,13 @@ export function auditReviewerVerdictProvenance({ task, log }) {
     );
   }
 
-  // TASK-241 CU5: prefer records that actually carry text; if the ticket's
+  // TASK-241 CU5: the latest record decides; if the ticket's
   // reviewer record(s) are all empty / unrecoverable, say so — "record
   // present but empty" is not "no record" (that one is not-corroborated).
-  const withText = eligibleRecords.filter((r) => recordText(r) !== null);
-  if (withText.length === 0) {
-    const why = eligibleRecords.map((r) => r.handoff_unrecoverable_reason).find(Boolean);
+  // R-2: the LATEST eligible record decides; no fallback to an older one.
+  const lastRecord = pickLatestRecordByCapturedAt(eligibleRecords);
+  if (recordText(lastRecord) === null) {
+    const why = lastRecord.handoff_unrecoverable_reason;
     return unverifiable(
       'record-present-but-empty',
       'hay registro reviewer para este ticket pero esta vacio'
@@ -588,7 +589,6 @@ export function auditReviewerVerdictProvenance({ task, log }) {
         + ': no hay texto contra el cual corroborar el veredicto.',
     );
   }
-  const lastRecord = pickLatestRecordByCapturedAt(withText);
 
   const commentVerdict = extractVerdictToken(lastComment.body);
   const recordVerdict = extractVerdictToken(recordText(lastRecord));
