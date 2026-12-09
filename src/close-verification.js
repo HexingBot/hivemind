@@ -63,6 +63,25 @@ export const CLOSE_VERIFICATION_STATUS = {
 
 const CLOSE_EXCEPTION_MARKER = '[CLOSE-EXCEPTION]';
 
+// TASK-246 — only a full ISO-8601 instant WITH an explicit zone (Z or +-hh:mm) is trusted to pick the lax
+// pre-TASK-242 rule. Date.parse alone accepts "2026-12-08" (UTC), "Dec 8 2026" and zone-less
+// "2026-12-08T20:00:00" (both LOCAL time, so the verdict would depend on the machine's TZ).
+const STRICT_ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+function strictInstantMs(v) {
+  if (typeof v !== 'string' || !STRICT_ISO_INSTANT.test(v)) return NaN;
+  return Date.parse(v);
+}
+
+/** Legacy (pre-TASK-242) rule applies only if `at` is a strict instant before the cutoff and a valid
+ * `closedAt`, when present, is also before it. Anything else gets the strict rule. */
+function isLegacyClose(at, closedAt) {
+  const cutoff = Date.parse(ATACADO_REQUIRED_FROM);
+  const atMs = strictInstantMs(at);
+  if (!Number.isFinite(atMs) || atMs >= cutoff) return false;
+  const caMs = strictInstantMs(closedAt);
+  return !(Number.isFinite(caMs) && caMs >= cutoff);
+}
+
 /**
  * Classify ONE task's close.
  *
@@ -121,8 +140,7 @@ export function auditCloseVerification(task, { repoRoot = null, commitVerifier =
   // TASK-242 (CU6) — a close whose closing comment predates the "Atacado:" line convention is judged by the
   // rule in force when it closed (case word + path word); only closes from ATACADO_REQUIRED_FROM on need the line.
   // An unparseable/missing timestamp is NOT treated as legacy (the stricter rule applies).
-  const closedAt = last ? Date.parse(last.at) : NaN;
-  const legacyWargaming = Number.isFinite(closedAt) && closedAt < Date.parse(ATACADO_REQUIRED_FROM);
+  const legacyWargaming = isLegacyClose(last ? last.at : undefined, task.closed_at);
   const problems = findDeliveryBodyProblems(last ? last.body : '', {
     wargamingSatisfiedByComment: hasValidWargamingComment(task, { legacyWargaming }),
     legacyWargaming,
