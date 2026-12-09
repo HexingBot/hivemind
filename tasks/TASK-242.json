@@ -5,9 +5,16 @@
   "acceptance_criteria": [
     "Replaying the TASK-240 round-17 inputs (a [WARGAMING] comment or a closing block 3 that states nothing was attacked) no longer lets the ticket close.",
     "A genuine wargaming record (default engine or Wrecker) still closes exactly as today.",
-    "Whatever residual remains for hand-written records (provenance) is stated in the close-guard docs, not left implied."
+    "Whatever residual remains for hand-written records (provenance) is stated in the close-guard docs, not left implied.",
+    "CU1: Motor hivemind: un [WARGAMING] con línea \"Atacado: CU1 (principal, fallo)\" y el resto del cierre en regla cierra igual que hoy.",
+    "CU2: Motor Wrecker: la salida de --wrecker-record publicada tal cual, que ahora incluye la línea \"Atacado:\" con lo realmente atacado, cierra igual que hoy.",
+    "CU3: Reproduciendo la ronda 17 de TASK-240 (fixture b5-procedure.mjs), un [WARGAMING] que dice nada atacado, sin línea \"Atacado:\" o con ella vacía/\"ninguno\", hace que el cierre se rechace con un error que dice qué falta.",
+    "CU4: Un cuerpo de cierre cuyo bloque \"3. WARGAMING\" dice que no se atacó nada, sin un [WARGAMING] válido aparte, hace que el cierre se rechace.",
+    "CU5: Un cierre won't-do con exception: { reason } sigue pudiendo cerrar sin registro, como hoy.",
+    "CU6: Los tickets ya done no se revalidan; el audit sigue dando 8 verified / 223 unverifiable / 0 not-verified o mejor.",
+    "CU7: Los docs del close guard (src/task-store.js, CLAUDE.md paso 6, docs/PLANTILLA-ENTREGA.md bloque 3) dicen explícitamente que un registro escrito a mano con la forma correcta pasa, y por qué."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "medium",
   "labels": [
     "wargaming",
@@ -15,12 +22,96 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "ce74fa9b55cae1af0c68b1c8dc16d5d505febf6f",
+    "c4ef1ead7045ec7bfd88cedcaf9f8f68c244f58d",
+    "edbf5ae3bbac95494968b5fc1894c9372be93a48",
+    "b8de508a32d8a52294ed266b46710bdd1e74f0e8"
+  ],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T20:19:15.067Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md, confirmado por el humano 2026-12-09; se trabaja junto con TASK-231)\n1. Objetivo: que un registro de wargaming que dice que no se atacó nada no pueda cerrar un ticket como verificado, sin introducir detección de negaciones en prosa.\n2. Actor: el Orchestrator que cierra tickets (close_task / transition_status) y quien lee el board.\n3. Problema: checkWargamingRecord / hasValidWargamingComment / bloque 3 del cuerpo de cierre sólo buscan una palabra CU<n> más una palabra de camino; un \"[WARGAMING] Wrecker no conectado, nada atacado, CU1..CU9 y sus paths pendientes\" pasa (ronda 17 de TASK-240).\n4. Caminos: principal hivemind (registro con línea Atacado: no vacía cierra); principal Wrecker (salida de --wrecker-record con línea Atacado: cierra); fallo nada-atacado en comentario [WARGAMING] (rechaza); fallo nada-atacado en bloque 3 del cuerpo de cierre (rechaza); alternativo excepción won't-do (cierra como hoy); negativo históricos (no se revalidan).\n5. Hecho: la ronda 17 reproducida ya no cierra; un registro genuino cierra igual que hoy; el residual de procedencia queda escrito en los docs del close guard.\n6. Restricciones: camino A elegido por el humano: campo estructurado de forma fija (línea \"Atacado:\"), análogo a \"Verdict: PASS\" de UAT; nada de matcher de negaciones en prosa libre; ningún gate previo al código.\n7. Fuera de alcance: detección de negaciones en prosa, firma criptográfica del registro, revalidar tickets históricos."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T20:19:25.786Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 (\"si apruebo todo\"), camino A. CU1-CU7 viven en este ticket; CU8 en TASK-231.\nCU1: Motor hivemind: un [WARGAMING] con línea \"Atacado: CU1 (principal, fallo)\" y el resto del cierre en regla cierra igual que hoy.\nCU2: Motor Wrecker: la salida de --wrecker-record publicada tal cual, que ahora incluye la línea \"Atacado:\" con lo realmente atacado, cierra igual que hoy.\nCU3: Fallo: reproduciendo la ronda 17 de TASK-240 (fixture = probe b5-procedure.mjs), un [WARGAMING] que dice \"Wrecker no conectado, nada atacado\", sin línea \"Atacado:\" o con ella vacía/\"ninguno\", hace que el cierre se rechace con un error que dice qué falta.\nCU4: Fallo: un cuerpo de cierre cuyo bloque \"3. WARGAMING\" dice que no se atacó nada, sin un [WARGAMING] válido aparte, hace que el cierre se rechace.\nCU5: Alternativo: un cierre won't-do con exception: { reason } sigue pudiendo cerrar sin registro, como hoy.\nCU6: Negativo: los tickets ya done no se revalidan; el audit sigue dando 8 verified / 223 unverifiable / 0 not-verified o mejor.\nCU7: Procedencia: los docs del close guard (bloque en src/task-store.js, CLAUDE.md paso 6, docs/PLANTILLA-ENTREGA.md bloque 3) dicen explícitamente que un registro escrito a mano con la forma correcta pasa, y por qué.\nTier: tests-after. requires_uat: false."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T20:34:27.980Z",
+      "body": "[FINDING-HIGH: R-1] Review c885614..95140b2 (REQUEST-CHANGES): checkAtacadoLine accepts free prose containing any CU token (\"Atacado: ningún caso (CU1..CU9 pendientes)\", \"Atacado: no se atacó nada. CU1..CU9 pendientes\", \"Attacked: no cases, CU1 pending\" all pass). The field is not fixed-form; the honest \"nothing attacked\" admission still closes (fails AC1, CU3, CU4)."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T20:40:15.707Z",
+      "body": "Review c885614..c4ef1ea: APPROVE (second pass, after REQUEST-CHANGES on c885614..95140b2). No open HIGH or MEDIUM. R-1 genuinely fixed: all 10 listed \"nothing attacked\" variants and further smuggling attempts are rejected by checkAtacadoLine; valid hivemind and Wrecker-builder lines pass; \"Atacado: CU1 (pendiente)\" passing is the documented provenance residual. M-3, L-1, L-2, L-3 fixed. CU1-CU8 satisfied. Gates: test:since 375 passed / 5 failed (graph-freshness + uat-audit pre-existing TASK-238; 3 TASK-236 symlink tests in e2e/close-guard EPERM, environmental — no symlink privilege on this Windows machine, fails in fixture setup); npm test 1390 passed / 4 failed (known pre-existing). dist/ byte-identical to a fresh rebuild; parity copies identical; audit 231/8/223/0 unchanged; 5 new specs within cap with harm lines. LOW: L-4 checkAtacadoLine @returns misses 'shape'; L-5 new spec does disk I/O in fast tier (precedent exists); L-6 docs stricter than code (marker-line Atacado passes)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T20:40:15.774Z",
+      "body": "[FINDING-RESOLVED: R-1] Fixed in c4ef1ea (Atacado value must be a list of CU<n> (text) items); verified by the second review's probes."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T20:59:09.013Z",
+      "body": "Wargaming pasada 1 (motor hivemind, c885614..c4ef1ea; registro intermedio, el [WARGAMING] final se publica tras la ronda de correcciones). 8 rondas sobre el código real, sin HIGH: CU1-CU8 aguantaron entradas realistas; audit 231/8/223/0. e2e afectados: 13/14 archivos verdes, 195/198 tests; los 3 rojos son TASK-236 symlink EPERM (ambiental, Windows sin privilegio de symlink). MEDIUM: WG-01 closeTask no aplica la regla de línea inválida al comentario + bloque 3 juntos (un [WARGAMING] \"nada atacado\" se salta si el bloque 3 es válido; comentario válido + bloque 3 \"Atacado: ninguno\" cierra); WG-02 blockquote/indent/~~~/HTML comment cuentan como línea viva; WG-03 texto entrecomillado/backtick se blanquea antes del chequeo de forma y pasa; WG-04 registros genuinos rechazados (backticks en paréntesis, esqueleto de PLANTILLA-ENTREGA); WG-05 builder Wrecker convierte \"CU 1\" en \"CU-1\" que el guard rechaza. LOW: WG-06 header sin sanear; WG-07 CU0/ＣＵ１ aceptados; WG-08 redacción desactualizada; WG-09 reviewer todavía debe confirmar e2e del wargaming; WG-10 corte del audit acepta fechas locales. Decisión del humano 2026-12-09: ronda extra en este ticket para WG-01, 03, 04, 05, 06, 08; tickets tests-after nuevos para WG-02, 07, 09, 10. Sondas: scratchpad wg242/."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:06:34.243Z",
+      "body": "[FINDING-HIGH: R-3] Review c4ef1ea..edbf5ae (REQUEST-CHANGES), also reproduced by the orchestrator's probe replay: checkAtacadoLine skips a quoted/backticked/fenced span placed BEFORE the items or before the label ('Atacado: \"no se corrió nada\" CU1 (x)', '\"no se corrio nada.\" Atacado: CU1 (x)', 'Atacado: `nada` CU1 (x)' all pass). WG-03 fixed only for the trailing case; docs promise \"sin texto fuera de los items\"."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T21:13:21.065Z",
+      "body": "Review edbf5ae..b8de508 (whole range c885614..b8de508): APPROVE. R-3 and L-7 genuinely fixed: the six reported forms are rejected on the marker line, later lines, block 3 alone and block 3 beside a valid comment; 55 further smuggling attempts (quotes/backticks/fences before/between/after items, quoted labels, HTML comments, unicode quotes, zero-width, tab/VT/FF/NEL/U+2028/CR-only breaks, unbalanced quotes) none accepted. Legit forms pass (backticks/quotes inside parens, bold/bullet labels, CRLF, marker-line form, Wrecker builder skill and direct paths). L-8 and L-9 fixed. Earlier intents (R-1, WG-01, 03, 04, 05, 06, 08, CU5) still hold; no previously rejected input now passes. Gates: test:since 376 passed / 5 known failures (3 TASK-236 symlink EPERM environmental, graph-freshness, uat-audit TASK-238); npm test 1391 passed / 4 known; dist-parity green; parity byte-identical; 6 specs vs cap 10. LOW: L-10 duplicated CU regex in fromSkill; L-11 skill-path case_map normalization has no lock; L-12 residuals under the documented hand-written-record class (~~~ / multi-line HTML comment count as live; ###/1./+ prefixed lines not recognized; admission inside parens; CU numbers not checked against approved list); L-13 bold around the whole line rejected (safe direction)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:13:21.136Z",
+      "body": "[FINDING-RESOLVED: R-3] Fixed in b8de508 (label and shape re-checked on the original single line); verified by the third review's probes and the orchestrator's replay of wg242/r1_shape.mjs."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:13:33.739Z",
+      "body": "[WARGAMING] engine: hivemind (setting from PROJECT.md). Diff c885614..b8de508, two passes over the real code (tmp task stores, real closeTask/transitionStatus, real --wrecker-record CLI). Pass 1 (challenger, 8 rounds on c4ef1ea): no HIGH; 5 MEDIUM + 5 LOW. WG-01, 03, 04, 05, 06, 08 fixed in this ticket (edbf5ae, b8de508; the fix opened R-3, resolved). WG-02, 07, 09, 10 moved to TASK-243..246. Pass 2 (regression on b8de508): the probe set replayed (design/wargame/TASK-242/probes/r1_shape, r2_store, r3_wrecker, r4_cli, r7_fills); no previously rejected input passes; 55 more smuggling attempts by the third review, none accepted. e2e run here: 14 affected files, 195/198 tests green; the 3 red are TASK-236 symlink EPERM (environmental, Windows without symlink privilege, fails during fixture setup). Audit 231/8/223/0 unchanged. Survived: CU1 to CU7. Not attacked: the MCP server layer (hivemind-tasks server was down this session, task-store called directly), loop-mode close with real loop_auth, the lying-content residual (documented, CU7).\nAtacado: CU1 (principal hivemind, CRLF, bold/bullet labels, marker line), CU2 (Wrecker skill path with case_map, direct path, odd ids, header/path injection), CU3 (round-17 replay, empty, ninguno, unicode look-alikes, quotes and fences), CU4 (block 3 nothing attacked, block 3 vs comment interplay), CU5 (exception on closeTask and transitionStatus), CU6 (re-close no-op, real audit, cutoff edges), CU7 (doc grep against code)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:13:53.196Z",
+      "body": "1. CASOS DE USO APROBADOS (Mato, 2026-12-09, camino A)\n- CU1: Motor hivemind: un [WARGAMING] con línea Atacado: y el resto del cierre en regla cierra igual que hoy. CUMPLIDO.\n- CU2: Motor Wrecker: la salida de --wrecker-record publicada tal cual, con la línea Atacado: de lo realmente atacado, cierra. CUMPLIDO (skill path y direct path; ids CU 1/CU-1/cu01 normalizados, ids no-CU fallan ruidosamente).\n- CU3: La ronda 17 de TASK-240 (nada atacado, sin línea, vacía o ninguno) se rechaza con un error que dice qué falta. CUMPLIDO.\n- CU4: Un bloque 3 que dice que no se atacó nada, sin [WARGAMING] válido, se rechaza. CUMPLIDO (además, una línea inválida en el bloque 3 rechaza aunque haya comentario válido).\n- CU5: Cierre won't-do con exception sigue cerrando sin registro. CUMPLIDO.\n- CU6: Los done no se revalidan; audit 231/8/223/0. CUMPLIDO (sin cambios; el audit juzga con la regla vieja los cierres anteriores al 2026-12-09).\n- CU7: Los docs del close guard dicen que un registro escrito a mano con la forma correcta pasa, y por qué. CUMPLIDO (src/task-store.js, CLAUDE.md paso 6, PLANTILLA-ENTREGA bloque 3, descripciones MCP, SKILL).\n\n2. RESULTADO\nEl registro de wargaming (comentario [WARGAMING] o bloque 3 del cierre) debe llevar una línea de forma fija: Atacado: CU<n> (texto)[, CU<m> (texto)]. La línea se valida sobre la línea original completa; cualquier línea Atacado inválida rechaza el cierre; un [WARGAMING] último inválido rechaza por ambos caminos (closeTask y transitionStatus). --wrecker-record emite la línea. Commits ce74fa9, c4ef1ea, edbf5ae, b8de508. Fuera a propósito: detección de negaciones en prosa, firma del registro, revalidar históricos. Residual documentado: una línea de forma correcta con contenido falso (Atacado: CU1 (pendiente)) pasa, porque la procedencia no se puede probar sin identidad del llamador. Decisión del Developer no listada en los casos: el corte ATACADO_REQUIRED_FROM del audit (sirve a CU6, solo audit, revisado y aceptado por el reviewer).\n\n3. WARGAMING\nMotor hivemind, dos pasadas sobre el código real; ver el comentario [WARGAMING] de este ticket. Pasada 1: sin HIGH, 5 MEDIUM y 5 LOW; WG-01/03/04/05/06/08 corregidos aquí, WG-02/07/09/10 a TASK-243..246. Pasada 2: regresión con las sondas (design/wargame/TASK-242/probes) y 55 intentos extra, ninguno aceptado. e2e afectados corridos aquí: 195/198, los 3 rojos son symlink EPERM ambientales (TASK-236, Windows). No atacado: capa del servidor MCP (caído en la sesión), cierre en loop mode con loop_auth real. Review: 3 rondas, R-1 y R-3 abiertos y resueltos. Veredicto: verificado contra CU1-CU7.\nAtacado: CU1 (principal), CU2 (skill y direct), CU3 (ronda 17 y variantes), CU4 (bloque 3), CU5 (excepción), CU6 (audit y re-cierre), CU7 (docs contra código)\n\n4. UAT\nUAT no solicitado (requires_uat: false)."
+    }
+  ],
   "created_at": "2026-10-09T15:03:06.864Z",
-  "updated_at": "2026-10-09T15:03:06.864Z",
+  "updated_at": "2026-12-09T21:13:53.196Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": false
+  "requires_uat": false,
+  "linked_commits_verification": {
+    "at": "2026-12-09T21:13:53.196Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "ce74fa9b55cae1af0c68b1c8dc16d5d505febf6f",
+        "state": "verified"
+      },
+      {
+        "sha": "c4ef1ead7045ec7bfd88cedcaf9f8f68c244f58d",
+        "state": "verified"
+      },
+      {
+        "sha": "edbf5ae3bbac95494968b5fc1894c9372be93a48",
+        "state": "verified"
+      },
+      {
+        "sha": "b8de508a32d8a52294ed266b46710bdd1e74f0e8",
+        "state": "verified"
+      }
+    ]
+  }
 }

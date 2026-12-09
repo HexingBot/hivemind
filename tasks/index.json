@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-09T16:30:52.686Z",
+  "generated_at": "2026-12-09T21:25:14.372Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1354,7 +1354,7 @@
     {
       "key": "TASK-231",
       "title": "Hacer verificable el registro del wargaming al cierre",
-      "status": "todo",
+      "status": "done",
       "priority": "high"
     },
     {
@@ -1420,8 +1420,32 @@
     {
       "key": "TASK-242",
       "title": "Close guard accepts a [WARGAMING] record that says nothing was attacked, or one written by hand",
+      "status": "done",
+      "priority": "medium"
+    },
+    {
+      "key": "TASK-243",
+      "title": "Atacado line: blockquote, indented code, ~~~ fence and multi-line HTML comment count as a live line (WG-02)",
       "status": "todo",
       "priority": "medium"
+    },
+    {
+      "key": "TASK-244",
+      "title": "Atacado line accepts CU0 and non-ASCII digit/letter forms (CU¹, CU①, ＣＵ１) (WG-07)",
+      "status": "todo",
+      "priority": "low"
+    },
+    {
+      "key": "TASK-245",
+      "title": "Reviewer is still asked to check things that only happen after it runs (e2e at wargaming, uat comment) (WG-09)",
+      "status": "todo",
+      "priority": "medium"
+    },
+    {
+      "key": "TASK-246",
+      "title": "Audit legacy cutoff parses local-time dates, applying the lax pre-TASK-242 rule (WG-10)",
+      "status": "todo",
+      "priority": "low"
     }
   ]
 }

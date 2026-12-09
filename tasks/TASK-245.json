@@ -1,0 +1,27 @@
+{
+  "key": "TASK-245",
+  "title": "Reviewer is still asked to check things that only happen after it runs (e2e at wargaming, uat comment) (WG-09)",
+  "description": "Found by the TASK-242 wargaming pass (WG-09, LOW) and the TASK-242 review (R-2). TASK-231 CU8 removed the reviewer's check for a wargaming record because the reviewer runs BEFORE wargaming. Two checks with the same timing problem remain: agents/reviewer.md (~line 66) and reviews/REVIEWER-CHECKLIST.md (~line 67) ask the reviewer to confirm the affected e2e specs executed at the wargaming step; and the reviewer's gate makes a missing 'uat' comment HIGH unconditionally, while UAT runs last, after wargaming — so every requires_uat ticket gets a structurally guaranteed HIGH at review (seen on TASK-231 as R-2).",
+  "acceptance_criteria": [
+    "agents/reviewer.md and its .claude copy, and reviews/REVIEWER-CHECKLIST.md, no longer ask the reviewer to verify events that happen after its pass (e2e at wargaming, the uat comment); each is declared owned by the step/guard that runs after it",
+    "A requires_uat ticket reviewed before its UAT no longer receives a guaranteed HIGH for the missing uat comment"
+  ],
+  "status": "todo",
+  "priority": "medium",
+  "labels": [
+    "proceso",
+    "harness"
+  ],
+  "assignee": null,
+  "depends_on": [
+    "TASK-231"
+  ],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [],
+  "created_at": "2026-12-09T20:59:33.578Z",
+  "updated_at": "2026-12-09T20:59:33.578Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": true
+}

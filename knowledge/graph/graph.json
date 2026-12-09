@@ -1694,6 +1694,12 @@
       "label": "Decision de Mato: que hacer con el gate de manifiestos previo al codigo"
     },
     {
+      "id": "task-231",
+      "type": "task",
+      "ref": "tasks/TASK-231.json",
+      "label": "Hacer verificable el registro del wargaming al cierre"
+    },
+    {
       "id": "task-233",
       "type": "task",
       "ref": "tasks/TASK-233.json",
@@ -1734,6 +1740,12 @@
       "type": "task",
       "ref": "tasks/TASK-240.json",
       "label": "Wargaming engine per project: Wrecker (/wrecker:wargame) or hivemind default"
+    },
+    {
+      "id": "task-242",
+      "type": "task",
+      "ref": "tasks/TASK-242.json",
+      "label": "Close guard accepts a [WARGAMING] record that says nothing was attacked, or one written by hand"
     }
   ],
   "edges": [

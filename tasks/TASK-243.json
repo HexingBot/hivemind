@@ -1,0 +1,33 @@
+{
+  "key": "TASK-243",
+  "title": "Atacado line: blockquote, indented code, ~~~ fence and multi-line HTML comment count as a live line (WG-02)",
+  "description": "Found by the TASK-242 wargaming pass (2026-12-09, MEDIUM, obfuscation-only). checkAtacadoLine (src/finding-markers.js) treats as a live line text a reader takes as quoted or non-live: a blockquote \"> Atacado: CU1 (principal)\" ('>' is in the tolerated bullet set), a 4-space indented code block, a ~~~ fence, or a multi-line <!-- --> comment. A \"nothing attacked\" record that quotes the expected format can close. Replayable probes: TASK-242 wargaming scratchpad wg242/r1_shape.mjs and r7_fills.mjs (copy the inputs into the test as fixtures).",
+  "acceptance_criteria": [
+    "Replaying the WG-02 inputs (blockquote, indented code block, ~~~ fence, multi-line HTML comment carrying an Atacado line) no longer satisfies the wargaming-record check",
+    "A genuine Atacado line (plain, bulleted, bold) still passes exactly as after TASK-242"
+  ],
+  "status": "todo",
+  "priority": "medium",
+  "labels": [
+    "wargaming",
+    "close-guard"
+  ],
+  "assignee": null,
+  "depends_on": [
+    "TASK-242"
+  ],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:13:21.207Z",
+      "body": "Probes preserved in the repo at design/wargame/TASK-242/probes/ (r1_shape.mjs, r7_fills.mjs; the scratchpad copy is ephemeral). Add from the TASK-242 final review (L-12): a \"+ Atacado: ninguno\" line is not recognized as an Atacado line (stripLeadingMarker accepts '+', ATACADO_LINE_RE does not), so it is never validated and can sit beside a valid line; same for \"### Atacado:\" and \"1. Atacado:\" prefixes. Consider covering these in the same ticket."
+    }
+  ],
+  "created_at": "2026-12-09T20:59:33.286Z",
+  "updated_at": "2026-12-09T21:13:21.207Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": false
+}

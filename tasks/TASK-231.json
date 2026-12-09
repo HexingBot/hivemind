@@ -7,9 +7,10 @@
     "El camino elegido no introduce ningun gate por proceso previo al codigo ni un matcher de strings sobre el cuerpo del comentario de cierre",
     "Si el camino elegido es un guard en closeTask, un proyecto sin la herramienta o sin el hook conserva la capacidad de cerrar tickets (precedente explicito de linked_commits_verification y de bin/audit-reviewer-verdict.js)",
     "El chequeo de agents/reviewer.md sobre el registro de wargaming queda coherente con el momento en que el reviewer corre: o se mueve a donde si puede aplicarse, o se declara que aplica solo en una re-review posterior al wargaming",
-    "Medido antes y despues sobre el board real: cuantos tickets done tienen registro de wargaming y cuantos no, con el numero reportado en el cierre"
+    "Medido antes y despues sobre el board real: cuantos tickets done tienen registro de wargaming y cuantos no, con el numero reportado en el cierre",
+    "CU8: agents/reviewer.md (y su copia plugin) deja de pedir el chequeo del registro de wargaming en su única pasada; queda declarado que ese control lo hace el close guard después del wargaming, no el reviewer."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "high",
   "labels": [
     "proceso",
@@ -17,10 +18,71 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "95140b26a5389d03df598ffd73f64b3df6b5909b",
+    "b8de508a32d8a52294ed266b46710bdd1e74f0e8"
+  ],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T20:19:15.531Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md, confirmado por el humano 2026-12-09; se trabaja junto con TASK-242)\nMedición previa (AC5, 2026-12-09, node bin/audit-close-verification.js): 231 done; 8 verified, 223 unverifiable (anteriores a la convención), 0 not-verified. AC1 ya cubierto por TASK-234 (checkWargamingRecord + bin/audit-close-verification.js).\n1. Objetivo: cerrar lo que TASK-234 dejó abierto de este ticket: la incoherencia del reviewer y el reemplazo del AC2.\n2. Actor: el reviewer (subagente) y quien lee agents/reviewer.md.\n3. Problema: agents/reviewer.md:64 pide HIGH si el ticket llega al cierre sin registro de wargaming, pero el reviewer corre ANTES del wargaming: el chequeo es inaplicable.\n4. Caminos: el reviewer deja de pedir ese chequeo en su única pasada; queda declarado que lo hace el close guard después del wargaming.\n5. Hecho: reviewer.md (y su copia plugin) coherente con el momento en que corre; medición antes/después reportada al cierre.\n6. Restricciones: decisión del humano (camino A): el AC2 \"sin matcher de strings\" se reemplaza por \"veredicto reconocible de forma fija, no forma libre\" (la otra opción que este ticket proponía); la implementación va en TASK-242.\n7. Fuera de alcance: revalidar históricos; firma del registro."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T20:19:25.947Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 (\"si apruebo todo\"), camino A. CU1-CU7 viven en TASK-242; este ticket lleva CU8.\nCU8: agents/reviewer.md (y su copia plugin) deja de pedir el chequeo del registro de wargaming en su única pasada; queda declarado que ese control lo hace el close guard después del wargaming, no el reviewer.\nAdemás (AC5): la medición antes/después (antes: 231 done, 8 verified, 223 unverifiable, 0 not-verified) se reporta en el cierre.\nTier: tests-after. requires_uat: true (cambia texto que una persona lee)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T20:34:28.062Z",
+      "body": "[FINDING-HIGH: R-2] Review c885614..95140b2: requires_uat: true and no uat comment yet. Not a code defect; clears when the UAT for CU8 and the AC5 numbers is recorded PASS (UAT runs after wargaming per CLAUDE.md)."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T20:40:15.836Z",
+      "body": "Review c885614..c4ef1ea (joint with TASK-242): APPROVE. CU8 satisfied: agents/reviewer.md and .claude/agents/reviewer.md (byte-identical) declare the close guard owns the wargaming-record check after wargaming; reviews/REVIEWER-CHECKLIST.md and tests/helpers/policyPropagationChecks.js updated consistently (helper renamed reviewerDeclaresCloseGuardOwnsWargamingRecord). AC5 after-measurement: 231 done, 8 verified, 223 unverifiable, 0 not-verified (unchanged from before). R-2 (uat comment) pending UAT after wargaming."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:13:33.814Z",
+      "body": "[WARGAMING] engine: hivemind, joint pass with TASK-242 (see its [WARGAMING] record). CU8 was attacked by grepping and diffing the reviewer docs against the code over three review rounds: agents/reviewer.md and .claude/agents/reviewer.md byte-identical; no live instruction left telling the reviewer to raise HIGH for a missing wargaming record; the description of what transitionStatus and closeTask accept matches the code after WG-01 (L-9). Survived. Found nearby but outside CU8's literal scope: WG-09, the reviewer is still asked to confirm e2e at wargaming and the uat comment, both of which happen after its pass. Moved to TASK-245.\nAtacado: CU8 (grep of reviewer.md, .claude copy and REVIEWER-CHECKLIST for the removed check, parity diff, wording against closeTask and transitionStatus behavior)"
+    },
+    {
+      "author": "uat",
+      "at": "2026-12-09T21:24:37.918Z",
+      "body": "1. agents/reviewer.md \"Wargaming gate\" line 64 says the reviewer does NOT check that a wargaming record exists and that the close guard owns that control at close. PASS from the human; also verified by the Orchestrator at the human's request (text read 2026-12-09). Verdict: PASS\n2. .claude/agents/reviewer.md is byte-identical to agents/reviewer.md and reviews/REVIEWER-CHECKLIST.md agrees with it. PASS from the human; also verified by the Orchestrator at the human's request (byte comparison by the reviewer, three rounds). Verdict: PASS\n3. AC1: node bin/audit-close-verification.js keeps verified, unverifiable and not-verified apart and never prints a bare OK. PASS from the human; also verified by the Orchestrator at the human's request (run gave a QUALIFIED result line). Verdict: PASS\n4. AC2: no gate before the code was added; the free-form matcher was replaced by the fixed-form Atacado line (human decision, camino A). PASS from the human; also verified by the Orchestrator at the human's request. Verdict: PASS\n5. AC3: a close with exception still works with no record, and the audit is advisory and not wired to close_task. PASS from the human; also verified by the Orchestrator at the human's request (CU5 attacked during wargaming on both close paths). Verdict: PASS\n6. AC5: before, 231 done / 8 verified / 223 unverifiable / 0 not-verified; after, the same numbers. PASS from the human; also verified by the Orchestrator at the human's request (audit run after b8de508). Verdict: PASS\nOverall result: PASS"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:24:38.030Z",
+      "body": "[FINDING-RESOLVED: R-2] The UAT for CU8 and AC5 is recorded with all steps PASS (uat comment, 2026-12-09)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:25:14.372Z",
+      "body": "1. CASOS DE USO APROBADOS (Mato, 2026-12-09, camino A; CU1-CU7 en TASK-242)\n- CU8: agents/reviewer.md (y su copia plugin) deja de pedir el chequeo del registro de wargaming en su única pasada; queda declarado que ese control lo hace el close guard después del wargaming. CUMPLIDO.\n- AC1 (cierre sin registro distinguible): CUMPLIDO por TASK-234 (bin/audit-close-verification.js) y reforzado por TASK-242. AC2: reemplazado por decisión del humano por un veredicto de forma fija (línea Atacado:), sin gate previo al código. AC3: el audit sigue advisory; la excepción sigue cerrando. AC4: CU8. AC5: ver bloque 2.\n\n2. RESULTADO\nreviewer.md (las dos copias, idénticas) y reviews/REVIEWER-CHECKLIST.md declaran que el reviewer no chequea el registro de wargaming y describen con exactitud qué aceptan transitionStatus y closeTask; el helper de doc-lock se renombró a reviewerDeclaresCloseGuardOwnsWargamingRecord. Commits 95140b2 y b8de508 (L-9). Medición AC5 sobre el board real: antes, 231 done / 8 verified / 223 unverifiable / 0 not-verified; después, igual. Fuera a propósito: los otros chequeos del reviewer con el mismo problema de timing (e2e en el wargaming, comentario uat), que pasan a TASK-245.\n\n3. WARGAMING\nMotor hivemind, en la pasada conjunta con TASK-242; ver el comentario [WARGAMING] de este ticket. CU8 se atacó por el camino principal (grep y diff de los docs del reviewer contra el código durante tres rondas) y por el camino de fallo (buscar instrucciones residuales que contradigan al close guard), y sobrevivió. Lo encontrado cerca va a TASK-245 (WG-09). Veredicto: verificado contra CU8.\nAtacado: CU8 (camino principal grep de reviewer.md, copia .claude y REVIEWER-CHECKLIST; camino de fallo instrucciones residuales; diff de paridad)\n\n4. UAT\nUAT realizada: 6 pasos, todos PASS. El humano los aprobó y delegó la verificación al Orchestrator. Comentario uat del 2026-12-09."
+    }
+  ],
   "created_at": "2026-09-16T17:02:41.472Z",
-  "updated_at": "2026-09-16T17:02:41.472Z",
-  "jira_key": null
+  "updated_at": "2026-12-09T21:25:14.372Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": true,
+  "linked_commits_verification": {
+    "at": "2026-12-09T21:25:14.372Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "95140b26a5389d03df598ffd73f64b3df6b5909b",
+        "state": "verified"
+      },
+      {
+        "sha": "b8de508a32d8a52294ed266b46710bdd1e74f0e8",
+        "state": "verified"
+      }
+    ]
+  }
 }
