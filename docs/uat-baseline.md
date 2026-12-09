@@ -22,6 +22,20 @@ second cutoff constant. See `bin/ci-uat-gate.js`'s header for its three-outcome 
 contract (`zero-examined` / `compliant` both exit `0` with a distinguishing marker,
 `violations` exits `2`, a board-read failure exits `1`).
 
+## Scope of each tool (TASK-247)
+
+Three consumers share `UAT_BASELINE_CUTOFF_DATE` and `hasRecordedUatVerdict`, but NOT the same
+population of tickets:
+
+| Tool | Scope | Purpose |
+|---|---|---|
+| `npm run audit:uat` (`bin/audit-uat.js`) | **Broad** — every `done` ticket, whatever its tier or `requires_uat` | Debt view: how much closed work carries no UAT verdict. Its `actionable` count may be non-zero for tickets that never needed UAT (e.g. `tests-after` with `requires_uat` false/absent). |
+| Fast-tier sensor (`tests/uat-audit.spec.js`, real-board test) | **`needsUat`** (`src/uat-gate.js`): `verification_tier === 'uat-only'`, or `requiresUat(task)` | Regression gate: red only when a ticket that actually needed UAT closed after the cutoff without a valid verdict. |
+| CI gate (`npm run gate:uat`, `bin/ci-uat-gate.js`) | **`needsUat`** — same predicate, reused, not copied | Build-blocking version of the same check. |
+
+So the audit can list post-cutoff `tests-after` closes as `actionable` while the sensor and the
+CI gate stay green: those closes were legitimate under current policy.
+
 ## Why a cutoff, and why this date (TASK-223)
 
 TASK-223 grew out of an adversarial review of the UAT close-guard fix (2026-09-09):

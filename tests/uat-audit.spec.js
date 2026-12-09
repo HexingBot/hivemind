@@ -46,6 +46,7 @@ import { join } from 'node:path';
 import { REPO_ROOT } from './helpers/repoRoot.js';
 import { TASK_FILENAME_RE, hasRecordedUatVerdict } from '../src/task-store.js';
 import { computeUatAuditReport, UAT_BASELINE_CUTOFF_DATE } from '../src/uat-audit.js';
+import { needsUat } from '../src/uat-gate.js';
 import { readBoardTasks, formatReport, exitCodeFor } from '../bin/audit-uat.js';
 
 const CUTOFF = UAT_BASELINE_CUTOFF_DATE;
@@ -204,14 +205,35 @@ function loadAllTasks() {
   return files.map((f) => JSON.parse(readFileSync(join(tasksDir, f), 'utf8')));
 }
 
-describe('uat-audit sensor — the real board has zero actionable (post-cutoff) violations', () => {
-  it('no_done_ticket_closed_after_the_cutoff_is_missing_a_valid_uat_verdict', () => {
-    const report = computeUatAuditReport({ tasks: loadAllTasks() });
+// TASK-247: the fast-tier sensor scopes to needsUat (the same union
+// checkUatGuard / bin/ci-uat-gate.js enforce), reusing it as filterFn. The
+// broad debt view stays in bin/audit-uat.js (see docs/uat-baseline.md).
+function sensorActionableKeys(tasks) {
+  const report = computeUatAuditReport({ tasks, filterFn: needsUat });
+  return { report, keys: report.actionable.tickets.map((t) => t.key) };
+}
+
+describe('uat-audit sensor — the real board has zero actionable (post-cutoff) violations among tickets that needed UAT', () => {
+  it('no_done_ticket_that_needed_uat_closed_after_the_cutoff_is_missing_a_valid_uat_verdict', () => {
+    const { report, keys } = sensorActionableKeys(loadAllTasks());
     expect(
-      report.actionable.tickets.map((t) => t.key),
-      `${report.actionable.count} ticket(s) closed after ${CUTOFF} are missing a valid uat `
+      keys,
+      `${report.actionable.count} ticket(s) needing UAT closed after ${CUTOFF} are missing a valid uat `
         + `verdict per the current hasRecordedUatVerdict check — see docs/uat-baseline.md: `
         + JSON.stringify(report.actionable.tickets),
     ).toEqual([]);
+  });
+
+  // Prevents the sensor going silent: a ticket that required UAT (requires_uat
+  // true, or uat-only without the flag) closed with no verdict slipping through
+  // unnamed, while tests-after tickets that never needed one stay out.
+  it('sensor_names_requires_uat_and_uat_only_post_cutoff_tickets_but_not_tests_after', () => {
+    const { keys } = sensorActionableKeys([
+      doneTask({ key: 'TASK-501', requires_uat: true, updated_at: '2026-10-01T00:00:00Z' }),
+      doneTask({ key: 'TASK-502', verification_tier: 'uat-only', updated_at: '2026-10-01T00:00:00Z' }),
+      doneTask({ key: 'TASK-503', requires_uat: false, updated_at: '2026-10-01T00:00:00Z' }),
+      doneTask({ key: 'TASK-504', updated_at: '2026-10-01T00:00:00Z' }),
+    ]);
+    expect(keys).toEqual(['TASK-501', 'TASK-502']);
   });
 });
