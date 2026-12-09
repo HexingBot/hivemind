@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T21:25:14.372Z",
+  "generated_at": "2026-12-09T21:27:11.562Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1446,6 +1446,12 @@
       "title": "Audit legacy cutoff parses local-time dates, applying the lax pre-TASK-242 rule (WG-10)",
       "status": "todo",
       "priority": "low"
+    },
+    {
+      "key": "TASK-247",
+      "title": "uat-audit sensor flags every post-cutoff done ticket without a uat verdict, even with requires_uat: false",
+      "status": "todo",
+      "priority": "medium"
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "key": "TASK-247",
+  "title": "uat-audit sensor flags every post-cutoff done ticket without a uat verdict, even with requires_uat: false",
+  "description": "tests/uat-audit.spec.js (fast tier) runs computeUatAuditReport over the whole real board with the default filterFn (() => true), so ANY done ticket closed after UAT_BASELINE_CUTOFF_DATE without a recorded uat verdict is \"actionable\". Since TASK-221 the policy is that only uat-only tickets or requires_uat: true need UAT (checkUatGuard union, requiresUat(task)). Result: the sensor is permanently red on legitimate closes — TASK-238 (2026-09-18) and TASK-242 (2026-12-09, tests-after, requires_uat: false, closed per policy). A permanently red fast-tier sensor stops being read (it has been red since September). Found while closing TASK-242.",
+  "acceptance_criteria": [
+    "The real-board uat-audit sensor only treats as actionable the done tickets the close guard would have required UAT for (verification_tier uat-only OR requiresUat(task)), using the same predicate as checkUatGuard, not a copy",
+    "TASK-238 and TASK-242 (requires_uat false/absent, tests-after) no longer make the sensor red; a requires_uat: true ticket closed without a uat verdict still does",
+    "bin/audit-uat.js and docs/uat-baseline.md describe the same scope as the sensor"
+  ],
+  "status": "todo",
+  "priority": "medium",
+  "labels": [
+    "uat",
+    "sensor"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [],
+  "created_at": "2026-12-09T21:27:11.562Z",
+  "updated_at": "2026-12-09T21:27:11.562Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": false
+}
