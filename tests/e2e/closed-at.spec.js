@@ -39,6 +39,26 @@ describe('TASK-248 closed_at', () => {
     expect(after.closed_at).toBe('2026-10-02T00:00:00Z');
   });
 
+  // Harm: prevents every future closeTask close from silently falling back to
+  // updated_at, which re-opens the WG247-01 bug (a later comment moves the close date).
+  it('CU1_closeTask_writes_closed_at_and_CU2_later_comment_does_not_move_it', async () => {
+    const { closeTask, appendComment } = await import(PROD.taskStore);
+    const { deliveryBody } = await import('../helpers/deliveryBody.js');
+    const { dir, key } = await newBoard('ca-closetask');
+    await appendComment({ repoRoot: dir, key, author: 'reviewer', body: 'APPROVE.', now: () => '2026-10-01T03:00:00Z' });
+    await closeTask({
+      repoRoot: dir, key,
+      comment: { author: 'orchestrator', body: deliveryBody({ ticket: key }) },
+      linked_commits: ['abc1234'],
+      commitVerifier: (_r, shas) => ({ checked: true, reason: null, commits: shas.map((sha) => ({ sha, state: 'verified', reason: null })) }),
+      now: () => '2026-10-05T00:00:00Z',
+    });
+    expect(read(dir, key).status).toBe('done');
+    expect(read(dir, key).closed_at).toBe('2026-10-05T00:00:00Z');
+    await appendComment({ repoRoot: dir, key, author: 'orchestrator', body: 'later note', now: () => '2026-12-01T00:00:00Z' });
+    expect(read(dir, key).closed_at).toBe('2026-10-05T00:00:00Z');
+  });
+
   // Harm: a re-closed ticket keeping the old instant would be audited as
   // closed earlier than it really was (hides a post-cutoff close).
   it('CU3_reclose_after_leaving_done_records_new_closed_at', async () => {

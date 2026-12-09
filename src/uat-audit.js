@@ -36,8 +36,9 @@ function tierKeyOf(task) {
 // `updated_at` is refreshed on every write, and
 // task-store.js's closeTask/transitionStatus both bump it on the transition
 // to 'done' (CLAUDE.md's close protocol: "refresh updated_at"), so it is the
-// best available proxy for "when this ticket closed". Documented here rather
-// than silently assumed — see docs/uat-baseline.md's "closed-date proxy" note.
+// fallback proxy for "when this ticket closed" when closed_at is absent.
+// Documented here rather than silently assumed — see docs/uat-baseline.md's
+// "Closed-date: closed_at" section.
 function closedAtOf(task) {
   // TASK-248 — prefer the dedicated closed_at; fall back to updated_at for
   // tickets that carry none (CU5).
@@ -62,6 +63,7 @@ function closedAtOf(task) {
  *   requiresUat(task)`) so it only ever examines tickets that actually
  *   needed a UAT verdict, per this ticket's AC1. One engine, two callers,
  *   two scopes — not a duplicated audit.
+ * Note: each ticket entry's updated_at carries closedAtOf(task) (closed_at, falling back to updated_at); the name is kept because the report is printed as JSON.
  * @returns {{
  *   cutoff_date: string,
  *   total_tickets_on_board: number,
@@ -110,10 +112,13 @@ export function computeUatAuditReport({
     // Undated/unparseable closes fail closed toward the SAFE side (baseline,
     // not actionable) — an audit that can't prove a close happened after the
     // cutoff must never silently promote it to "regression". Real board data
-    // never hits this branch (every done ticket has updated_at), but this is
-    // the failure-mode this function is answerable for if that ever changes.
+    // never hits this branch (every done ticket has closed_at or, failing
+    // that, updated_at), but this is the failure-mode this function is answerable for if that ever changes.
     const isActionable = closedAfterCutoff(task);
 
+    // NOTE: the report field is still named updated_at (it is part of the JSON the
+    // CLI/CI prints, so it is not renamed) but carries closedAtOf(task): closed_at,
+    // falling back to updated_at.
     const entry = { key: task.key, verification_tier: tierKeyOf(task), updated_at: closedAt };
     (isActionable ? actionableTickets : baselineTickets).push(entry);
   }
