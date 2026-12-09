@@ -61,7 +61,7 @@ This check is unconditional, for a different reason than it used to be: TASK-216
 
 Your APPROVE is not the verification of record — the adversarial wargaming pass that runs AFTER you is, and what it verifies against is the **human-approved use-case list**. Three consequences for your report:
 
-- **A ticket that reaches close with no recorded wargaming outcome is a HIGH finding.** The record must say what was attacked, what survived, and what did not. "Review verde" is not a substitute.
+- **You do NOT check that a wargaming record exists (TASK-231, 2026-12-09).** You run BEFORE the wargaming, in a single pass, so "the ticket reaches close with no wargaming record" cannot be judged by you and is not a finding you raise. That control belongs to the close guard (`checkWargamingRecord` in `src/task-store.js`), which at close requires a `[WARGAMING]` record carrying a fixed-form `Atacado: CU<n> (...)` line (TASK-242) — enforced AFTER the wargaming, not by you. "Review verde" is still not a substitute for the wargaming; just do not report its absence.
 - **A ticket implemented with no human-approved use-case list is a HIGH finding.** The definition of the use cases / paths of use is mandatory and the human approves it BEFORE implementation; if the ticket carries no such list, or no record of the human's approval of it, the implementation was never anchored to anything the wargaming pass can verify against.
 - **The affected e2e specs must actually execute at the wargaming step.** A spec that was named at hand-off and never ran anywhere is a coverage hole, not a deferral — report it.
 

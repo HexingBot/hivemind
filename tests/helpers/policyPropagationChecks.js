@@ -773,7 +773,8 @@ export function hasReviewerWargamingGate(reviewerText) {
   }
   const section = text.slice(headingIdx, headingIdx + 3000);
   const hasVerificationOfRecordLine = /is not the verification of record/i.test(section);
-  const hasNoWargamingRecordRule = /no recorded wargaming outcome is a HIGH finding/i.test(section);
+  // TASK-231 (CU8): the reviewer runs BEFORE wargaming, so it no longer asks for a wargaming record; it must DECLARE that the close guard enforces it after.
+  const hasNoWargamingRecordRule = /do NOT check that a wargaming record exists/i.test(section) && /close guard/i.test(section);
   const hasNoApprovedListRule = /no human-approved use-case list is a HIGH finding/i.test(section);
   const ok = hasVerificationOfRecordLine && hasNoWargamingRecordRule && hasNoApprovedListRule;
   return { ok, hasVerificationOfRecordLine, hasNoWargamingRecordRule, hasNoApprovedListRule };
