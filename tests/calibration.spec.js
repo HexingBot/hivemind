@@ -122,6 +122,23 @@ describe('extractTier + validateTiers (ceiling)', () => {
     expect(v).toEqual([]);
   });
 
+  // TASK-251 — prevents a comment mention from satisfying the mandate, and an
+  // unexplainable "(frontmatter)" message on a JSON ticket.
+  it('TASK-251 CU3/CU6 — an active ticket with source_tier only in a comment still BLOCKS, and the JSON message says "(source_tier field)"', () => {
+    const t = JSON.stringify({ key: 'TASK-998', status: 'todo', comments: [{ author: 'reviewer', body: 'source_tier: T1' }] }, null, 2);
+    const v = validateTiers('tasks/TASK-998.json', t);
+    expect(v).toHaveLength(1);
+    expect(v[0].severity).toBe('BLOCKER');
+    expect(v[0].text).toBe('(source_tier field)');
+  });
+
+  // Prevents the wording fix from leaking into knowledge entries, and locks CU2.
+  it('TASK-251 CU2 — the same active ticket with a top-level source_tier T1 passes; knowledge entries keep "(frontmatter)"', () => {
+    const t = JSON.stringify({ key: 'TASK-998', status: 'todo', source_tier: 'T1' }, null, 2);
+    expect(validateTiers('tasks/TASK-998.json', t)).toEqual([]);
+    expect(validateTiers('knowledge/entries/x.md', '---\nid: x\n---\nbody')[0].text).toBe('(frontmatter)');
+  });
+
   // (M1, review follow-up) extractTier/isExemptTierSurface used content-wide regexes on
   // *.json mandated surfaces. Note: properly-escaped valid JSON can never contain an
   // UNESCAPED `"status": "done"` or `"source_tier": "T1"` substring except as the real

@@ -11109,6 +11109,12 @@ ${description || ""}`;
     `This ticket's title/description mentions a schema change \u2014 dangerous surface (see CLAUDE.md's "Dangerous surface" section). Make sure the acceptance criteria name the concrete harm this change could cause: an observable consequence on data, state, or a user, not a restatement of a test assertion \u2014 the Reviewer's Dangerous-surface gate audits for exactly that at review time. This is advisory only (never a block): re-check the acceptance criteria, or ignore if the match is a false positive (e.g. negated, or describing data that merely conforms to an existing schema rather than changing one).`
   ];
 }
+function checkSourceTierMissing({ source_tier }) {
+  if (source_tier !== void 0 && source_tier !== null && source_tier !== "") return [];
+  return [
+    "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Advisory only: the ticket was created."
+  ];
+}
 async function appendComment({
   repoRoot,
   key,
@@ -11256,7 +11262,10 @@ async function createTask({
     await atomicWriteFiles([
       { target: indexFilePath(repoRoot), bytes: buildIndexBytes(allTasks, stamp) }
     ]);
-    const taskWarnings = checkDangerousSurfaceMention({ title, description });
+    const taskWarnings = [
+      ...checkDangerousSurfaceMention({ title, description }),
+      ...checkSourceTierMissing({ source_tier })
+    ];
     return { key: nextKey, target: taskTarget, warnings: taskWarnings };
   });
   return warnings.length > 0 ? { key, path: target, warnings } : { key, path: target };

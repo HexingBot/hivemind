@@ -203,7 +203,8 @@ export function validateTiers(filePath, content) {
   if (!tier) {
     if (isMandatedTierSurface(filePath) && !isExemptTierSurface(filePath, content)) {
       violations.push({
-        file: filePath, line: 1, text: '(frontmatter)',
+        file: filePath, line: 1,
+        text: filePath.endsWith('.json') ? '(source_tier field)' : '(frontmatter)',
         rule: 'source_tier missing from a mandated surface — add T1/T2/T3/T4/TX or document an exemption',
         severity: 'BLOCKER',
       });

@@ -196,9 +196,28 @@ describe('TASK-189 — AC-fidelity probes replayed as permanent regression specs
       title: 'Ordinary ticket with no dangerous-surface mention',
       acceptance_criteria: ['The button is blue.'],
       verification_tier: 'tests-after',
+      source_tier: 'T1',
     });
     expect(result.key).toMatch(/^TASK-\d{3,}$/);
     expect(result.warnings).toBeUndefined();
+  });
+
+  // Prevents tickets from being born failing check:calibration (TASK-251 CU5):
+  // a warning is surfaced, but the ticket is still created.
+  it('TASK-251 CU5 — create_task without source_tier warns (non-blocking) and still creates the ticket', async () => {
+    const { createTask } = await loadStore();
+    const repoDir = makeTmpDir('acfid-p251');
+    makeRepoSkeleton(repoDir, {});
+    const result = await createTask({
+      ...base,
+      repoRoot: repoDir,
+      title: 'Ordinary ticket without source tier',
+      acceptance_criteria: ['The button is blue.'],
+      verification_tier: 'tests-after',
+    });
+    expect(result.key).toMatch(/^TASK-\d{3,}$/);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatch(/source_tier/);
   });
 
   // ---------------------------------------------------------------- C2

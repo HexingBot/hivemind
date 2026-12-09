@@ -2298,6 +2298,19 @@ function checkDangerousSurfaceMention({ title, description }) {
   ];
 }
 
+// TASK-251 CU5 — advisory, never blocking. The calibration validator
+// (src/calibration.js validateTiers) mandates a top-level source_tier on every
+// non-done ticket, while the schema keeps it optional; without this warning a
+// ticket is born failing `npm run check:calibration`.
+function checkSourceTierMissing({ source_tier }) {
+  if (source_tier !== undefined && source_tier !== null && source_tier !== '') return [];
+  return [
+    'This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier '
+      + '(T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. '
+      + 'Advisory only: the ticket was created.',
+  ];
+}
+
 // TASK-186 AC2/AC6 — harness mode's design assumption is that a human is
 // genuinely present, so this stays a LIGHT content check, not the full
 // structured per-step machinery loop mode's Gate 2 enforces in
@@ -3181,7 +3194,10 @@ export async function createTask({
     // included in the return value (never persisted into the task file — it is
     // not a schema field) so it stays visible to whoever reads createTask's/
     // create_task's result without touching on-disk shape.
-    const taskWarnings = checkDangerousSurfaceMention({ title, description });
+    const taskWarnings = [
+      ...checkDangerousSurfaceMention({ title, description }),
+      ...checkSourceTierMissing({ source_tier }),
+    ];
 
     return { key: nextKey, target: taskTarget, warnings: taskWarnings };
   });
