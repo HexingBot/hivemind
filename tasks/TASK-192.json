@@ -37,5 +37,6 @@
   "jira_key": null,
   "verification_tier": "tests-after",
   "marker": "[EXPLICIT]",
-  "source_tier": "T1"
+  "source_tier": "T1",
+  "closed_at": "2026-08-02T20:59:44.807Z"
 }

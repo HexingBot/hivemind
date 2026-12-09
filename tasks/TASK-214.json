@@ -80,5 +80,6 @@
   "verification_tier": "uat-only",
   "requires_uat": true,
   "marker": "[EXPLICIT]",
-  "source_tier": "T1"
+  "source_tier": "T1",
+  "closed_at": "2026-09-11T00:30:43.952Z"
 }

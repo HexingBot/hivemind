@@ -65,5 +65,6 @@
   "jira_key": null,
   "verification_tier": "uat-only",
   "requires_uat": true,
-  "source_tier": "T1"
+  "source_tier": "T1",
+  "closed_at": "2026-09-10T01:52:13.257Z"
 }

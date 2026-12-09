@@ -53,5 +53,6 @@
   "updated_at": "2026-09-10T01:36:12.857Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": true
+  "requires_uat": true,
+  "closed_at": "2026-09-10T01:36:12.857Z"
 }

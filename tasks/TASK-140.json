@@ -43,5 +43,6 @@
   "jira_key": null,
   "verification_tier": "tdd",
   "marker": "[EXPLICIT]",
-  "source_tier": "T2"
+  "source_tier": "T2",
+  "closed_at": "2026-07-12T19:21:59.941Z"
 }

@@ -36,5 +36,6 @@
   ],
   "created_at": "2026-05-26T01:15:00Z",
   "updated_at": "2026-05-26T02:00:00Z",
-  "jira_key": null
+  "jira_key": null,
+  "closed_at": "2026-05-26T02:00:00Z"
 }

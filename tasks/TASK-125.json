@@ -39,5 +39,6 @@
   "updated_at": "2026-07-08T21:07:19.396Z",
   "jira_key": null,
   "verification_tier": "tdd",
-  "source_tier": "T2"
+  "source_tier": "T2",
+  "closed_at": "2026-07-08T21:07:19.396Z"
 }

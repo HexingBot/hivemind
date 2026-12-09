@@ -30,5 +30,6 @@
   "created_at": "2026-06-17T15:25:31.618Z",
   "updated_at": "2026-07-04T01:47:27.601Z",
   "jira_key": null,
-  "verification_tier": "tdd"
+  "verification_tier": "tdd",
+  "closed_at": "2026-07-04T01:47:27.601Z"
 }
