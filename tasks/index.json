@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T21:46:51.680Z",
+  "generated_at": "2026-12-09T22:40:33.287Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1456,7 +1456,7 @@
     {
       "key": "TASK-248",
       "title": "UAT audit/gate use updated_at as the close date: an ordinary comment on an old done ticket turns the sensors and CI gate red (WG247-01)",
-      "status": "in_progress",
+      "status": "done",
       "priority": "medium"
     },
     {

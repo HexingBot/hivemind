@@ -12,7 +12,7 @@
     "CU4: Backfill: todos los done existentes reciben closed_at = su updated_at actual; tras el backfill los números de audit:uat (169 base / 2 actionable) y gate:uat (16 examinados / 0) no cambian.",
     "CU5: Ticket sin closed_at: se usa updated_at como hasta ahora; el schema sigue aceptando tickets sin el campo."
   ],
-  "status": "in_progress",
+  "status": "done",
   "priority": "medium",
   "labels": [
     "uat",
@@ -21,7 +21,12 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "3912a34",
+    "68af556",
+    "0e52a5e",
+    "1975392"
+  ],
   "linked_prs": [],
   "comments": [
     {
@@ -33,11 +38,70 @@
       "author": "orchestrator",
       "at": "2026-12-09T21:46:51.566Z",
       "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 (\"a\"), camino A, incluido el backfill de closed_at sobre los tickets done.\nCU1: Cerrar un ticket (closeTask o transitionStatus a done) le escribe closed_at.\nCU2: Comentar o editar un ticket ya cerrado no cambia su closed_at; los auditores (audit:uat, sensores del fast tier, gate:uat) lo siguen viendo con su fecha de cierre real (TASK-055 queda en la base anterior al corte).\nCU3: Si un ticket sale de done y se vuelve a cerrar, se registra el closed_at nuevo.\nCU4: Backfill: todos los done existentes reciben closed_at = su updated_at actual; tras el backfill los números de audit:uat (169 base / 2 actionable) y gate:uat (16 examinados / 0) no cambian.\nCU5: Ticket sin closed_at: se usa updated_at como hasta ahora; el schema sigue aceptando tickets sin el campo.\nTier: tests-after. requires_uat: false."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T22:13:02.544Z",
+      "body": "REVIEW 1ec1166..68af556 — Verdict: APPROVE. 0 HIGH, 3 MEDIUM, 4 LOW.\nVerificación: test:since 315 passed / 1 failed (graph-freshness TASK-238, ajeno al diff); npm test 1394/3 (los 3 conocidos); test:all 2539/11 (3 conocidos + 8 symlink EPERM); dist-parity verde.\nAC1/CU2: replay de r9 en copia temporal: closed_at de TASK-055 queda en 2026-06-16T02:55:10.406Z, audit 169/3 y gate 0 sin cambios. AC2: TASK-238/242/247 siguen actionable. AC3: docs/uat-baseline.md, sección \"Closed-date: closed_at\". CU1: transitionStatus (task-store.js:2625-2631) y closeTask (:2901-2902) son los únicos que asignan status; ambos escriben closed_at. CU3: salir de done borra closed_at, re-cierre lo estampa. CU4: los 234 done tienen closed_at = updated_at previo, los 10 no-done intactos, updated_at sin tocar, script idempotente. CU5: fallback a updated_at, campo opcional date-time.\nMEDIUM: M-1 closeTask no tiene regression lock de closed_at (solo transitionStatus está cubierto). M-2 el \"169/2\" de CU4 ya estaba desactualizado al aprobarse (TASK-247 cerró 21:39:58Z, aprobación 21:46:51Z); el invariante (sin cambios por el backfill) se cumple, 169/3 antes y después. M-3 el hand-off del Developer no llegó al reviewer; tasks/TASK-248.json falla check:calibration por source_tier (igual que TASK-245/246/249, fuera del rango).\nLOW: L-1 comentarios viejos y campo de reporte llamado updated_at en uat-audit.js:40,71-72,113,117. L-2 un closed_at inválido escrito a mano manda el ticket a la base (solo por edición cruda). L-3 el primer it mezcla CU1 y CU2. L-4 el script de backfill queda como migración única."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:29:44.718Z",
+      "body": "[FINDING-HIGH: WG248-F1] Wargaming (Challenger): the installed hivemind-tasks MCP is the cached plugin 0.23.0 (built from c885614, pre-TASK-248): closeTask writes no closed_at and its schema (additionalProperties:false) rejects writes to the 234 backfilled done tickets. Probe: scratchpad/wg248/probes/r12-installed-plugin-0.23.0.mjs."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:29:53.910Z",
+      "body": "`FINDING-DEGRADED WG248-F1` (justificación extendida) — the premise is false for the live environment: mcp_build_status in this session reports loaded_path H:\\hivemind\\dist\\mcp-server.cjs, sha256 fbe666f8… equal to the repo's committed dist (repo_divergent:false), that bundle contains closed_at, dist-parity is green, and `claude plugin update hivemind` reports the plugin is read from its folder H:\\hivemind. The 0.23.0 cache directory the Challenger probed is not what this session loads. Residual (not blocking): plugin.json was not version-bumped, so an install that loads from a versioned cache would keep the pre-TASK-248 code and reject writes to backfilled done tickets — failing loudly, never hiding a close. To be handled at the next release bump.]"
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T22:33:44.316Z",
+      "body": "RE-REVIEW 68af556..1975392 (0e52a5e, 1975392) — Verdict: APPROVE. 0 HIGH, 0 MEDIUM nuevos, 3 LOW.\nVerificación: test:since 3 files / 29 passed; npm test 1395 passed / 3 failed (graph-freshness, mirror-pairs-discovery, plugin-scaffold: conocidos). closedAtOf no está en ningún dist/*.cjs.\nclosedAtOf (uat-audit.js:47): sin regresiones — offsets válidos se usan; closed_at válido con updated_at basura usa closed_at; ausente/no-string cae a updated_at; \"\", \" \", \"not-a-date\", leap second caen a updated_at; ambos inválidos siguen fail-closed a baseline. CU1–CU5 se mantienen (sin cambios en caminos de escritura). Los dos tests nuevos fallan por la razón correcta y nombran el daño; M-1 cerrado. Regla 3: 6 it en total vs 8 AC.\nMEDIUM arrastrado (M-3 previo, no de este rango): check:calibration sobre el TASK-248.json del working tree reporta \"source_tier missing\" (también TASK-241/243-246); probable debilidad del validador.\nLOW: L-1 docs/uat-baseline.md:68-70 \"unparseable fails closed toward baseline\" vale ahora solo si ninguno de los dos parsea. L-2 Date.parse es más laxo que date-time (\"1\"→2001), solo por edición cruda. L-3 un closed_at corrupto de un ticket pre-corte comentado después aparece actionable (error del lado visible)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:33:54.868Z",
+      "body": "[WARGAMING] engine: hivemind (default, set en PROJECT.md). Challenger con el código real sobre copias del tablero (scratchpad/wg248), 13 rondas; re-ataque de F2 tras el fix 1975392.\nAtacado: CU1 (closeTask y transitionStatus con y sin exception y ruta del board), CU2 (replay r9 en TASK-055 y toda mutación sancionada sobre done), CU3 (reapertura a cada estado y re-cierre con escrituras concurrentes), CU4 (backfill en 3 commits y doble corrida idempotente y casos borde), CU5 (ticket sin closed_at y closed_at malformado o en el borde del corte)\nSobrevivió: CU1–CU5 en el código de HEAD; borde del corte 23:59:59.999Z→base, 00:00:00Z→actionable; números 169 base / 3 actionable y gate 46 examinados / 0 actionable / 16 compliant idénticos en 3912a34, 68af556, 0e52a5e.\nNo sobrevivió: F1 (reportado HIGH) → degradado, ver el marcador `FINDING-DEGRADED WG248-F1` del comentario anterior (el MCP vivo carga el dist del repo con closed_at; residual: plugin.json sin bump de versión). F2 (MEDIUM) closed_at no parseable (\"\", \"not-a-date\", leap second) escondía un cierre post-corte sin veredicto en la base → ARREGLADO en 1975392, re-atacado con r5/r11: ahora actionable. F3 (MEDIUM) closed_at retrofechado válido sigue en la base: residual aceptado, la procedencia no es demostrable. F4 (LOW) robustez del script de backfill ante archivos malformados. F5 (LOW) 3 tickets con closed_at ~4.5 min después del cierre real, sin cruzar el corte.\nE2E corridos acá: closed-at, dist-parity, uat-audit-cli, uat-gate-cli, close-guard, mcp-close-task, mcp-server, mcp-append-comment-uat-guard, requires-uat-persistence, task-board, task-store, task-store-hardening, task-store-resilience, task-store-concurrent-writers → 172/175, las 3 fallas son EPERM de symlink en close-guard (conocidas); tras 1975392: closed-at, uat-audit-cli, uat-gate-cli, dist-parity 15/15.\nNo atacado: MCP por stdio (se usó task-store directo), carreras multiproceso reales, proyectos consumidores con plugins viejos.\nVeredicto: PASA."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:40:04.435Z",
+      "body": "[FINDING-DEGRADED: WG248-F1 — el MCP vivo carga H:\\hivemind\\dist (sha fbe666f8…, igual al repo, con closed_at); el caché 0.23.0 probado no se usa. Residual: plugin.json sin bump.]"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:40:33.287Z",
+      "body": "ENTREGA — TASK-248\n\n1. CASOS DE USO APROBADOS (aprobados por Mato el 2026-12-09)\n   1. CU1: Cerrar un ticket (closeTask o transitionStatus a done) le escribe closed_at -> cumplido (ambos caminos y la ruta del board; closeTask con regression lock propio desde 0e52a5e)\n   2. CU2: Comentar o editar un ticket cerrado no cambia su closed_at; los auditores ven la fecha real -> cumplido (replay de r9: TASK-055 queda con closed_at 2026-06-16 y en la base)\n   3. CU3: Salir de done y re-cerrar registra el closed_at nuevo -> cumplido\n   4. CU4: Backfill closed_at = updated_at; números sin cambio -> cumplido, con una corrección de cifra: la aprobación decía 169 base / 2 actionable y gate 16 examinados; la realidad es 169 / 3 (TASK-247 ya estaba cerrado antes de aprobar) y el gate examina 46 con 16 compliant. Antes y después del backfill las cifras son idénticas, que es lo que el caso exige.\n   5. CU5: Sin closed_at se usa updated_at; el schema acepta la ausencia -> cumplido (y ahora también un closed_at no parseable cae a updated_at)\n\n2. RESULTADO\n   - El actor ahora puede: comentar o editar cualquier ticket cerrado sin que audit:uat, los sensores del fast tier ni gate:uat lo muevan de la base a actionable.\n   - Donde quedó: campo opcional closed_at en tasks/schema.json; transitionStatus y closeTask lo escriben al cerrar y lo borran al salir de done; closedAtOf en src/uat-audit.js lo usa si parsea y si no cae a updated_at; scripts/backfill-closed-at.mjs rellenó los 234 done; docs/uat-baseline.md documenta qué instante es el cierre.\n   - Commits / PR: 3912a34 (campo y escritura), 68af556 (backfill), 0e52a5e (lock de closeTask y comentarios), 1975392 (fix F2 del wargaming). Sin PR.\n   - Fuera de alcance a propósito: la redacción de audit:uat (TASK-249).\n\n3. WARGAMING\n   - Atacado: CU1 (closeTask y transitionStatus con y sin exception y ruta del board), CU2 (replay r9 en TASK-055 y toda mutación sancionada sobre done), CU3 (reapertura a cada estado y re-cierre con escrituras concurrentes), CU4 (backfill en 3 commits y doble corrida idempotente y casos borde), CU5 (ticket sin closed_at y closed_at malformado o en el borde del corte)\n   - Sobrevivió: CU1 a CU5 en HEAD; borde exacto del corte; cifras idénticas en los tres commits.\n   - No sobrevivió: F1 (reportado HIGH, degradado: el MCP vivo carga el dist del repo); F2 (MEDIUM, arreglado en 1975392 y re-atacado); F3 (MEDIUM, closed_at retrofechado válido: residual aceptado); F4 y F5 (LOW).\n   - E2E corridos acá: 14 specs afectados -> 172/175, las 3 fallas son EPERM de symlink conocidas en close-guard; tras el fix, closed-at, uat-audit-cli, uat-gate-cli y dist-parity 15/15.\n   - Veredicto: PASA.\n\n4. UAT\n   - Solicitado: no (requires_uat false; tier tests-after, sin artefacto que una persona observe aparte de las cifras de los auditores, reportadas arriba).\n\n5. ESTADO Y DEUDAS\n   - plugin.json sigue en 0.23.0: una instalación que cargue desde el caché versionado mantiene el código previo y rechaza escrituras a los done con closed_at (falla ruidosa). Resolver en el próximo bump de versión.\n   - check:calibration marca source_tier faltante en TASK-248.json y en TASK-241/243-246: probable debilidad del validador, merece ticket propio.\n   - append_comment acepta un marcador FINDING-DEGRADED cuya justificación supera el scan cap de 500 caracteres, que el guard de cierre después rechaza como malformado: merece ticket propio (el tool debería rechazarlo al escribir).\n   - LOW sin atender: docs/uat-baseline.md:68-70 (fail-closed solo si ninguno parsea), Date.parse más laxo que date-time ante ediciones crudas, robustez del script de backfill.\n   - Nota de proceso: con aprobación explícita del humano (2026-12-09) se editaron a mano dos comentarios de este ticket para convertir en mención dos marcadores FINDING-DEGRADED malformados (uno sin justificación dentro del [WARGAMING], otro con una justificación de 732 caracteres); el F1 queda cerrado por un marcador nuevo y válido agregado por append_comment.\n   - Fallas conocidas del fast tier sin relación: graph-freshness (TASK-238 sin nodo), mirror-pairs-discovery y plugin-scaffold (directorio suelto skills/ecuahuecas-decorador)."
     }
   ],
   "created_at": "2026-12-09T21:39:34.172Z",
-  "updated_at": "2026-12-09T21:47:01.345Z",
+  "updated_at": "2026-12-09T22:40:33.287Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": false
+  "requires_uat": false,
+  "closed_at": "2026-12-09T22:40:33.287Z",
+  "linked_commits_verification": {
+    "at": "2026-12-09T22:40:33.287Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "3912a34",
+        "state": "verified"
+      },
+      {
+        "sha": "68af556",
+        "state": "verified"
+      },
+      {
+        "sha": "0e52a5e",
+        "state": "verified"
+      },
+      {
+        "sha": "1975392",
+        "state": "verified"
+      }
+    ]
+  }
 }

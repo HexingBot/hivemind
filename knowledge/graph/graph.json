@@ -1752,6 +1752,12 @@
       "type": "task",
       "ref": "tasks/TASK-247.json",
       "label": "uat-audit sensor flags every post-cutoff done ticket without a uat verdict, even with requires_uat: false"
+    },
+    {
+      "id": "task-248",
+      "type": "task",
+      "ref": "tasks/TASK-248.json",
+      "label": "UAT audit/gate use updated_at as the close date: an ordinary comment on an old done ticket turns the sensors and CI gate red (WG247-01)"
     }
   ],
   "edges": [
