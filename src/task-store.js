@@ -1554,7 +1554,7 @@ function checkCloseEvidence(task, linkedCommits, resolvedException) {
 // src/finding-markers.js, the one definition shared with the Wrecker record builder). The old case-word + path-word
 // keyword test is gone from the guard: it let "Wrecker not connected, nothing was attacked, CU1..CU9 and their paths
 // pending" close a ticket as verified (TASK-240 round 17). NO negation detection in free prose — a fixed-form field,
-// not a prose matcher. DOCUMENTED RESIDUAL (provenance): a HAND-WRITTEN record with the right shape PASSES; the guard
+// not a prose matcher. DOCUMENTED RESIDUAL (provenance): a HAND-WRITTEN record with the right shape PASSES — including one of the right shape with lying content, e.g. `Atacado: CU1 (pendiente)`; the guard
 // checks shape, not origin, and origin cannot be proven without caller identity (same reason as
 // bin/audit-reviewer-verdict.js). Already-done tickets are never re-validated; the advisory audit judges closes dated
 // before ATACADO_REQUIRED_FROM by the pre-TASK-242 rule (legacyWargaming), so the historical record is not rewritten.
@@ -1689,8 +1689,9 @@ function wargamingMarkerCapture(body) {
  * closeTask can use a valid `[WARGAMING]` comment as an ALTERNATIVE to the
  * closing body's own "3. WARGAMING" block instead of demanding both (see
  * findDeliveryBodyProblems's doc comment for the full wiring rationale).
- * True when the most recent `[WARGAMING]`-marked comment names at least one
- * approved case AND at least one attacked path.
+ * True when the most recent `[WARGAMING]`-marked comment carries a valid fixed-form
+ * `Atacado: CU<n> (...)` line (TASK-242); with `legacyWargaming` (audit only) the
+ * pre-TASK-242 case-word + path-word rule instead.
  */
 export function hasValidWargamingComment(task, { legacyWargaming = false } = {}) {
   const marked = wargamingComments(task);
@@ -2066,7 +2067,11 @@ export function findDeliveryBodyProblems(body, { wargamingSatisfiedByComment = f
     }
     const text = block.content.join('\n');
     if (spec.n === 3 && !wargamingSatisfiedByComment) {
-      const atacado = legacyWargaming ? { ok: legacyWargamingOk(text), reason: 'missing' } : checkAtacadoLine(text);
+      if (legacyWargaming && !legacyWargamingOk(text)) {
+        // L-1: a close judged by the pre-TASK-242 rule is reported in that rule's own words.
+        problems.push(`block "${spec.label}" names no approved case (e.g. "CU3") or no attacked path (pre-TASK-242 rule, closes before ${ATACADO_REQUIRED_FROM})`);
+      }
+      const atacado = legacyWargaming ? { ok: true } : checkAtacadoLine(text);
       if (!atacado.ok) {
         problems.push(
           `block "${spec.label}" ${ATACADO_REASON_TEXT[atacado.reason]} (TASK-242: write a line of fixed form `

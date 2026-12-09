@@ -31,7 +31,7 @@ export function deliveryBody({
   result = '   - El actor ahora puede cerrar el ticket con la entrega completa.\n'
     + '   - Donde quedo: src/task-store.js\n'
     + '   - Commits: ver linked_commits',
-  wargaming = '   - Atacado: CU1 y su path de fallo (cierre sin evidencia)\n'
+  wargaming = '   - Atacado: CU1 (path de fallo: cierre sin evidencia)\n'
     + '   - Sobrevivio: el cierre legitimo\n'
     + '   - No sobrevivio: nada\n'
     + '   - E2E corridos aca: tests/e2e/task-store.spec.js -> verde\n'
@@ -68,7 +68,7 @@ export function wargamingComment(at = '2026-09-16T00:00:00Z') {
   return {
     author: 'orchestrator',
     at,
-    body: '[WARGAMING] Atacado: CU1 y su path de fallo. Sobrevivio: todo. Veredicto: PASS.',
+    body: '[WARGAMING] Atacado: CU1 (path de fallo)\nSobrevivio: todo. Veredicto: PASS.',
   };
 }
 

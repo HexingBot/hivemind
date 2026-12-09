@@ -769,15 +769,15 @@ export function hasReviewerWargamingGate(reviewerText) {
   const text = stripFencesAndComments(reviewerText);
   const headingIdx = text.search(/^## Wargaming gate/m);
   if (headingIdx === -1) {
-    return { ok: false, hasVerificationOfRecordLine: false, hasNoWargamingRecordRule: false, hasNoApprovedListRule: false };
+    return { ok: false, hasVerificationOfRecordLine: false, reviewerDeclaresCloseGuardOwnsWargamingRecord: false, hasNoApprovedListRule: false };
   }
   const section = text.slice(headingIdx, headingIdx + 3000);
   const hasVerificationOfRecordLine = /is not the verification of record/i.test(section);
   // TASK-231 (CU8): the reviewer runs BEFORE wargaming, so it no longer asks for a wargaming record; it must DECLARE that the close guard enforces it after.
-  const hasNoWargamingRecordRule = /do NOT check that a wargaming record exists/i.test(section) && /close guard/i.test(section);
+  const reviewerDeclaresCloseGuardOwnsWargamingRecord = /do NOT check that a wargaming record exists/i.test(section) && /close guard/i.test(section);
   const hasNoApprovedListRule = /no human-approved use-case list is a HIGH finding/i.test(section);
-  const ok = hasVerificationOfRecordLine && hasNoWargamingRecordRule && hasNoApprovedListRule;
-  return { ok, hasVerificationOfRecordLine, hasNoWargamingRecordRule, hasNoApprovedListRule };
+  const ok = hasVerificationOfRecordLine && reviewerDeclaresCloseGuardOwnsWargamingRecord && hasNoApprovedListRule;
+  return { ok, hasVerificationOfRecordLine, reviewerDeclaresCloseGuardOwnsWargamingRecord, hasNoApprovedListRule };
 }
 
 /**

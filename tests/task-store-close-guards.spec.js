@@ -1368,7 +1368,7 @@ describe('WG2-M-05 — a finding marker quoted inside another comment does not o
             {
               author: 'orchestrator',
               at: '2026-09-17T00:01:00Z',
-              body: '[WARGAMING] Atacado: CU1 y su path de fallo. [FINDING-HIGH: WG-H-050] bug real sin arreglar.',
+              body: '[WARGAMING] Atacado: CU1 (path de fallo)\n[FINDING-HIGH: WG-H-050] bug real sin arreglar.',
             },
             {
               author: 'orchestrator',

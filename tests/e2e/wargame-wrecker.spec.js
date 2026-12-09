@@ -61,7 +61,7 @@ describe('TASK-240 CU4 — Wrecker record', () => {
     // CU8: a default-engine record carries no Wrecker fields (lint/status/--wrecker-record) and still closes as before.
     // The closing body's block 3 is NEUTRAL (names no case/path), so the close can only pass thanks to the comment.
     const neutral = '   - Ver el comentario [WARGAMING].';
-    const dflt = c('orchestrator', '[WARGAMING] engine: hivemind (default).\nAtacado: CU1 (principal, fallo); sobrevivio.', 1);
+    const dflt = c('orchestrator', '[WARGAMING] engine: hivemind (default).\nAtacado: CU1 (principal, fallo)\nSobrevivio.', 1);
     expect(await tryClose('TASK-906', [c('reviewer', 'APPROVE.', 0), dflt], neutral)).toBeNull();
     expect((await tryClose('TASK-907', [c('reviewer', 'APPROVE.', 0)], neutral))?.code).toBe('E_DELIVERY_BODY');
 

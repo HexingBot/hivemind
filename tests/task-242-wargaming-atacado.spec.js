@@ -27,15 +27,24 @@ describe('TASK-242 — "Atacado:" line of the wargaming record', () => {
   // Harm: a record that says nothing was attacked (or has no structured line) closes the ticket as verified.
   it('CU1/CU3: a line naming attacked cases passes; missing, empty, "ninguno" (even listing pending CUs) and quoted lines are rejected with their own reason', () => {
     expect(checkAtacadoLine('engine: hivemind.\nAtacado: CU1 (principal, fallo), CU3 (alternativo)').ok).toBe(true);
-    expect(checkAtacadoLine('   - Atacado: CU1 y su path de fallo').ok).toBe(true);
+    expect(checkAtacadoLine('   - Atacado: CU1 (path de fallo).').ok).toBe(true);
     expect(checkAtacadoLine(ROUND_17)).toEqual({ ok: false, reason: 'missing' });
     expect(checkAtacadoLine('Atacado:   ')).toEqual({ ok: false, reason: 'empty' });
     expect(checkAtacadoLine('Atacado: ninguno')).toEqual({ ok: false, reason: 'nothing' });
     expect(checkAtacadoLine('Atacado: ninguno (CU1..CU9 pendientes)')).toEqual({ ok: false, reason: 'nothing' });
     expect(checkAtacadoLine('Atacado: nada')).toEqual({ ok: false, reason: 'nothing' });
     expect(checkAtacadoLine('Atacado: los paths')).toEqual({ ok: false, reason: 'no-case' });
+    // R-1 (review): the field is fixed-form BY SHAPE — prose that merely mentions a CU is rejected, whatever it says.
+    // Harm: "Atacado: ningun caso (CU1..CU9 pendientes)" closes a ticket whose record says nothing was attacked.
+    for (const v of [
+      'Atacado: ningún caso (CU1..CU9 pendientes)', 'Atacado: ningun caso; CU1 pendiente',
+      'Atacado: no se atacó nada. CU1..CU9 pendientes', 'Atacado: 0 casos (CU1 pendiente)',
+      'Atacado: sin atacar; CU1 pendiente', 'Atacado: pendiente CU1', 'Atacado: (ninguno) CU1',
+      'Atacado: — (CU1 pendiente)', 'Attacked: no cases, CU1 pending', 'Atacado: CU1..CU9 pendientes',
+      'Atacado: CU1', 'Atacado: CU1 ()', 'Atacado: CU1 (a) y mas',
+    ]) expect(checkAtacadoLine(v).ok, v).toBe(false);
     expect(checkAtacadoLine('la linea es `Atacado: CU1` o "Atacado: CU2"').ok).toBe(false);
-    expect(checkAtacadoLine('Atacado: CU1\nAtacado: ninguno')).toEqual({ ok: false, reason: 'nothing' });
+    expect(checkAtacadoLine('Atacado: CU1 (x)\nAtacado: ninguno')).toEqual({ ok: false, reason: 'nothing' });
   });
 
   // Harm: the round-17 "nothing attacked" comment let TASK-240 close as verified (CU3).

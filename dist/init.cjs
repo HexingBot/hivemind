@@ -9356,6 +9356,8 @@ function collectFindingMarkerState(comments) {
   }
   return { opened, closed, resolved, degraded, malformed };
 }
+var ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
+var ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, "i");
 
 // src/wargame-wrecker.js
 var HIGH_KINDS = /* @__PURE__ */ new Set(["counterexample", "contradiction", "dead_end"]);

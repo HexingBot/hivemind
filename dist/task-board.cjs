@@ -7825,8 +7825,10 @@ function collectFindingMarkerState(comments) {
   return { opened, closed, resolved, degraded, malformed };
 }
 var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
-var ATACADO_NOTHING_RE = /^(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
+var ATACADO_NOTHING_RE = /^[\s(]*(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
 var ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
+var ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
+var ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, "i");
 function checkAtacadoLine(text) {
   const live = blankQuotedAndFencedSpans(String(text || "").normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, ""));
   let found = 0;
@@ -7836,6 +7838,7 @@ function checkAtacadoLine(text) {
     if (value === "") return { ok: false, reason: "empty" };
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: "nothing" };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: "no-case" };
+    if (!ATACADO_VALUE_RE.test(value)) return { ok: false, reason: "shape" };
   }
   return found === 0 ? { ok: false, reason: "missing" } : { ok: true };
 }
@@ -7843,7 +7846,8 @@ var ATACADO_REASON_TEXT = {
   missing: 'has no "Atacado: CU<n> (...)" line',
   empty: 'has an empty "Atacado:" line',
   nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
-  "no-case": 'has an "Atacado:" line naming no approved case (CU<n>)'
+  "no-case": 'has an "Atacado:" line naming no approved case (CU<n>)',
+  shape: 'has an "Atacado:" line that is not a list of `CU<n> (what was attacked)` items'
 };
 
 // src/task-store.js

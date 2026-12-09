@@ -343,11 +343,19 @@ export function collectFindingMarkerState(comments) {
 // (checkWargamingRecord / findDeliveryBodyProblems) and the record builder (src/wargame-wrecker.js)
 // share this ONE definition. Form: `Atacado: CU1 (principal, fallo), CU3 (...)` (`Attacked:` is the
 // accepted English label), at the start of a line (an optional list bullet / bold marker before it is
-// tolerated). It must carry at least one case id CU<n>, and must not open with ninguno/ninguna/none/nada.
+// tolerated). The value must be a list of `CU<n> (text)` items (see ATACADO_VALUE_RE); the sentinel list only picks
+// the clearer 'nothing' error message. `### Atacado:` / `1. Atacado:` prefixes and a list on the FOLLOWING lines are
+// NOT recognised (L-2): write the line as `Atacado: CU1 (...), CU2 (...)`.
 // Quoted, backticked and fenced mentions do not count (same blanking as the finding markers).
 const ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
-const ATACADO_NOTHING_RE = /^(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
+const ATACADO_NOTHING_RE = /^[\s(]*(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
 const ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
+// R-1 (review of TASK-242): the field is FIXED-FORM BY SHAPE, not by negation detection. The whole trimmed value
+// must be a comma/semicolon-separated list of items, each exactly `CU<n> (<non-empty text without parens>)`,
+// optionally ending in a period. Anything else ("ningun caso (CU1 pendiente)", "pendiente CU1", "CU1..CU9
+// pendientes", "0 casos (CU1 pendiente)") is rejected without having to understand what it says.
+const ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
+const ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, 'i');
 
 /**
  * @param {string} text the record text (a [WARGAMING] comment's capture, or a delivery block's content)
@@ -363,6 +371,7 @@ export function checkAtacadoLine(text) {
     if (value === '') return { ok: false, reason: 'empty' };
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: 'nothing' };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: 'no-case' };
+    if (!ATACADO_VALUE_RE.test(value)) return { ok: false, reason: 'shape' };
   }
   return found === 0 ? { ok: false, reason: 'missing' } : { ok: true };
 }
@@ -372,4 +381,5 @@ export const ATACADO_REASON_TEXT = {
   empty: 'has an empty "Atacado:" line',
   nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
   'no-case': 'has an "Atacado:" line naming no approved case (CU<n>)',
+  shape: 'has an "Atacado:" line that is not a list of `CU<n> (what was attacked)` items',
 };

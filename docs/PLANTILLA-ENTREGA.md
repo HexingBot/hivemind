@@ -120,15 +120,15 @@ el del bloque de wargaming que no nombra nada (WG-H-003), y los tres ahora se **
 - **Que exige, exactamente:** los cuatro bloques numerados del formulario de arriba
   (`1. CASOS DE USO APROBADOS`, `2. RESULTADO`, `3. WARGAMING`, `4. UAT`), cada uno con contenido
   que no sea solo un bullet vacio ni relleno tipo `OK`/`N/A`/`...`; que el bloque 3 lleve una linea de forma fija
-  `Atacado: CU1 (principal, fallo), CU3 (...)` (TASK-242; analoga a `Verdict: PASS` del UAT) con al
-  menos un id `CU<n>` realmente atacado — sin la linea, con la linea vacia o con `Atacado: ninguno`
+  `Atacado: CU1 (principal, fallo), CU3 (...)` (TASK-242; analoga a `Verdict: PASS` del UAT) con una lista de
+  items `CU<n> (que se ataco)` realmente atacados (no se reconoce un prefijo `### Atacado:`/`1. Atacado:` ni una lista en las lineas siguientes) — sin la linea, con la linea vacia o con `Atacado: ninguno`
   se rechaza; y que el bloque 4 registre un veredicto o diga explicitamente que el UAT no se pidio
   (`UAT no solicitado`, o `Solicitado: no`). Un comentario `[WARGAMING]` ya registrado en el
   ticket satisface la linea `Atacado:` del bloque 3 **en lugar** de que el cuerpo la repita —
   un cierre legitimo nunca necesita las dos cosas. El bloque 5 no es obligatorio: la plantilla
   admite que no haya deudas.
 - **Procedencia (residual documentado, TASK-242).** Un registro escrito a mano con la forma
-  correcta **pasa**: una linea `Atacado: CU<n> ...` no vacia satisface al guard aunque ningun
+  correcta **pasa** (incluso con contenido falso de forma correcta, p. ej. `Atacado: CU1 (pendiente)`): una linea `Atacado: CU<n> (...)` bien formada satisface al guard aunque ningun
   wargaming haya corrido, porque la procedencia no se puede probar sin identidad del que llama
   (la misma razon por la que `bin/audit-reviewer-verdict.js` es solo corroboracion). El guard
   rechaza el registro que admite no haber atacado nada; no detecta negaciones en prosa libre.
