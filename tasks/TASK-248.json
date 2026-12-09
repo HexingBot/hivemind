@@ -5,9 +5,14 @@
   "acceptance_criteria": [
     "Replaying r9 (appendComment on TASK-055 in a temp board copy) no longer moves the ticket from baseline to actionable in the audit, the sensors or gate:uat",
     "A ticket genuinely closed after the cutoff without a uat verdict (requires_uat true) is still actionable",
-    "docs/uat-baseline.md states which timestamp is used as the close instant"
+    "docs/uat-baseline.md states which timestamp is used as the close instant",
+    "CU1: Cerrar un ticket (closeTask o transitionStatus a done) le escribe closed_at.",
+    "CU2: Comentar o editar un ticket ya cerrado no cambia su closed_at; los auditores (audit:uat, sensores del fast tier, gate:uat) lo siguen viendo con su fecha de cierre real (TASK-055 queda en la base anterior al corte).",
+    "CU3: Si un ticket sale de done y se vuelve a cerrar, se registra el closed_at nuevo.",
+    "CU4: Backfill: todos los done existentes reciben closed_at = su updated_at actual; tras el backfill los números de audit:uat (169 base / 2 actionable) y gate:uat (16 examinados / 0) no cambian.",
+    "CU5: Ticket sin closed_at: se usa updated_at como hasta ahora; el schema sigue aceptando tickets sin el campo."
   ],
-  "status": "todo",
+  "status": "in_progress",
   "priority": "medium",
   "labels": [
     "uat",
@@ -18,9 +23,20 @@
   "depends_on": [],
   "linked_commits": [],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:46:51.447Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md, confirmado por el humano 2026-12-09)\nMedición previa: src/uat-audit.js closedAtOf = updated_at; no hay campo de cierre; appendComment refresca updated_at. TASK-055 (uat-only, cerrado 2026-06-16T02:55:10Z, sin veredicto) es la exposición real.\n1. Objetivo: que la fecha de cierre de un ticket no se mueva al comentarlo o editarlo después de cerrado.\n2. Actor: quien corre npm test / gate:uat; el Orchestrator al comentar tickets cerrados.\n3. Problema: un comentario legítimo hace que un ticket cerrado en junio parezca cerrado hoy y rompe el CI.\n4. Caminos: cierre escribe la fecha; comentar después no la mueve; re-cierre la actualiza; histórico sin el campo.\n5. Hecho: replay de r9 (comentario en TASK-055) no cambia nada.\n6. Restricciones: cambio de schema = superficie peligrosa, exige test:all; el backfill es una migración de datos aprobada explícitamente por el humano.\n7. Fuera de alcance: la redacción de audit:uat (TASK-249).\nDECISIÓN del humano: camino A (campo closed_at + backfill único de los done existentes con su updated_at actual)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T21:46:51.566Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 (\"a\"), camino A, incluido el backfill de closed_at sobre los tickets done.\nCU1: Cerrar un ticket (closeTask o transitionStatus a done) le escribe closed_at.\nCU2: Comentar o editar un ticket ya cerrado no cambia su closed_at; los auditores (audit:uat, sensores del fast tier, gate:uat) lo siguen viendo con su fecha de cierre real (TASK-055 queda en la base anterior al corte).\nCU3: Si un ticket sale de done y se vuelve a cerrar, se registra el closed_at nuevo.\nCU4: Backfill: todos los done existentes reciben closed_at = su updated_at actual; tras el backfill los números de audit:uat (169 base / 2 actionable) y gate:uat (16 examinados / 0) no cambian.\nCU5: Ticket sin closed_at: se usa updated_at como hasta ahora; el schema sigue aceptando tickets sin el campo.\nTier: tests-after. requires_uat: false."
+    }
+  ],
   "created_at": "2026-12-09T21:39:34.172Z",
-  "updated_at": "2026-12-09T21:39:34.172Z",
+  "updated_at": "2026-12-09T21:47:01.345Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": false

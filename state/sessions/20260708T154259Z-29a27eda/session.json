@@ -2,11 +2,11 @@
   "schema_version": 2,
   "session_id": "20260708T154259Z-29a27eda",
   "lifecycle_state": "paused",
-  "updated_at": "2026-12-09T21:40:10.094Z",
-  "active_task": null,
-  "workflow_step": "idle",
-  "next_action": "El humano: claude plugin update hivemind + reiniciar sesion. Luego elegir el siguiente ticket (TASK-243..246, 248, 249, 241, 227, 228, 232). Siguen en rojo en el fast tier: graph-freshness (TASK-238 sin nodo) y la skill ecuahuecas-decorador sin espejo.",
-  "handoff_summary": "2026-12-09: cerrados TASK-242, TASK-231 y TASK-247. TASK-247: el sensor de board real de uat-audit usa needsUat (computeUatGateReport); el audit amplio no cambia (commits 3089765, a902fd8); wargaming sin HIGH. Seguimiento abierto: TASK-243..246 (del wargaming de 242), TASK-248 (updated_at usado como fecha de cierre, WG247-01), TASK-249 (redaccion y exit 2 de audit:uat). Git identity: srparca@gmail.com (repo-local). OJO: el MCP del plugin corre una copia cacheada anterior a TASK-242.",
+  "updated_at": "2026-12-09T21:54:20.656Z",
+  "active_task": "TASK-248",
+  "workflow_step": "review",
+  "next_action": "1) Humano: claude plugin update hivemind y reiniciar. 2) Verificar que las tools mcp__plugin_hivemind_hivemind-tasks__* cargan el guard nuevo (append_comment sobre un ticket done funciona). 3) TASK-248: transition in_review, spawnear reviewer sobre 1ec1166..68af556 (schema = superficie peligrosa; CU1 closeTask sin spec propia, solo leido), luego wargaming hivemind (e2e afectados: closed-at, close-guard, mcp-close-task, mcp-server, requires-uat-persistence, task-store*, dist-parity), cierre.",
+  "handoff_summary": "PAUSA 2026-12-09 para actualizar el plugin. Cerrados hoy: TASK-242, TASK-231, TASK-247. TASK-248 (closed_at) IMPLEMENTADO por el Developer y sin revisar: commits 3912a34 (campo closed_at en schema, escrito al cerrar por closeTask/transitionStatus, borrado al salir de done; closedAtOf lo lee con fallback a updated_at; script scripts/backfill-closed-at.mjs) y 68af556 (backfill de 234 tickets done, idempotente). test:all: 2539 passed, 11 failed = 3 conocidos + 8 symlink EPERM (close-guard, operating-mode, push-gate-hook). audit:uat: base 169, actionable 3 (TASK-238, 242, 247: deuda amplia esperada, ninguno requires_uat). gate:uat 16/0. El MCP cacheado viejo (plugin 0.23.0) RECHAZA escrituras a los 234 tickets done con closed_at (additionalProperties:false) hasta actualizar el plugin.",
   "open_questions": [
     "Quitar la entrada del MCP wrecker local (server del piloto) ahora que el plugin esta instalado?"
   ],
