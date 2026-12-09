@@ -42,7 +42,9 @@ function tierKeyOf(task) {
 function closedAtOf(task) {
   // TASK-248 — prefer the dedicated closed_at; fall back to updated_at for
   // tickets that carry none (CU5).
-  if (typeof task?.closed_at === 'string') return task.closed_at;
+  // An unparseable closed_at ("", "not-a-date", a leap second Date.parse
+  // rejects) falls back too (WG F2) instead of failing closed into baseline.
+  if (typeof task?.closed_at === 'string' && Number.isFinite(Date.parse(task.closed_at))) return task.closed_at;
   return typeof task?.updated_at === 'string' ? task.updated_at : null;
 }
 

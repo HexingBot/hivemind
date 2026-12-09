@@ -251,4 +251,11 @@ describe('TASK-248 closed_at as the close instant', () => {
     expect(r.baseline.tickets.map((t) => t.key)).toEqual(['TASK-901']);
     expect(r.actionable.tickets.map((t) => t.key)).toEqual(['TASK-902']);
   });
+  // Harm: prevents a malformed closed_at from hiding a post-cutoff close with no UAT verdict in the baseline.
+  it('unparseable_closed_at_falls_back_to_updated_at_and_stays_actionable', () => {
+    for (const bad of ['', ' ', 'not-a-date', '2026-11-20T23:59:60Z']) {
+      const r = computeUatAuditReport({ tasks: [mk({ closed_at: bad, updated_at: '2026-12-09T00:00:00Z' })] });
+      expect(r.actionable.tickets.map((t) => t.key), JSON.stringify(bad)).toEqual(['TASK-900']);
+    }
+  });
 });

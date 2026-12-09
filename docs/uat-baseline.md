@@ -64,7 +64,7 @@ The audit uses a task's `closed_at` as the close instant. `closeTask`/`transitio
 `done` records the new instant; leaving `done` clears it). A later comment or edit on a
 closed ticket refreshes `updated_at` but never `closed_at`, so it cannot make an old
 ticket look closed after the cutoff. A ticket with no `closed_at` (closed before TASK-248
-and not backfilled) falls back to `updated_at` — the original TASK-223 proxy,
+and not backfilled, or whose `closed_at` is unparseable) falls back to `updated_at` — the original TASK-223 proxy,
 see `src/uat-audit.js`'s `closedAtOf`. `scripts/backfill-closed-at.mjs` stamped every
 existing `done` ticket with its then-current `updated_at`. An undated or unparseable
 timestamp fails closed toward the **baseline** side (never silently promoted to
