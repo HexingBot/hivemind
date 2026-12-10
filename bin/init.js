@@ -1302,6 +1302,7 @@ const SELF_SUMMARIZING_STATES = new Set([
   'wargame_engine_read',
   'wargame_engine_set',
   'wrecker_record',
+  'spawn_recorded',
   'no_op',
   'cancelled',
 ]);
@@ -1378,7 +1379,7 @@ if (__isEntryScript) {
       // TTY). The interactive path keeps the real readline prompter.
       // TASK-240: the get/set-wargame-engine modes never prompt either, and an
       // open readline would hold the process (and the orchestrator's Bash call) open.
-      const noPrompt = parsed.answersFile || parsed.getWargameEngine || parsed.setWargameEngine !== null || parsed.wreckerRecord !== null;
+      const noPrompt = parsed.answersFile || parsed.getWargameEngine || parsed.setWargameEngine !== null || parsed.wreckerRecord !== null || parsed.recordSpawn !== null;
       const prompter = noPrompt ? null : realReadlinePrompter();
       return runInit({
         argv,
