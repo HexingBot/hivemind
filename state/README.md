@@ -91,9 +91,10 @@ does not exist counts as none — never a subagent result),
 `SubagentHandback` ending: the `input.message` of the LAST such `tool_use` in
 the transcript), `handoff_origin` (`last_assistant_message` | `SubagentHandback`
 | `unrecoverable` | `null` for non-subagent) and `handoff_unrecoverable_reason`
-(`transcript-missing`, `transcript-unreadable`, `transcript-corrupt`,
-`no-handback-tool-use`, `no-transcript-path`) — an explicit marker, never a
-silent empty string. Records written before TASK-241 lack these fields; readers
+(`transcript-missing`, `transcript-unreadable`, `transcript-corrupt`, `transcript-empty`,
+`transcript-is-directory`, `transcript-line-exceeds-cap`, `handoff-outside-read-window`,
+`no-handback-tool-use` (only for a non-truncated file), `no-transcript-path`) — an explicit marker, never a
+silent empty string. `handoff-outside-read-window` is a best guess: the file was cut at the 8 MiB read window and the hand-off was not in the tail. Records written before TASK-241 lack these fields; readers
 fall back to `last_assistant_message`. Caveat: the transcript format and the
 tool name `SubagentHandback` are Claude Code internals, and whether the
 transcript is complete when `SubagentStop` fires is only verified on a sample

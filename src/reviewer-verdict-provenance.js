@@ -397,15 +397,9 @@ function isTicketCorrelationBrokenAt(reviewerRecords, atTime) {
  * (the earlier, stale record — e.g. an initial BLOCK — outranking the real,
  * later PASS purely because of directory read order).
  *
- * DECISION on records with no parseable `captured_at` (explicitly stated,
- * not left implicit, per the ticket's instruction): such a record must
- * neither silently WIN (it has no timestamp to compare, so it can never beat
- * a record that does have one) nor silently VANISH (it stays eligible and
- * still wins ties against other timestamp-less records, using their
- * original array/read order as the tiebreak — the only ordering information
- * available for it). Concretely: sort ascending treating an unparseable
- * `captured_at` as `-Infinity`, with the original array index as the
- * tiebreaker, and take the last element.
+ * TASK-256 CU2: callers never pass a record without a valid `captured_at`
+ * (the audit returns unverifiable `latest-record-no-captured-at` first), so
+ * every record here has a timestamp; the array index only breaks exact ties.
  *
  * @param {object[]} records non-empty array of matching log records.
  * @returns {object}
@@ -413,9 +407,7 @@ function isTicketCorrelationBrokenAt(reviewerRecords, atTime) {
 function pickLatestRecordByCapturedAt(records) {
   const ranked = records.map((r, i) => ({ r, i, ms: parseTimestamp(r && r.captured_at) }));
   ranked.sort((a, b) => {
-    const am = a.ms === null ? -Infinity : a.ms;
-    const bm = b.ms === null ? -Infinity : b.ms;
-    if (am !== bm) return am - bm;
+    if (a.ms !== b.ms) return a.ms - b.ms;
     return a.i - b.i;
   });
   return ranked[ranked.length - 1].r;
@@ -609,13 +601,12 @@ export function auditReviewerVerdictProvenance({ task, log }) {
   // TASK-256 CU2: with several candidates, one lacking a valid captured_at
   // cannot be placed in time, so we cannot know which is the latest — and an
   // earlier record must never decide in its place.
-  if (eligibleRecords.length > 1
-    && eligibleRecords.some((r) => parseTimestamp(r && r.captured_at) === null)) {
+  if (eligibleRecords.some((r) => parseTimestamp(r && r.captured_at) === null)) {
     return unverifiable(
       'latest-record-no-captured-at',
-      'hay varios registros reviewer para este ticket y al menos uno no tiene '
-        + 'captured_at valido: no se puede saber cual es el ultimo, y un registro '
-        + 'anterior no decide en su lugar.',
+      'un registro reviewer candidato para este ticket no tiene captured_at '
+        + 'valido (ausente o ilegible): no se puede saber cual es el ultimo, y un '
+        + 'registro anterior no decide en su lugar.',
     );
   }
   const lastRecord = pickLatestRecordByCapturedAt(eligibleRecords);

@@ -131,10 +131,16 @@ export function formatReport(report) {
 
   // TASK-256 CU1: a record present but empty is its own bucket (reason
   // record-present-but-empty), listed by key apart from no-record tickets.
-  for (const t of report.unverifiable.tickets) {
-    if (t.reason === 'record-present-but-empty') {
-      lines.push(`  record-present-but-empty ${t.key}: ${t.message}`);
-    }
+  // TASK-256 CU2: likewise for tickets whose latest record has no valid captured_at.
+  const textBuckets = [
+    ['record-present-but-empty', 'unverifiable — reviewer record present but empty:'],
+    ['latest-record-no-captured-at', 'unverifiable — latest reviewer record has no valid captured_at:'],
+  ];
+  for (const [reason, header] of textBuckets) {
+    const hits = report.unverifiable.tickets.filter((t) => t.reason === reason);
+    if (hits.length === 0) continue;
+    lines.push(header);
+    for (const t of hits) lines.push(`  ${reason} ${t.key}: ${t.message}`);
   }
 
   if (report.not_corroborated.count > 0) {

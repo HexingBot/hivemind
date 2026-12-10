@@ -88,7 +88,7 @@ function reviewerTask(comments) {
 }
 
 function reviewerRecord({ ticket, message }) {
-  return { agent_type: 'reviewer', ticket, last_assistant_message: message };
+  return { agent_type: 'reviewer', ticket, captured_at: '2000-01-01T00:00:00Z', last_assistant_message: message };
 }
 
 // ---------------------------------------------------------------------------
@@ -414,6 +414,17 @@ describe('FIX ROUND — the matching record compared is the one with the latest 
     const result = auditReviewerVerdictProvenance({ task, log });
     expect(result.status).toBe(PROVENANCE_STATUS.UNVERIFIABLE);
     expect(result.reason).toBe('latest-record-no-captured-at');
+    // Same verdict for: a lone record with an unparseable captured_at, and a
+    // timestamp-less record whose timestamped sibling is filtered out (captured after the comment).
+    const rec2 = (extra) => ({ agent_type: 'reviewer', ticket: 'TASK-931', last_assistant_message: '## Verdict\nPASS', ...extra });
+    for (const records of [
+      [rec2({ captured_at: 'garbage' })],
+      [rec2({}), rec2({ captured_at: '2026-06-03T00:00:00Z' })],
+    ]) {
+      const r = auditReviewerVerdictProvenance({ task, log: { exists: true, records } });
+      expect(r.status).toBe(PROVENANCE_STATUS.UNVERIFIABLE);
+      expect(r.reason).toBe('latest-record-no-captured-at');
+    }
   });
 });
 

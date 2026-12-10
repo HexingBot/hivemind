@@ -87,7 +87,7 @@ describe('not-corroborated ticket — real CLI run exits 2', () => {
       tasks: { 'TASK-900': reviewedTask('TASK-900', '## Verdict\nPASS') },
     });
     writeSubagentLog(repoDir, 'sess-1', [
-      { agent_type: 'reviewer', ticket: 'TASK-901', last_assistant_message: '## Verdict\nPASS' },
+      { agent_type: 'reviewer', ticket: 'TASK-901', captured_at: '2000-01-01T00:00:00Z', last_assistant_message: '## Verdict\nPASS' },
     ]);
 
     const { status, stdout } = runCli(['--json'], { cwd: repoDir });
@@ -106,15 +106,18 @@ describe('TASK-256 CU1: text mode lists record-present-but-empty tickets, apart 
       tasks: {
         'TASK-920': reviewedTask('TASK-920', '## Verdict\nPASS'),
         'TASK-921': reviewedTask('TASK-921', '## Verdict\nPASS'),
+        'TASK-922': reviewedTask('TASK-922', '## Verdict\nPASS'),
       },
     });
     writeSubagentLog(repoDir, 'sess-1', [
+      { agent_type: 'reviewer', ticket: 'TASK-922', captured_at: 'garbage', last_assistant_message: '## Verdict\nPASS' },
       { agent_type: 'reviewer', ticket: 'TASK-920', captured_at: '2026-01-02T00:00:00Z', last_assistant_message: null, handoff_origin: 'unrecoverable', handoff_unrecoverable_reason: 'transcript-empty' },
     ]);
     const { stdout } = runCli([], { cwd: repoDir });
     expect(stdout).toMatch(/record-present-but-empty TASK-920:.*transcript-empty/);
     expect(stdout).toMatch(/\n  TASK-921: no-matching-log-record/);
     expect(stdout).not.toMatch(/record-present-but-empty TASK-921/);
+    expect(stdout).toMatch(/latest-record-no-captured-at TASK-922:/);
   });
 });
 
@@ -125,7 +128,7 @@ describe('corroborated ticket via a real durable log record — AC4 and AC2 (rea
       tasks: { 'TASK-910': reviewedTask('TASK-910', '## Verdict\nPASS') },
     });
     writeSubagentLog(repoDir, 'sess-1', [
-      { agent_type: 'reviewer', ticket: 'TASK-910', last_assistant_message: '## Verdict\nPASS' },
+      { agent_type: 'reviewer', ticket: 'TASK-910', captured_at: '2000-01-01T00:00:00Z', last_assistant_message: '## Verdict\nPASS' },
     ]);
 
     const taskFile = join(repoDir, 'tasks', 'TASK-910.json');

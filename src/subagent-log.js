@@ -150,8 +150,10 @@ function readTail(path) {
       const got = readSync(fd, prev, 0, 1, size - len - 1);
       if (!(got === 1 && prev[0] === 0x0a)) {
         const nl = text.indexOf('\n');
-        if (nl === -1) lineOverCap = true;
         text = nl === -1 ? '' : text.slice(nl + 1);
+        // No newline at all, or only the partial line plus its trailing newline:
+        // the whole window is one oversized line.
+        if (text.trim() === '') lineOverCap = true;
       }
     }
     return { text, size, truncated, lineOverCap };

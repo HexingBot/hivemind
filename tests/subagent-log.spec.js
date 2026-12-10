@@ -389,10 +389,12 @@ describe('buildSubagentRecord — hand-off recovery (TASK-241)', () => {
       const empty = join(d, 'empty.jsonl'); writeFileSync(empty, '');
       const dir = join(d, 'adir'); mkdirSync(dir);
       const huge = join(d, 'huge.jsonl'); writeFileSync(huge, 'x'.repeat(9 * 1024 * 1024));
+      const hugeNl = join(d, 'huge-nl.jsonl'); writeFileSync(hugeNl, 'x'.repeat(9 * 1024 * 1024) + '\n');
       const why = (p) => buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: p }).handoff_unrecoverable_reason;
       expect(why(empty)).toBe('transcript-empty');
       expect(why(dir)).toBe('transcript-is-directory');
       expect(why(huge)).toBe('transcript-line-exceeds-cap');
+      expect(why(hugeNl)).toBe('transcript-line-exceeds-cap'); // normal JSONL shape: oversized line ending in a newline
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
 
