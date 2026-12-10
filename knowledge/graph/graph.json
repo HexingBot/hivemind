@@ -1706,6 +1706,12 @@
       "label": "Hacer verificable el registro del wargaming al cierre"
     },
     {
+      "id": "task-232",
+      "type": "task",
+      "ref": "tasks/TASK-232.json",
+      "label": "Persistir el bloque 4 del pedido (caminos y acciones esperadas) en el intake del proyecto"
+    },
+    {
       "id": "task-233",
       "type": "task",
       "ref": "tasks/TASK-233.json",

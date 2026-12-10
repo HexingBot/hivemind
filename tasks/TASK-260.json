@@ -9,7 +9,7 @@
     "CU4: si el ticket propone usar el ancla en vivo de Wrecker (anchor.target) para atacar código real en lugar de tests, queda medido qué costaría y si funciona en este repo, o descartado con su motivo.",
     "CU5: no se borra ningún test existente en este ticket; el retiro de tests sigue la política de retiro de TASK-215, y cualquier candidato a retiro queda listado como propuesta para el humano."
   ],
-  "status": "todo",
+  "status": "in_review",
   "priority": "medium",
   "labels": [
     "testing",
@@ -25,10 +25,15 @@
       "author": "orchestrator",
       "at": "2026-12-10T05:06:22.180Z",
       "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde el pedido del humano del 2026-12-10: \"deberíamos crear una tarea de revisión de no crear pruebas innecesarias si vamos a usar wrecker\").\n1. Objetivo: que no se escriban tests que solo dupliquen lo que el wargaming de Wrecker ya cubre, sin perder los tests que ejecutan el código.\n2. Actor: el Developer que escribe tests-after, el Reviewer que los juzga, y el humano que paga el tiempo de la suite.\n3. Problema: cada ticket suma hasta N specs y la suite crece 1:1 con los tickets. Wrecker es ahora el motor por defecto, pero en este repo solo verificó specs, no código.\n4. Caminos: principal: se mide qué cubre Wrecker y se ajusta la política. Alternativo: el ancla en vivo de Wrecker puede atacar código real, y se evalúa. Fallo: un test que sí ejecuta código no se marca como innecesario por error.\n5. Hecho: la política escrita en CLAUDE.md, developer.md y reviewer.md dice cuándo un test nuevo está justificado, con evidencia de los registros reales.\n6. Fuera de alcance: borrar tests existentes, que sigue la política de retiro de TASK-215.\nCASOS DE USO APROBADOS por el Orchestrator el 2026-12-10 por delegación explícita del humano (aprobar todos los casos de uso hasta terminar el backlog): CU1..CU5 tal como están en acceptance_criteria."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:16:42.235Z",
+      "body": "Review of 0e49bf7 (vs 14601aa): REQUEST-CHANGES.\n[FINDING-HIGH: TASK260-R1] CLAUDE.md, developer.md and reviewer.md (and mirrors) claim run_session / model sessions never ran; TASK-258 CU1 ran a stage-B model session on the text anchor (design/wargame/TASK-258/skill-output.json, session S-CU1-7-r2). 42 of 43 specs were dry-run only; no run used the live anchor, so the conclusion that no run executed the code stands but must rest on the text anchor. The per-ticket parenthetical about red player/planner is also wrong.\nMEDIUM: M-1 .knowledge/skills/coding.md:46 still states the old cap; M-2 the unnecessary-test severity rule contradicts itself (named harm both justifies and is a LOW); M-3 \"a criterion fully covered by a Wrecker spec with no code-execution risk earns no spec\" is undefined and appears only in CLAUDE.md.\nLOW: L-1 reviewer.md:41 lead-in says three severities over five bullets; L-2 developer.md lacks the explicit \"a test that executes code is never unnecessary\" guard; L-3 CU4 bullet should not read as measured.\nVerified: npm test 1441 pass; test:since selected verification-policy-docs 14/14; parity copies byte-identical; nothing deleted."
     }
   ],
   "created_at": "2026-12-10T05:06:00.759Z",
-  "updated_at": "2026-12-10T05:06:22.180Z",
+  "updated_at": "2026-12-10T05:16:42.235Z",
   "jira_key": null,
   "verification_tier": "uat-only",
   "requires_uat": true,

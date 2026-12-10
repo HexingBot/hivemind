@@ -7,7 +7,7 @@
     "CU2: en una máquina que sí puede (Linux, o Windows con Modo desarrollador), los 8 tests siguen corriendo y fallando si el guard se rompe; la detección de capacidad no esconde una falla real del guard.",
     "CU3: la detección se hace una sola vez en un helper compartido, probando crear un symlink real en un directorio temporal, no por process.platform."
   ],
-  "status": "todo",
+  "status": "in_review",
   "priority": "medium",
   "labels": [
     "testing",
@@ -22,10 +22,15 @@
       "author": "orchestrator",
       "at": "2026-12-10T05:06:22.377Z",
       "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde la observación del 2026-12-10 al correr tests/e2e en Windows).\n1. Objetivo: que test:all en Windows sin privilegio de symlink no quede rojo por el entorno.\n2. Actor: el Developer, el Reviewer y el Orchestrator que corren test:all en esta máquina.\n3. Problema: 8 specs de TASK-236 fallan con EPERM al crear el fixture, y eso tapa fallas reales.\n4. Caminos: principal: en una máquina sin capacidad de symlink, skip con motivo. Alternativo: en una máquina con capacidad, los tests corren igual. Fallo: la detección no esconde una falla real del guard.\n5. Hecho: test:all en esta máquina muestra esos 8 como skipped con motivo, no como failed.\n6. Fuera de alcance: cambiar el guard en sí.\nCASOS DE USO APROBADOS por el Orchestrator el 2026-12-10 por delegación explícita del humano: CU1..CU3 tal como están en acceptance_criteria."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:14:23.868Z",
+      "body": "Review of bd50005 (base 14601aa): REQUEST-CHANGES, no HIGH.\nMEDIUM M-1 tests/helpers/symlinkSupport.js:14-28: the bare catch also wraps mkdtempSync/writeFileSync, so ENOSPC/EMFILE/EBUSY becomes \"no symlinks\" and 8 guard tests skip silently on a capable machine (CU2); the reason always says EPERM. Fix: return false only when symlinkSync fails with a capability code, rethrow anything else, put err.code in the reason; optional REQUIRE_SYMLINKS=1 override.\nMEDIUM M-2 tests/symlink-support.spec.js:11-14: the lock counts af-symprobe-* entries in the shared OS temp dir and races with other probes; pass a private parent dir.\nLOW L-1 the lock does not cover skip/no-skip behaviour of skipUnlessSymlinks; L-2 vitest does not print ctx.skip notes, so keep the stderr line.\nVerified: 3 e2e files 80 pass, 8 skipped with reason; npm test 110 files 1442 pass; test:since 4 files; assertions untouched (diff is import + ctx + one call per test)."
     }
   ],
   "created_at": "2026-12-10T05:06:01.107Z",
-  "updated_at": "2026-12-10T05:06:22.377Z",
+  "updated_at": "2026-12-10T05:14:23.868Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": false,
