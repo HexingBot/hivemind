@@ -43,7 +43,7 @@ Instructions for the coding agent (the Body's `developer` role) using this knowl
 ## Anti-patterns
 - **Never write a test before the implementation it checks.** TDD is eliminated; a tests-first pass
   reintroduced under any other name is a policy violation, not a stylistic choice.
-- **Never pad the suite.** New specs are capped at the ticket's acceptance-criterion count, each must
+- **Never pad the suite.** New specs are capped at `min(acceptance-criterion count, 3)`, each must
   name the concrete harm it prevents, and each must encode an AC or a real regression. A large suite
   that proves nothing is the exact failure this policy exists to stop.
 - **Never treat a green tier gate as verification.** Verification is the wargaming pass at the end.
