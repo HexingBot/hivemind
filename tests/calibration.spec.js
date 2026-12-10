@@ -324,3 +324,29 @@ describe('AC5 — real repo run: zero tier/marker noise on knowledge/entries/*.m
     expect(noise, `expected zero calibration findings on knowledge/, got:\n${renderViolations(noise)}`).toEqual([]);
   });
 });
+
+describe('path-form normalization of the tier mandate (TASK-253)', () => {
+  const noTier = JSON.stringify({ status: 'todo' });
+  const done = JSON.stringify({ status: 'done' });
+  const forms = ['Tasks/TASK-5.json', 'TASKS/TASK-5.json', 'tasks/task-5.json', 'tasks/TASK-5.JSON',
+    'tasks/./TASK-5.json', 'tasks//TASK-5.json', '.\\tasks\\TASK-5.json'];
+  const blockers = (p, c) => validateTiers(p, c).filter((v) => v.severity === 'BLOCKER').length;
+
+  // Harm: a ticket without source_tier slips past the mandate just by how its path is spelled.
+  it('CU1 blocks a tierless ticket under any path form, incl. cwd inside tasks/', () => {
+    for (const f of forms) expect(blockers(f, noTier), f).toBe(1);
+    const prev = process.cwd();
+    process.chdir(join(REPO_ROOT, 'tasks'));
+    try { expect(blockers('TASK-5.json', noTier)).toBe(1); } finally { process.chdir(prev); }
+  });
+  // Harm: normalization changes the verdict for the canonical path agents already use.
+  it('CU2 canonical form still blocks', () => { expect(blockers('tasks/TASK-5.json', noTier)).toBe(1); });
+  // Harm: closed historical tickets get falsely blocked when reached via a non-canonical path.
+  it('CU3 done ticket stays exempt under any path form', () => {
+    for (const f of forms) expect(blockers(f, done), f).toBe(0);
+  });
+  // Harm: case-insensitive matching over-reaches onto non-ticket files that carry no source_tier.
+  it('CU4 non-ticket paths stay outside', () => {
+    for (const f of ['tasks/index.json', 'tasks/schema.json', 'docs/TASK-1.json']) expect(isMandatedTierSurface(f), f).toBe(false);
+  });
+});

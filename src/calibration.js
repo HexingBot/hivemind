@@ -5,6 +5,8 @@
 //
 // A violation is { file, line, text, rule, severity: 'BLOCKER' | 'FLAG' }.
 
+import { resolve } from 'node:path';
+
 const PLAIN_INFERRED = /\[INFERRED\](?!:(strong|weak))/g;
 
 /** (M2) Any epistemic marker family — used to detect a non-mandated "context" doc that
@@ -153,6 +155,18 @@ export function extractTier(content) {
 }
 
 /**
+ * (TASK-253) The ONE place a path is normalized for the surface checks below:
+ * backslashes -> '/', resolved against cwd (collapses ./, //, .. and makes a bare
+ * TASK-n.json run from inside tasks/ land under tasks/), lowercased (Windows FS
+ * is case-insensitive, so Tasks/, task-1.json and .JSON name the same file).
+ */
+function normalizeSurfacePath(filePath) {
+  return resolve(String(filePath).replace(/\\/g, '/')).replace(/\\/g, '/').toLowerCase();
+}
+const KNOWLEDGE_ENTRY_RE = /(^|\/)knowledge\/entries\/[^/]+\.md$/;
+const TICKET_FILE_RE = /(^|\/)tasks\/task-[0-9]+\.json$/;
+
+/**
  * (R3/AC1) The two concrete, machine-checkable surfaces agents/reviewer.md's
  * calibration gate mandates a source_tier on: knowledge entries and ticket
  * files. Deliberately narrow — NOT "every markdown file" or "every JSON
@@ -161,8 +175,8 @@ export function extractTier(content) {
  * source_tier convention and never will.
  */
 export function isMandatedTierSurface(filePath) {
-  const p = filePath.replace(/\\/g, '/');
-  return /(^|\/)knowledge\/entries\/[^/]+\.md$/.test(p) || /(^|\/)tasks\/TASK-[0-9]+\.json$/.test(p);
+  const p = normalizeSurfacePath(filePath);
+  return KNOWLEDGE_ENTRY_RE.test(p) || TICKET_FILE_RE.test(p);
 }
 
 /**
@@ -180,8 +194,7 @@ export function isMandatedTierSurface(filePath) {
  * Unparseable content fails closed: never exempt.
  */
 export function isExemptTierSurface(filePath, content) {
-  const p = filePath.replace(/\\/g, '/');
-  if (!/(^|\/)tasks\/TASK-[0-9]+\.json$/.test(p)) return false;
+  if (!TICKET_FILE_RE.test(normalizeSurfacePath(filePath))) return false;
   const obj = tryParseJsonObject(content);
   return !!obj && obj.status === 'done';
 }
