@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T15:37:17.054Z",
+  "generated_at": "2026-12-10T15:39:42.597Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1330,7 +1330,7 @@
     {
       "key": "TASK-227",
       "title": "El costo de la suite e2e sigue creciendo 1:1 con los tickets y la politica de retiro no puede alcanzarlo",
-      "status": "in_review",
+      "status": "done",
       "priority": "medium"
     },
     {
