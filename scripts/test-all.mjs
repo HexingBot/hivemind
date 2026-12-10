@@ -10,6 +10,7 @@
 // finding, so they are isolated, never skipped or loosened. vitest.config.all.js stays single-fork
 // for test:changed / test:since. Counts in the final summary are summed across both lanes.
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -38,7 +39,9 @@ const NUMERIC_VALUE_FLAGS = new Set(['--bail', '--retry']);
 function takesValue(flag, next) {
   if (flag.includes('=')) return false;
   if (NUMERIC_VALUE_FLAGS.has(flag)) return /^\d+$/.test(next ?? '');
-  return VALUE_FLAGS.has(flag) || /^--[A-Za-z]+\./.test(flag);
+  if (VALUE_FLAGS.has(flag)) return true;
+  // Unknown dotted option family: take the next token as a value unless it looks like a path.
+  return /^--[A-Za-z]+\./.test(flag) && next !== undefined && !/[\\/]/.test(next) && !existsSync(next);
 }
 
 /** Split argv into flags (flag/value pairs kept together, in order) and path filters. */
@@ -96,7 +99,9 @@ const stripAnsi = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 /** Pull files/tests/failed counts out of a vitest run's text output. */
 export function summarize(out) {
   const t = stripAnsi(out);
-  if (/No test files found/.test(t)) return { none: true };
+  // Empty only when vitest printed its own line-anchored notice AND no summary exists; a failing
+  // test whose code frame merely quotes the string must not read as an empty lane.
+  if (!/^\s*Test Files\s/m.test(t) && /^No test files found, exiting with code/m.test(t)) return { none: true };
   const grab = (label) => {
     const m = t.match(new RegExp(`^\\s*${label}\\s+(.*)$`, 'm'));
     if (!m) return null;
@@ -124,8 +129,9 @@ export function decide(results, skipped = []) {
     }
     ranAny = true;
     if (!s.files || !s.tests) {
-      lines.push(`test:all lane "${r.name}": exit ${r.code} (no vitest summary found)`);
-      code = code || r.code || 1;
+      // No text summary (e.g. --reporter json): trust the exit code, counts are unavailable.
+      lines.push(`test:all lane "${r.name}": exit ${r.code}, counts unavailable (no text summary)`);
+      code = code || r.code;
       continue;
     }
     sum.files += s.files.total; sum.tests += s.tests.total; sum.failed += s.tests.failed;

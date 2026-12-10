@@ -34,16 +34,29 @@ describe('scripts/test-all.mjs lanes', () => {
     expect(b.serial.filter((x) => x.startsWith('tests/'))).toEqual(['tests/e2e/session-lock.spec.js']);
   });
 
-  it('decide: one empty lane is ignored, no lane selecting anything fails, a failed lane fails the total', async () => {
+  it('decide/parseArgs: one empty lane is ignored, no lane selecting anything fails, a failed lane fails the total', async () => {
     const { decide } = await loadModule();
     const ok = decide([{ name: 'parallel', code: 1, out: 'No test files found, exiting with code 1' }, { name: 'serial', code: 0, out: out(1, 4) }]);
     expect(ok.exitCode).toBe(0);
     expect(ok.lines.join('\n')).toContain('OVERALL: PASS');
-    const none = decide([{ name: 'parallel', code: 1, out: 'No test files found' }], [{ name: 'serial', reason: 'x' }]);
+    const none = decide([{ name: 'parallel', code: 1, out: 'No test files found, exiting with code 1' }], [{ name: 'serial', reason: 'x' }]);
     expect(none.exitCode).toBe(1);
     expect(none.lines.join('\n')).toContain('TEST_ALL_ZERO_SELECTION');
     const bad = decide([{ name: 'parallel', code: 1, out: out(3, 10, 2) }, { name: 'serial', code: 0, out: out(1, 4) }]);
     expect(bad.exitCode).toBe(1);
     expect(bad.lines.join('\n')).toContain('TOTAL: 4 files, 14 tests, 2 failed');
+
+    // R-3: a failing test whose code frame quotes the notice must still FAIL (exit code trusted).
+    const quoted = ' FAIL x\n  expect(out).toContain("No test files found")\n Test Files  1 failed (1)\n      Tests  1 failed (1)\n';
+    expect(decide([{ name: 'parallel', code: 1, out: quoted }, { name: 'serial', code: 0, out: out(1, 4) }]).exitCode).toBe(1);
+    // M-6: exit 0 with no text summary (--reporter json) passes with counts unavailable.
+    const json = decide([{ name: 'parallel', code: 0, out: '{"numTotalTests":3}' }]);
+    expect(json.exitCode).toBe(0);
+    expect(json.lines.join('\n')).toContain('counts unavailable');
+
+    // L-5: a dotted flag followed by a path keeps the path as a filter.
+    const { parseArgs } = await loadModule();
+    expect(parseArgs(['--poolOptions.forks.maxForks', '2', 'tests/e2e/a.spec.js'])).toEqual({ flags: ['--poolOptions.forks.maxForks', '2'], filters: ['tests/e2e/a.spec.js'] });
+    expect(parseArgs(['--poolOptions.forks.isolate', 'tests/e2e/a.spec.js']).filters).toEqual(['tests/e2e/a.spec.js']);
   });
 });
