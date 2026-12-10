@@ -310,8 +310,17 @@ export class TaskMutationLockError extends Error {
 // an automatic interval for the duration `fn()` executes.
 const TASKS_LOCK_STALE_MS = 3000; // crash-recovery window: reclaim a lock whose last heartbeat is this old
 const TASKS_LOCK_POLL_MS = 20; // backoff between acquisition attempts while a live holder has it
-const TRANSIENT_OPEN_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']); // TASK-262: Windows delete-pending/contended-open codes
-const TASKS_LOCK_TRANSIENT_GRACE_MS = 500; // TASK-262: how long a lock-less EPERM counts as contention before it is rethrown as a real permission error
+// TASK-262 — codes treated as possible lock-open contention. Only EPERM was
+// actually measured (4/1664 on Windows 11, delete-pending lock path); EBUSY and
+// EACCES are kept because Windows reports sharing violations as either, and
+// EACCES is also what a POSIX read-only dir returns (that case is NOT contention
+// and is rethrown raw after the grace below, never retried forever).
+const TRANSIENT_OPEN_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+// How long a lock-less (or reclaim-failing) EPERM/EACCES counts as contention
+// before it is rethrown as a real permission error. Must stay below the minimum
+// maxWaitMs callers pass (750) so the raw permission error surfaces before the
+// typed timeout would.
+const TASKS_LOCK_TRANSIENT_GRACE_MS = 500;
 const TASKS_LOCK_MAX_WAIT_MS = 6000; // bounded total wait for a real writer before failing loudly
 // TASK-235 (WG2-235-002) — the read-triggered, OPTIONAL index self-heal
 // (verifyAndRepairIndex -> writeIndexLocked) uses this much shorter wait
@@ -402,17 +411,13 @@ async function acquireTasksLock(repoRoot, { maxWaitMs = TASKS_LOCK_MAX_WAIT_MS }
   const deadline = Date.now() + maxWaitMs;
   const token = `${process.pid}-${randomBytes(6).toString('hex')}`;
   let transientSince = 0;
+  let reclaimFailSince = 0;
   for (;;) {
+    let fd;
     try {
-      const fd = openSync(lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
-      try {
-        const payload = Buffer.from(`${token}\n`, 'utf8');
-        writeSync(fd, payload, 0, payload.length);
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-      return token;
+      // TASK-262 (R-L2): only openSync is inside this try, so the transient-code
+      // handling below can never swallow a writeSync/fsyncSync error.
+      fd = openSync(lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
     } catch (err) {
       if (!err) throw err;
       if (err.code !== 'EEXIST') {
@@ -473,10 +478,27 @@ async function acquireTasksLock(repoRoot, { maxWaitMs = TASKS_LOCK_MAX_WAIT_MS }
         try {
           renameSync(lockPath, quarantinePath);
           renamed = true;
-        } catch {
+        } catch (renameErr) {
           // Lost the reclaim race (another reclaimer's rename won first, or a
           // live holder refreshed the lock before we got here) — loop back
           // and re-evaluate from scratch rather than assuming we own anything.
+          // TASK-262 (R-M1): ENOENT is that benign race. Anything else (e.g. a
+          // real EPERM/EACCES from an ACL deny on the tasks dir) used to be
+          // swallowed and the loop spun with no sleep and no deadline forever.
+          // Now it sleeps, honours the deadline, and rethrows a persistent
+          // EPERM/EACCES raw after the same bounded grace as the open path.
+          if (!renameErr || renameErr.code !== 'ENOENT') {
+            if (reclaimFailSince === 0) reclaimFailSince = Date.now();
+            if (renameErr && (renameErr.code === 'EPERM' || renameErr.code === 'EACCES')
+              && Date.now() - reclaimFailSince > TASKS_LOCK_TRANSIENT_GRACE_MS) throw renameErr;
+            if (Date.now() >= deadline) {
+              throw new TaskMutationLockError(
+                `timed out after ${maxWaitMs}ms waiting for the tasks mutation lock at ${lockPath} (stale-lock reclaim kept failing with ${renameErr && renameErr.code}) — `
+                + "the caller's mutation was NOT applied — nothing was accepted-and-lost; retry the call.",
+              );
+            }
+            await sleepMs(TASKS_LOCK_POLL_MS);
+          }
         }
         if (renamed) {
           // Second-order TOCTOU check (see doc comment above) — re-verify
@@ -524,7 +546,16 @@ async function acquireTasksLock(repoRoot, { maxWaitMs = TASKS_LOCK_MAX_WAIT_MS }
         );
       }
       await sleepMs(TASKS_LOCK_POLL_MS);
+      continue;
     }
+    try {
+      const payload = Buffer.from(`${token}\n`, 'utf8');
+      writeSync(fd, payload, 0, payload.length);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    return token;
   }
 }
 

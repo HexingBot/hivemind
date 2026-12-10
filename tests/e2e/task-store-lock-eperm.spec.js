@@ -5,18 +5,30 @@
 // hits it ~1% of the time.
 
 import { describe, it, expect, afterAll, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { makeRepoSkeleton } from '../helpers/fixtures.js';
 import { makeTmpDir, cleanupAll } from '../helpers/tmpRepo.js';
 
-const inject = vi.hoisted(() => ({ fail: 0, always: false, calls: 0 }));
+const inject = vi.hoisted(() => ({ fail: 0, always: false, calls: 0, renameFail: false, renameCalls: 0 }));
 
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal();
   return {
     ...real,
+    renameSync(from, to) {
+      if (inject.renameFail && String(from).endsWith('.mutate.lock')) {
+        inject.renameCalls += 1;
+        // Safety valve: unfixed code busy-spins here with no sleep/deadline; fail fast instead of hanging.
+        if (inject.renameCalls > 100000) throw new Error('SPIN: reclaim loop never slept or gave up');
+        const e = new Error(`EPERM: operation not permitted, rename '${from}'`);
+        e.code = 'EPERM';
+        e.syscall = 'rename';
+        throw e;
+      }
+      return real.renameSync(from, to);
+    },
     openSync(path, ...rest) {
       if (String(path).endsWith('.mutate.lock') && (inject.always || inject.fail > 0)) {
         inject.calls += 1;
@@ -72,5 +84,25 @@ describe('TASK-262 lock-open EPERM', () => {
     expect(Date.now() - t0).toBeLessThan(3000);
     expect(inject.calls).toBeGreaterThan(1);
     expect(inject.calls).toBeLessThan(200);
+  });
+
+  // Harm prevented: a stale lock that cannot be reclaimed because of a real permission
+  // failure made every writer busy-spin forever (100% CPU, no error, caller hung).
+  it('stale_lock_reclaim_rename_EPERM_fails_as_EPERM_in_bounded_time_without_spinning', async () => {
+    const repoRoot = makeTmpDir('af-ts262-reclaim');
+    makeRepoSkeleton(repoRoot, { tasks: { 'TASK-001': task() } });
+    const lock = join(repoRoot, 'tasks', '.mutate.lock');
+    writeFileSync(lock, 'dead-holder\n');
+    const old = new Date(Date.now() - 60000);
+    utimesSync(lock, old, old);
+    inject.renameFail = true; inject.renameCalls = 0;
+    const t0 = Date.now();
+    let err;
+    try {
+      await appendComment({ repoRoot, key: 'TASK-001', author: 'developer', body: 'nope' });
+    } catch (e) { err = e; } finally { inject.renameFail = false; }
+    expect(err && err.code).toBe('EPERM');
+    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(inject.renameCalls).toBeLessThan(500);
   });
 });
