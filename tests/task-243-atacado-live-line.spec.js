@@ -11,7 +11,9 @@ const verdict = (t) => { const r = checkAtacadoLine(t); return r.ok ? 'ok' : r.r
 const CU1 = ['Atacado: CU1 (principal)', '- Atacado: CU1 (x)', '**Atacado:** CU1 (x)', '- **Atacado:** CU1 (a), CU2 (b)', '   - Atacado: CU1 (x)', 'Attacked: CU1 (main)'];
 const CU2 = ['> Atacado: CU1 (principal)', '>> Atacado: CU1 (principal)', '> - Atacado: CU1 (principal)'];
 const CU3 = ['\n    Atacado: CU1 (principal)', '\n\tAtacado: CU1 (principal)'];
-const CU4 = ['~~~\nAtacado: CU1 (principal)\n~~~', '~~~md\nAtacado: CU1 (principal)\n~~~', '<!--\nAtacado: CU1 (principal)\n-->'];
+const CU4 = ['~~~\nAtacado: CU1 (principal)\n~~~', '~~~md\nAtacado: CU1 (principal)\n~~~', '<!--\nAtacado: CU1 (principal)\n-->',
+  // TASK243-R1: a ``` / ~~~ / <!-- delimiter must not erase the other masker's delimiter
+  '```\nAtacado: CU1 (x)\n~~~\n```\n~~~', '```\nAtacado: CU1 (x)\n<!--\n```\n-->', '```\nAtacado: CU1 (x)\n\n    ```'];
 const CU5 = ['+ Atacado: ninguno', '### Atacado: ninguno', '1. Atacado: ninguno'].map((x) => 'Atacado: CU1 (x)\n' + x);
 const CU6 = ['Atacado: CU0 (x)', 'Atacado: CU00 (x)', 'Atacado: CU1 (a), CU0 (b)'];
 const CU7_BAD = ['CU¹', 'CU①', 'ＣＵ１', 'CU１', 'ＣU1', 'CU₁', 'CU𝟏'].map((id) => `Atacado: ${id} (x)`);
@@ -31,11 +33,11 @@ describe('TASK-243/244 — live Atacado line', () => {
     for (const t of CU3) expect(verdict(NOTHING + t), t).toBe('missing');
     expect(verdict('- item\n\n    Atacado: CU1 (x)')).toBe('ok');
   });
-  // Harm: a "nothing attacked" record closes by hiding the format in a ~~~ fence or an HTML comment (an unclosed one is not hidden: fail-closed).
-  it('CU4: a line only inside a ~~~ fence or a multi-line HTML comment is missing; unclosed ones stay live', () => {
+  // Harm: a "nothing attacked" record closes by hiding the format in a ~~~ fence or an HTML comment (an unclosed one hides the rest of the text, M-1).
+  it('CU4: a line only inside a ~~~ fence or a multi-line HTML comment is missing; an unclosed one hides the rest', () => {
     for (const t of CU4) expect(verdict(NOTHING + t), t).toBe('missing');
-    expect(verdict('~~~\nAtacado: CU1 (x)')).toBe('ok');
-    expect(verdict('<!--\nAtacado: CU1 (x)')).toBe('ok');
+    expect(verdict(NOTHING + '~~~\nAtacado: CU1 (x)')).toBe('missing');
+    expect(verdict(NOTHING + '<!--\nAtacado: CU1 (x)')).toBe('missing');
   });
   // Harm: an invalid "Atacado: ninguno" line sits beside a valid one behind a +, ### or 1. prefix and is never validated.
   it('CU5: a valid line plus an invalid one behind a +, ### or 1. prefix is a shape error', () => {
@@ -43,11 +45,11 @@ describe('TASK-243/244 — live Atacado line', () => {
   });
   // Harm: a case id that can never be an approved CU<n> (CU0) satisfies the guard.
   it('CU6: CU0, CU00 and a CU0 item in a list are rejected', () => {
-    for (const t of CU6) expect(verdict(t), t).not.toBe('ok');
+    for (const t of CU6) expect(verdict(t), t).toBe('bad-id');
   });
   // Harm: NFKC folds look-alike digits/letters (CU¹, ＣＵ１...) into a valid-looking id that is not ASCII CU<n>.
   it('CU7: non-ASCII digit/letter forms are rejected, ASCII forms still pass, fullwidth colon is still caught', () => {
-    for (const t of CU7_BAD) expect(verdict(t), t).not.toBe('ok');
+    for (const t of CU7_BAD) expect(verdict(t), t).toBe('no-case'); // NFKC folds are replaced by a placeholder, so the id never forms
     for (const t of CU7_OK) expect(verdict(t), t).toBe('ok');
     expect(verdict('Atacado： ninguno')).toBe('nothing');
   });

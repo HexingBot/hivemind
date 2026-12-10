@@ -439,8 +439,8 @@ export function describeDegradedEmptyJustification(preview) {
 // Quoted, backticked and fenced mentions do not count (same blanking as the finding markers).
 // TASK-243 (D1-D4): for THIS line only, text a reader takes as non-live is also a mention and is ignored entirely (D2): a
 // blockquote line (`>` is no longer a tolerated bullet), a CommonMark indented code block (4+ spaces or a tab after a
-// blank line or at the start, not a list continuation), a `~~~` fence and a `<!-- -->` comment (an unclosed one is NOT
-// blanked: fail-closed). A line carrying the label behind a `+`, `###` or `1.` prefix is a shape error (D3).
+// blank line or at the start, not a list continuation), a `~~~` fence and a `<!-- -->` comment (TASK243-R1/M-1: an UNCLOSED
+// `~~~` fence or `<!--` comment hides everything after it for a reader, so it is non-live to the end of the text). A line carrying the label behind a `+`, `###` or `1.` prefix is a shape error (D3).
 // TASK-244 (D5): the case id must be ASCII CU + [0-9] in the ORIGINAL text (NFKC would fold CU¹, CU①, ＣＵ１ into CU1) and
 // non-zero; NFKC stays for the rest (it catches the fullwidth colon in `Atacado： ninguno`).
 const ATACADO_LINE_RE = /^[ \t]*(?:[-*•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
@@ -464,8 +464,10 @@ const LIST_ITEM_RE = /^ {0,3}(?:[-*+•]|\d+[.)])(?:[ \t]|$)/;
 
 // D1-D4: blank (same length, line breaks kept) what a reader takes as quoted/non-live. Used for the Atacado line only.
 function blankNonLiveAtacadoBlocks(text) {
-  // <!-- ... --> comments (an unclosed opener never matches, so it stays live: fail-closed)
-  const src = text.replace(/<!--[\s\S]*?-->/g, blankKeepingBreaks);
+  // <!-- ... --> comments; an unclosed opener hides the rest of the text (M-1)
+  let src = text.replace(/<!--[\s\S]*?-->/g, blankKeepingBreaks);
+  const openAt = src.indexOf('<!--');
+  if (openAt !== -1) src = src.slice(0, openAt) + blankKeepingBreaks(src.slice(openAt));
   const parts = src.split(/(\r\n|[\n\r\u2028\u2029])/); // even = line, odd = separator
   const lines = [];
   for (let i = 0; i < parts.length; i += 2) lines.push(parts[i]);
@@ -487,6 +489,8 @@ function blankNonLiveAtacadoBlocks(text) {
         i = close; prevBlank = false; inCode = false;
         continue;
       }
+      for (let j = i; j < lines.length; j++) blank[j] = true; // M-1: an unclosed ~~~ fence hides the rest of the text
+      break;
     }
     if (line.trim() === '') { prevBlank = true; continue; } // a blank line inside a code block does not end it
     if (INDENT_CODE_RE.test(line) && (inCode || (prevBlank && !inList))) {
@@ -515,7 +519,7 @@ const ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${AT
 
 /**
  * @param {string} text the record text (a [WARGAMING] comment's capture, or a delivery block's content)
- * @returns {{ok: true} | {ok: false, reason: 'missing'|'empty'|'nothing'|'no-case'|'shape'}} ('missing' = no live line at all; every other reason = a line is present but invalid)
+ * @returns {{ok: true} | {ok: false, reason: 'missing'|'empty'|'nothing'|'no-case'|'bad-id'|'shape'}} ('missing' = no live line at all; every other reason = a line is present but invalid)
  *   Every "Atacado:" line found must be valid, and there must be at least one.
  */
 export function checkAtacadoLine(text) {
@@ -523,7 +527,12 @@ export function checkAtacadoLine(text) {
   // a quote/fence/backtick span is a mention); the SHAPE test runs on the ORIGINAL value, so quotes/backticks inside
   // the parens are allowed content and anything outside the `CU<n> (...)` items (a trailing "quoted admission") is rejected.
   const norm = foldNonAsciiAlnumToPlaceholder(String(text || '')).normalize('NFKC').replace(IGNORABLE_OR_BLANK_RE, '');
-  const live = blankQuotedAndFencedSpans(blankNonLiveAtacadoBlocks(norm)); // same length as norm
+  // TASK243-R1: the two maskers each run on the ORIGINAL text and a char is non-live if EITHER blanks it, so neither
+  // can erase the other's delimiters (a ``` line inside a ~~~ fence / <!-- --> comment, or vice versa).
+  const a = blankQuotedAndFencedSpans(norm);
+  const b = blankNonLiveAtacadoBlocks(norm);
+  let live = '';
+  for (let i = 0; i < norm.length; i++) live += a[i] !== norm[i] || b[i] !== norm[i] ? (/[\n\r\u2028\u2029]/.test(norm[i]) ? norm[i] : ' ') : norm[i];
   if (ATACADO_BAD_PREFIX_RE.test(live)) return { ok: false, reason: 'shape' };
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
@@ -539,7 +548,7 @@ export function checkAtacadoLine(text) {
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: 'nothing' };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: 'no-case' };
     if (!ATACADO_VALUE_RE.test(value)) return { ok: false, reason: 'shape' };
-    for (const idm of value.matchAll(ATACADO_ITEM_ID_RE)) if (Number(idm[1]) === 0) return { ok: false, reason: 'no-case' };
+    for (const idm of value.matchAll(ATACADO_ITEM_ID_RE)) if (Number(idm[1]) === 0) return { ok: false, reason: 'bad-id' };
   }
   return found === 0 ? { ok: false, reason: 'missing' } : { ok: true };
 }
@@ -549,5 +558,6 @@ export const ATACADO_REASON_TEXT = {
   empty: 'has an empty "Atacado:" line',
   nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
   'no-case': 'has an "Atacado:" line naming no approved case (CU<n>)',
+  'bad-id': 'has an "Atacado:" line with an invalid case id (CU0 is not an approved case id; ids start at CU1)',
   shape: 'has an "Atacado:" line that is not exactly a comma-separated list of `CU<n> (what was attacked)` items — e.g. `Atacado: CU1 (principal, fallo), CU3 (alternativo)`; nothing may sit outside the items, and nested parentheses are not allowed',
 };
