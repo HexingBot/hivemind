@@ -68,11 +68,11 @@ was caught by the suite. This section is the highest-yield part of the checklist
       BEFORE the wargaming step, which owns executing them. Whether they ran is not judgeable in your pass.
 - [ ] **Do NOT require a `uat` comment (TASK-245)** — UAT runs after your pass; the close guard
       (`checkUatGuard` / `close_task`) owns refusing a close without it. A `requires_uat` ticket with no
-      `uat` comment yet is at most a non-blocking "UAT pending" note, never a HIGH.
+      `uat` comment yet is at most a "UAT pending" note outside your verdict, not a finding.
 - [ ] **Treat a hand-off claim as a claim.** Session loss has already destroyed red-run evidence
       once. Re-derive rather than trust, and say in your report which you did.
-- [ ] **Re-run the gate yourself** — the scoped selection, the full fast tier, and any named e2e
-      spec. A green developer hand-off must reproduce as green in your hands.
+- [ ] **Re-run the gate yourself** — the scoped selection (`test:since`) and the full fast tier. You do
+      not need to run the named e2e specs: the wargaming step runs them. A green developer hand-off must reproduce as green in your hands.
 - [ ] **Scrutinise any changed expected value.** A test whose expectation moved to match new
       behaviour is the shape of calibration laundering. Adjudicate it: was the old assertion
       pinning correct behaviour, or pinning the bug? Cite evidence either way.
