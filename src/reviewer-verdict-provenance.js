@@ -120,6 +120,13 @@
 // section) is exactly what keeps this correlation meaningful; this module
 // can only detect the gap, not close it.
 //
+// TASK-228 UPDATE: from 2026-12-09 the hook attributes by spawn-time pair
+// (`--record-spawn`, ticket_source "spawn"); a stop with no pair falls back to
+// active_task labelled ticket_source "active_task-at-stop", which this module
+// treats as UNTRUSTED (never matches a ticket; see auditReviewerVerdictProvenance).
+// Records with no ticket_source are legacy and are judged as before. The gap
+// below still describes those legacy records.
+//
 // KNOWN GAP #2 — attribution is "which ticket was the Orchestrator driving",
 // not "what did the subagent work on". `resolveActiveTicket` reads the
 // bundle's `active_task` at the moment the hook fires, which is what the
@@ -486,7 +493,27 @@ export function auditReviewerVerdictProvenance({ task, log }) {
   // ticket's own, only that correlation was demonstrably impossible for
   // every record captured in that stretch") — code now agrees with that
   // text instead of contradicting it.
-  const matchingRecords = reviewerRecords.filter((r) => r.ticket === ticketKey);
+  // TASK-228 (D2): a record whose ticket came from active_task AT STOP
+  // ('active_task-at-stop') is an untrusted attribution — it says which ticket
+  // the Orchestrator was driving, not which one the subagent worked on — so it
+  // never matches a ticket by key. Records with ticket_source 'spawn' or with
+  // no ticket_source at all (legacy, pre-TASK-228) behave exactly as before.
+  const isUntrusted = (r) => r.ticket_source === 'active_task-at-stop';
+  const matchingRecords = reviewerRecords.filter((r) => r.ticket === ticketKey && !isUntrusted(r));
+
+  if (matchingRecords.length === 0 && reviewerRecords.some((r) => isUntrusted(r) && (r.ticket === ticketKey
+    || lastCommentAt === null || (parseTimestamp(r.captured_at) ?? -Infinity) <= lastCommentAt))) {
+    // No trusted record, but a reviewer record attributed by active_task-at-stop
+    // exists (filed under this ticket, or captured before this comment and so
+    // possibly this ticket's own, misfiled): "we cannot tell", never a verdict.
+    return unverifiable(
+      'untrusted-attribution',
+      'no hay registro reviewer atribuido por spawn para este ticket, pero hay registros '
+        + 'atribuidos por active_task al terminar (ticket_source "active_task-at-stop"): pueden '
+        + 'ser de este ticket mal archivados, asi que no se usan para corroborar ni para '
+        + 'refutar (TASK-228).',
+    );
+  }
 
   if (matchingRecords.length === 0) {
     // COVERAGE WINDOW (see module header): a comment that predates the log's

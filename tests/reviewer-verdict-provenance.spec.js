@@ -741,3 +741,20 @@ describe('TASK-241 — record present but empty, namespaced reviewer', () => {
     }
   });
 });
+
+describe('TASK-228 — ticket_source trust (D2)', () => {
+  // Harm: a record filed by active_task-at-stop (possibly another ticket's) read as "no backing record" => false not-corroborated alarm; but a spawn-attributed mismatch (TASK-218) must still alarm.
+  it('active_task-at-stop records give unverifiable/untrusted-attribution; a spawn-attributed mismatch stays not-corroborated', () => {
+    const task = reviewerTask([{ author: 'reviewer', body: '## Verdict\nPASS' }]);
+    const misfiled = reviewerRecord({ ticket: 'TASK-OTHER', message: '## Verdict\nPASS' });
+    misfiled.ticket_source = 'active_task-at-stop';
+    const a = auditReviewerVerdictProvenance({ task, log: { exists: true, records: [misfiled] } });
+    expect(a.status).toBe(PROVENANCE_STATUS.UNVERIFIABLE);
+    expect(a.reason).toBe('untrusted-attribution');
+    const spawned = reviewerRecord({ ticket: 'TASK-999', message: '## Verdict\nBLOCK' });
+    spawned.ticket_source = 'spawn';
+    const b = auditReviewerVerdictProvenance({ task, log: { exists: true, records: [misfiled, spawned] } });
+    expect(b.status).toBe(PROVENANCE_STATUS.NOT_CORROBORATED);
+    expect(b.reason).toBe('verdict-mismatch');
+  });
+});

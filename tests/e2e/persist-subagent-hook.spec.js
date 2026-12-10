@@ -100,3 +100,43 @@ describe('hooks/persist-subagent.mjs — SubagentHandback recovery (TASK-241)', 
     expect(r2).toMatchObject({ handoff_origin: 'unrecoverable', handoff_unrecoverable_reason: 'transcript-corrupt' });
   });
 });
+
+describe('hooks/persist-subagent.mjs — spawn-time attribution (TASK-228)', () => {
+  const INIT = join(__thisDir, '..', '..', 'bin', 'init.js');
+  function setup(activeTask) {
+    const repoRoot = makeTmpDir('persist-subagent-spawn');
+    const bundleDir = join(repoRoot, 'state', 'sessions', 'sess-s');
+    mkdirSync(bundleDir, { recursive: true });
+    writeFileSync(join(repoRoot, 'state', 'session.json'),
+      JSON.stringify({ schema_version: 2, active_session_id: 'sess-s', updated_at: '2026-01-01T00:00:00.000Z' }), 'utf8');
+    writeFileSync(join(bundleDir, 'session.json'), JSON.stringify({ mode: 'harness', active_task: activeTask }), 'utf8');
+    return { repoRoot, bundleDir };
+  }
+  const recs = (bundleDir) => readFileSync(join(bundleDir, 'subagent-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const stop = (repoRoot, id) => runHook(repoRoot, JSON.stringify({ agent_id: id, last_assistant_message: 'x' }));
+
+  // Harm: a record confidently filed under the ticket the Orchestrator happened to be driving at stop time (6/7 false audit alarms).
+  it('CU1+CU2+CU3: a recorded pair wins over active_task, for every turn of the same agent_id', () => {
+    const { repoRoot, bundleDir } = setup('TASK-Y');
+    const cli = spawnSync('node', [INIT, '--record-spawn', 'agent-1', 'TASK-777'], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: repoRoot } });
+    expect(cli.status).toBe(0);
+    expect(stop(repoRoot, 'agent-1').status).toBe(0);
+    expect(stop(repoRoot, 'agent-1').status).toBe(0);
+    for (const r of recs(bundleDir)) { expect(r.ticket).toBe('TASK-777'); expect(r.ticket_source).toBe('spawn'); }
+  });
+
+  // Harm: an unpaired stop silently looking as trustworthy as a spawn-attributed one.
+  it('CU4: a stop with no pair falls back to active_task labelled active_task-at-stop', () => {
+    const { repoRoot, bundleDir } = setup('TASK-123');
+    expect(stop(repoRoot, 'unpaired').status).toBe(0);
+    expect(recs(bundleDir)[0]).toMatchObject({ ticket: 'TASK-123', ticket_source: 'active_task-at-stop' });
+  });
+
+  // Harm: a corrupt pairs file crashing the hook and losing the subagent's record.
+  it('CU5: a corrupt pairs file still writes the record via the fallback and exits 0', () => {
+    const { repoRoot, bundleDir } = setup('TASK-123');
+    writeFileSync(join(bundleDir, 'spawn-tickets.json'), '{not json', 'utf8');
+    expect(stop(repoRoot, 'agent-1').status).toBe(0);
+    expect(recs(bundleDir)[0]).toMatchObject({ ticket: 'TASK-123', ticket_source: 'active_task-at-stop' });
+  });
+});

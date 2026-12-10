@@ -390,6 +390,7 @@ registro.
 
 ## Delegation protocol
 
+- **Record the spawn's ticket (TASK-228).** Immediately after EVERY `Agent` spawn made for a ticket, run `node bin/init.js --record-spawn <agentId> <TASK-key>` (plugin install: `node ${CLAUDE_PLUGIN_ROOT}/dist/init.cjs --record-spawn <agentId> <TASK-key>`), using the `agentId` the `Agent` tool returned. It stores the pair in the active bundle's `spawn-tickets.json`, which the SubagentStop hook uses to file that agent's records under the ticket that motivated the spawn (not the one `active_task` points at when it stops). Skipping it is not fatal: the record falls back to `active_task` labelled `ticket_source: "active_task-at-stop"`, which `node bin/audit-reviewer-verdict.js` treats as untrusted (`unverifiable`), so the reviewer-verdict corroboration for that ticket is lost.
 - Spawn subagents in **parallel** whenever their work is independent (e.g.,
   researching two libraries at once). **Disjoint FILE surfaces do not imply safe
   concurrent commits** (TASK-191): two parallel `developer` spawns share ONE git

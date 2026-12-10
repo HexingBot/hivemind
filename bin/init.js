@@ -44,6 +44,7 @@ import { seedBacklog } from '../src/backlog-seeder.js';
 import { generateUseCaseSuite } from '../src/use-case-specs.js';
 import { archiveFrameworkHistory } from '../src/framework-history.js';
 import { resolveRepoRoot } from '../src/repo-root.js';
+import { recordSpawnTicket } from '../src/subagent-log.js';
 import {
   writeOrchestratorRouting,
   hasRoutingBlock,
@@ -132,6 +133,7 @@ const KNOWN_FLAGS = new Set([
   '--set-wargame-engine',
   '--wrecker-record',
   '--ticket',
+  '--record-spawn',
   '--yes',
 ]);
 // Flags that consume the FOLLOWING argv token as their value (so the value
@@ -163,6 +165,7 @@ function parseArgs(argv) {
     setWargameEngine: null,
     wreckerRecord: null,
     ticket: null,
+    recordSpawn: null,
     yes: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -189,6 +192,16 @@ function parseArgs(argv) {
       }
       out.setWargameEngine = value;
       i += 1;
+    }
+    if (tok === '--record-spawn') {
+      // TASK-228: consumes TWO values, <agentId> <ticket>.
+      const [a, t] = [argv[i + 1], argv[i + 2]];
+      if (a === undefined || t === undefined || KNOWN_FLAGS.has(a) || KNOWN_FLAGS.has(t)) {
+        throw new Error('--record-spawn requires <agentId> <ticket> (e.g. --record-spawn a1b2c3 TASK-228)');
+      }
+      out.recordSpawn = { agentId: a, ticket: t };
+      i += 2;
+      continue;
     }
     if (tok === '--ticket') {
       const value = argv[i + 1];
@@ -247,6 +260,9 @@ function parseArgs(argv) {
   }
   if (out.getWargameEngine && out.setWargameEngine !== null) {
     throw new Error('--get-wargame-engine and --set-wargame-engine cannot be combined');
+  }
+  if (out.recordSpawn !== null && (out.force || out.answersFile !== null || out.wreckerRecord !== null || out.ticket !== null)) {
+    throw new Error('--record-spawn is a standalone mode: it cannot be combined with other flags');
   }
   if (out.ticket !== null && out.wreckerRecord === null) {
     throw new Error('--ticket is only meaningful with --wrecker-record');
@@ -1049,6 +1065,14 @@ export async function runInit({
     // eslint-disable-next-line no-console
     console.log(JSON.stringify(result));
     return { state: 'wargame_engine_set', projectMdPath, sessionId: null, result };
+  }
+
+  // ---- Branch 0a'': --record-spawn <agentId> <ticket> (TASK-228) ----
+  if (parsed.recordSpawn !== null) {
+    const result = recordSpawnTicket(repoRoot, parsed.recordSpawn.agentId, parsed.recordSpawn.ticket);
+    // eslint-disable-next-line no-console
+    console.log(JSON.stringify({ ok: true, ...result }));
+    return { state: 'spawn_recorded', projectMdPath, sessionId: null, result };
   }
 
   // ---- Branch 0a': --wrecker-record <file> (TASK-240 CU4) ----

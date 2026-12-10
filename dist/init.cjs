@@ -7720,8 +7720,8 @@ __export(init_exports, {
   runInit: () => runInit
 });
 module.exports = __toCommonJS(init_exports);
-var import_node_fs16 = require("node:fs");
-var import_node_path15 = require("node:path");
+var import_node_fs17 = require("node:fs");
+var import_node_path16 = require("node:path");
 var import_node_url2 = require("node:url");
 var import_promises5 = require("node:readline/promises");
 var import_node_process = require("node:process");
@@ -7831,10 +7831,10 @@ function readPointer(repoRoot) {
   if (!(0, import_node_fs2.existsSync)(p)) return null;
   return JSON.parse((0, import_node_fs2.readFileSync)(p, "utf8"));
 }
-async function writePointer(repoRoot, { activeSessionId, updatedAt }) {
+async function writePointer(repoRoot, { activeSessionId: activeSessionId2, updatedAt }) {
   const payload = {
     schema_version: 2,
-    active_session_id: activeSessionId,
+    active_session_id: activeSessionId2,
     updated_at: updatedAt || (/* @__PURE__ */ new Date()).toISOString()
   };
   const target = pointerFilePath(repoRoot);
@@ -11783,9 +11783,52 @@ function resolveRepoRoot(env, cwd) {
   return cwd;
 }
 
-// src/claude-md.js
+// src/subagent-log.js
 var import_node_fs14 = require("node:fs");
 var import_node_path12 = require("node:path");
+function isNonEmptyString(v) {
+  return typeof v === "string" && v.trim().length > 0;
+}
+var MAX_TRANSCRIPT_BYTES = 8 * 1024 * 1024;
+function activeSessionId(repoRoot) {
+  const pointer = JSON.parse((0, import_node_fs14.readFileSync)((0, import_node_path12.join)(repoRoot, "state", "session.json"), "utf8"));
+  const id = pointer && pointer.active_session_id;
+  return isNonEmptyString(id) ? id : null;
+}
+function spawnPairsPath(repoRoot) {
+  const id = activeSessionId(repoRoot);
+  return id ? (0, import_node_path12.join)(repoRoot, "state", "sessions", id, "spawn-tickets.json") : null;
+}
+function readPairs(path) {
+  const data = JSON.parse((0, import_node_fs14.readFileSync)(path, "utf8"));
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("spawn-tickets.json is not an object");
+  return data;
+}
+function recordSpawnTicket(repoRoot, agentId, ticket) {
+  if (!isNonEmptyString(agentId)) throw new Error("--record-spawn requires a non-empty agentId");
+  if (!isNonEmptyString(ticket) || !/^TASK-\d{3,}$/.test(ticket.trim())) {
+    throw new Error("--record-spawn requires a ticket key like TASK-228");
+  }
+  let path;
+  try {
+    path = spawnPairsPath(repoRoot);
+  } catch (e) {
+    throw new Error(`no readable state/session.json: ${e.message}`);
+  }
+  if (!path) throw new Error("no active session (state/session.json has no active_session_id)");
+  let pairs = {};
+  if ((0, import_node_fs14.existsSync)(path)) pairs = readPairs(path);
+  pairs[agentId.trim()] = { ticket: ticket.trim(), recorded_at: (/* @__PURE__ */ new Date()).toISOString() };
+  (0, import_node_fs14.mkdirSync)((0, import_node_path12.dirname)(path), { recursive: true });
+  const tmp = `${path}.tmp.${process.pid}`;
+  (0, import_node_fs14.writeFileSync)(tmp, JSON.stringify(pairs, null, 2) + "\n", "utf8");
+  (0, import_node_fs14.renameSync)(tmp, path);
+  return { agent_id: agentId.trim(), ticket: ticket.trim(), path };
+}
+
+// src/claude-md.js
+var import_node_fs15 = require("node:fs");
+var import_node_path13 = require("node:path");
 var BEGIN_MARKER = "<!-- BEGIN hivemind routing -->";
 var END_MARKER = "<!-- END hivemind routing -->";
 function routingBlockContent() {
@@ -11868,14 +11911,14 @@ ${END_MARKER}`;
 `;
 }
 function writeOrchestratorRouting({ repoRoot }) {
-  const path = (0, import_node_path12.join)(repoRoot, "CLAUDE.md");
-  const existing = (0, import_node_fs14.existsSync)(path) ? (0, import_node_fs14.readFileSync)(path, "utf8") : null;
+  const path = (0, import_node_path13.join)(repoRoot, "CLAUDE.md");
+  const existing = (0, import_node_fs15.existsSync)(path) ? (0, import_node_fs15.readFileSync)(path, "utf8") : null;
   const hadBlock = existing !== null && hasRoutingBlock(existing);
   const merged = mergeRoutingBlock(existing, routingBlockContent());
   if (existing !== null && merged === existing) {
     return { path, wrote: false, hadBlock };
   }
-  (0, import_node_fs14.writeFileSync)(path, merged, "utf8");
+  (0, import_node_fs15.writeFileSync)(path, merged, "utf8");
   return { path, wrote: true, hadBlock };
 }
 function hasRoutingBlock(text) {
@@ -11885,28 +11928,28 @@ function hasRoutingBlock(text) {
   return begin !== -1 && end !== -1 && end > begin;
 }
 function readProjectClaudeMd(repoRoot) {
-  const path = (0, import_node_path12.join)(repoRoot, "CLAUDE.md");
-  return (0, import_node_fs14.existsSync)(path) ? (0, import_node_fs14.readFileSync)(path, "utf8") : null;
+  const path = (0, import_node_path13.join)(repoRoot, "CLAUDE.md");
+  return (0, import_node_fs15.existsSync)(path) ? (0, import_node_fs15.readFileSync)(path, "utf8") : null;
 }
 
 // src/claude-settings.js
-var import_node_fs15 = require("node:fs");
-var import_node_path13 = require("node:path");
-var import_node_url = require("node:url");
+var import_node_fs16 = require("node:fs");
 var import_node_path14 = require("node:path");
+var import_node_url = require("node:url");
+var import_node_path15 = require("node:path");
 var import_meta = {};
 function resolvePluginRoot() {
   if (process.env.CLAUDE_PLUGIN_ROOT) {
     return process.env.CLAUDE_PLUGIN_ROOT;
   }
-  const here = import_meta.url ? (0, import_node_path14.dirname)((0, import_node_url.fileURLToPath)(import_meta.url)) : typeof __dirname !== "undefined" ? __dirname : process.cwd();
-  return (0, import_node_path13.resolve)(here, "..");
+  const here = import_meta.url ? (0, import_node_path15.dirname)((0, import_node_url.fileURLToPath)(import_meta.url)) : typeof __dirname !== "undefined" ? __dirname : process.cwd();
+  return (0, import_node_path14.resolve)(here, "..");
 }
 function buildContextMonitorEntries(pluginRoot) {
-  const cmDir = (0, import_node_path13.join)(pluginRoot, "context-monitor");
-  const statusLineCmd = `node "${(0, import_node_path13.join)(cmDir, "statusline.mjs")}"`;
-  const stopHookCmd = `node "${(0, import_node_path13.join)(cmDir, "stop-hook.mjs")}"`;
-  const sessionStartCmd = `node "${(0, import_node_path13.join)(cmDir, "session-start.mjs")}"`;
+  const cmDir = (0, import_node_path14.join)(pluginRoot, "context-monitor");
+  const statusLineCmd = `node "${(0, import_node_path14.join)(cmDir, "statusline.mjs")}"`;
+  const stopHookCmd = `node "${(0, import_node_path14.join)(cmDir, "stop-hook.mjs")}"`;
+  const sessionStartCmd = `node "${(0, import_node_path14.join)(cmDir, "session-start.mjs")}"`;
   return {
     statusLine: {
       type: "command",
@@ -11971,12 +12014,12 @@ function mergeContextMonitorSettings(existing, entries) {
 function writeClaudeSettings({ repoRoot, pluginRoot }) {
   const effectivePluginRoot = pluginRoot ?? resolvePluginRoot();
   const entries = buildContextMonitorEntries(effectivePluginRoot);
-  const claudeDir = (0, import_node_path13.join)(repoRoot, ".claude");
-  const settingsPath = (0, import_node_path13.join)(claudeDir, "settings.json");
+  const claudeDir = (0, import_node_path14.join)(repoRoot, ".claude");
+  const settingsPath = (0, import_node_path14.join)(claudeDir, "settings.json");
   let existing = {};
-  if ((0, import_node_fs15.existsSync)(settingsPath)) {
+  if ((0, import_node_fs16.existsSync)(settingsPath)) {
     try {
-      existing = JSON.parse((0, import_node_fs15.readFileSync)(settingsPath, "utf8"));
+      existing = JSON.parse((0, import_node_fs16.readFileSync)(settingsPath, "utf8"));
       if (!existing || typeof existing !== "object" || Array.isArray(existing)) {
         existing = {};
       }
@@ -11986,35 +12029,35 @@ function writeClaudeSettings({ repoRoot, pluginRoot }) {
   }
   const merged = mergeContextMonitorSettings(existing, entries);
   const serialized = JSON.stringify(merged, null, 2) + "\n";
-  if ((0, import_node_fs15.existsSync)(settingsPath)) {
-    const currentRaw = (0, import_node_fs15.readFileSync)(settingsPath, "utf8");
+  if ((0, import_node_fs16.existsSync)(settingsPath)) {
+    const currentRaw = (0, import_node_fs16.readFileSync)(settingsPath, "utf8");
     if (currentRaw === serialized) {
       return { path: settingsPath, wrote: false };
     }
   }
-  (0, import_node_fs15.mkdirSync)(claudeDir, { recursive: true });
-  (0, import_node_fs15.writeFileSync)(settingsPath, serialized, "utf8");
+  (0, import_node_fs16.mkdirSync)(claudeDir, { recursive: true });
+  (0, import_node_fs16.writeFileSync)(settingsPath, serialized, "utf8");
   return { path: settingsPath, wrote: true };
 }
 
 // bin/init.js
 var import_meta2 = {};
-var __initDir = import_meta2.url ? (0, import_node_path15.dirname)((0, import_node_url2.fileURLToPath)(import_meta2.url)) : typeof __dirname !== "undefined" ? __dirname : process.cwd();
-var PLUGIN_WORKFLOWS_SRC = (0, import_node_path15.join)(__initDir, "..", "workflows");
+var __initDir = import_meta2.url ? (0, import_node_path16.dirname)((0, import_node_url2.fileURLToPath)(import_meta2.url)) : typeof __dirname !== "undefined" ? __dirname : process.cwd();
+var PLUGIN_WORKFLOWS_SRC = (0, import_node_path16.join)(__initDir, "..", "workflows");
 function materializeWorkflows(repoRoot) {
   const srcDir = PLUGIN_WORKFLOWS_SRC;
-  if (!(0, import_node_fs16.existsSync)(srcDir)) return { added: [], skipped: [] };
-  const destDir = (0, import_node_path15.join)(repoRoot, ".claude", "workflows");
-  (0, import_node_fs16.mkdirSync)(destDir, { recursive: true });
+  if (!(0, import_node_fs17.existsSync)(srcDir)) return { added: [], skipped: [] };
+  const destDir = (0, import_node_path16.join)(repoRoot, ".claude", "workflows");
+  (0, import_node_fs17.mkdirSync)(destDir, { recursive: true });
   const added = [];
   const skipped = [];
-  const entries = (0, import_node_fs16.readdirSync)(srcDir, { withFileTypes: true });
+  const entries = (0, import_node_fs17.readdirSync)(srcDir, { withFileTypes: true });
   for (const entry of entries) {
     if (!entry.isFile()) continue;
-    const srcPath = (0, import_node_path15.join)(srcDir, entry.name);
-    const destPath = (0, import_node_path15.join)(destDir, entry.name);
-    if (!(0, import_node_fs16.existsSync)(destPath)) {
-      (0, import_node_fs16.copyFileSync)(srcPath, destPath);
+    const srcPath = (0, import_node_path16.join)(srcDir, entry.name);
+    const destPath = (0, import_node_path16.join)(destDir, entry.name);
+    if (!(0, import_node_fs17.existsSync)(destPath)) {
+      (0, import_node_fs17.copyFileSync)(srcPath, destPath);
       added.push(entry.name);
     } else {
       skipped.push(entry.name);
@@ -12036,6 +12079,7 @@ var KNOWN_FLAGS = /* @__PURE__ */ new Set([
   "--set-wargame-engine",
   "--wrecker-record",
   "--ticket",
+  "--record-spawn",
   "--yes"
 ]);
 var VALUE_FLAGS = /* @__PURE__ */ new Set(["--answers-file", "--set-wargame-engine", "--wrecker-record", "--ticket"]);
@@ -12055,6 +12099,7 @@ function parseArgs(argv) {
     setWargameEngine: null,
     wreckerRecord: null,
     ticket: null,
+    recordSpawn: null,
     yes: false
   };
   for (let i = 0; i < argv.length; i++) {
@@ -12079,6 +12124,15 @@ function parseArgs(argv) {
       }
       out.setWargameEngine = value;
       i += 1;
+    }
+    if (tok2 === "--record-spawn") {
+      const [a, t] = [argv[i + 1], argv[i + 2]];
+      if (a === void 0 || t === void 0 || KNOWN_FLAGS.has(a) || KNOWN_FLAGS.has(t)) {
+        throw new Error("--record-spawn requires <agentId> <ticket> (e.g. --record-spawn a1b2c3 TASK-228)");
+      }
+      out.recordSpawn = { agentId: a, ticket: t };
+      i += 2;
+      continue;
     }
     if (tok2 === "--ticket") {
       const value = argv[i + 1];
@@ -12123,6 +12177,9 @@ function parseArgs(argv) {
   if (out.getWargameEngine && out.setWargameEngine !== null) {
     throw new Error("--get-wargame-engine and --set-wargame-engine cannot be combined");
   }
+  if (out.recordSpawn !== null && (out.force || out.answersFile !== null || out.wreckerRecord !== null || out.ticket !== null)) {
+    throw new Error("--record-spawn is a standalone mode: it cannot be combined with other flags");
+  }
   if (out.ticket !== null && out.wreckerRecord === null) {
     throw new Error("--ticket is only meaningful with --wrecker-record");
   }
@@ -12135,14 +12192,14 @@ function parseArgs(argv) {
   return out;
 }
 function countFrameworkHistory(repoRoot) {
-  const tasksDir2 = (0, import_node_path15.join)(repoRoot, "tasks");
-  if (!(0, import_node_fs16.existsSync)(tasksDir2)) return 0;
-  const taskFiles = (0, import_node_fs16.readdirSync)(tasksDir2).filter((n) => TASK_FILE_RE2.test(n));
+  const tasksDir2 = (0, import_node_path16.join)(repoRoot, "tasks");
+  if (!(0, import_node_fs17.existsSync)(tasksDir2)) return 0;
+  const taskFiles = (0, import_node_fs17.readdirSync)(tasksDir2).filter((n) => TASK_FILE_RE2.test(n));
   if (taskFiles.length === 0) return 0;
   for (const name of taskFiles) {
     let t;
     try {
-      t = JSON.parse((0, import_node_fs16.readFileSync)((0, import_node_path15.join)(tasksDir2, name), "utf8"));
+      t = JSON.parse((0, import_node_fs17.readFileSync)((0, import_node_path16.join)(tasksDir2, name), "utf8"));
     } catch (err) {
       throw new Error(
         `bin/init.js: failed to parse task file ${name}: ${err.message}`
@@ -12168,12 +12225,12 @@ async function maybeArchiveFrameworkHistory({ repoRoot, prompter, noArchive, now
   await archiveFrameworkHistory({ repoRoot, now });
 }
 function intakePath(repoRoot, sessionId) {
-  return (0, import_node_path15.join)(repoRoot, "state", "sessions", sessionId, "intake.json");
+  return (0, import_node_path16.join)(repoRoot, "state", "sessions", sessionId, "intake.json");
 }
 function tryReadIntake(path) {
-  if (!(0, import_node_fs16.existsSync)(path)) return null;
+  if (!(0, import_node_fs17.existsSync)(path)) return null;
   try {
-    const raw = JSON.parse((0, import_node_fs16.readFileSync)(path, "utf8"));
+    const raw = JSON.parse((0, import_node_fs17.readFileSync)(path, "utf8"));
     if (raw && typeof raw === "object" && raw.answers && typeof raw.answers === "object") {
       return raw;
     }
@@ -12445,7 +12502,7 @@ async function runWizardAndWriteProjectMd({
     );
     throw err;
   }
-  return { projectMdPath: (0, import_node_path15.join)(repoRoot, "PROJECT.md") };
+  return { projectMdPath: (0, import_node_path16.join)(repoRoot, "PROJECT.md") };
 }
 async function maybeWriteOrchestratorRouting({ repoRoot, prompter, explicitConsent }) {
   if (explicitConsent) {
@@ -12485,8 +12542,8 @@ async function runInit({
   if (answers) {
     validateSuppliedAnswers(answers);
   }
-  const projectMdPath = (0, import_node_path15.join)(repoRoot, "PROJECT.md");
-  const projectMdExists = (0, import_node_fs16.existsSync)(projectMdPath);
+  const projectMdPath = (0, import_node_path16.join)(repoRoot, "PROJECT.md");
+  const projectMdExists = (0, import_node_fs17.existsSync)(projectMdPath);
   if (parsed.applyModels) {
     if (!projectMdExists) {
       console.log("--apply-models: PROJECT.md not found; nothing to apply.");
@@ -12514,12 +12571,17 @@ async function runInit({
     console.log(JSON.stringify(result));
     return { state: "wargame_engine_set", projectMdPath, sessionId: null, result };
   }
+  if (parsed.recordSpawn !== null) {
+    const result = recordSpawnTicket(repoRoot, parsed.recordSpawn.agentId, parsed.recordSpawn.ticket);
+    console.log(JSON.stringify({ ok: true, ...result }));
+    return { state: "spawn_recorded", projectMdPath, sessionId: null, result };
+  }
   if (parsed.wreckerRecord !== null) {
-    const ticketPath = (0, import_node_path15.join)(repoRoot, "tasks", `${parsed.ticket}.json`);
-    if (!(0, import_node_fs16.existsSync)(ticketPath)) {
+    const ticketPath = (0, import_node_path16.join)(repoRoot, "tasks", `${parsed.ticket}.json`);
+    if (!(0, import_node_fs17.existsSync)(ticketPath)) {
       throw new Error(`--ticket ${parsed.ticket}: tasks/${parsed.ticket}.json was not found under ${repoRoot} (run from the project root, or set CLAUDE_PROJECT_DIR)`);
     }
-    const tk = JSON.parse((0, import_node_fs16.readFileSync)(ticketPath, "utf8"));
+    const tk = JSON.parse((0, import_node_fs17.readFileSync)(ticketPath, "utf8"));
     let ticketApproved;
     try {
       ticketApproved = approvedFromAcceptanceCriteria(tk.acceptance_criteria);
@@ -12529,7 +12591,7 @@ async function runInit({
     if (ticketApproved.length === 0) {
       throw new Error(`--ticket ${parsed.ticket}: no acceptance_criteria item starts with "CU<n>:" - the approved cases must be on the ticket`);
     }
-    const result = buildWreckerRecord(JSON.parse((0, import_node_fs16.readFileSync)(parsed.wreckerRecord, "utf8")), { comments: Array.isArray(tk.comments) ? tk.comments : [], ticketApproved });
+    const result = buildWreckerRecord(JSON.parse((0, import_node_fs17.readFileSync)(parsed.wreckerRecord, "utf8")), { comments: Array.isArray(tk.comments) ? tk.comments : [], ticketApproved });
     console.log(JSON.stringify(result));
     return { state: "wrecker_record", projectMdPath, sessionId: null, result };
   }
@@ -12684,7 +12746,7 @@ function printFriendlyError(err) {
 function loadAnswersFile(path) {
   let raw;
   try {
-    raw = (0, import_node_fs16.readFileSync)(path, "utf8");
+    raw = (0, import_node_fs17.readFileSync)(path, "utf8");
   } catch (err) {
     throw new Error(`could not read --answers-file ${path}: ${err.message}`);
   }

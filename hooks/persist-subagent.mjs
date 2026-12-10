@@ -31,7 +31,7 @@
 import { existsSync, mkdirSync, appendFileSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { buildSubagentRecord, resolveActiveTicket, resolveLogPath } from '../src/subagent-log.js';
+import { buildSubagentRecord, resolveTicketForStop, resolveLogPath } from '../src/subagent-log.js';
 
 function readStdin() {
   try {
@@ -55,8 +55,9 @@ function resolveRepoRoot() {
 try {
   const payload = readStdin();
   const repoRoot = resolveRepoRoot();
-  const activeTicket = resolveActiveTicket(repoRoot);
-  const record = buildSubagentRecord(payload, { activeTicket });
+  // TASK-228: spawn-time pair first, active_task-at-stop as labelled fallback.
+  const { ticket, source } = resolveTicketForStop(repoRoot, payload && payload.agent_id);
+  const record = buildSubagentRecord(payload, { activeTicket: ticket, ticketSource: source });
   const logPath = resolveLogPath(repoRoot);
 
   const dir = dirname(logPath);

@@ -58,6 +58,7 @@ That four-step sequence is the **RESUME-FIRST contract** enshrined in `CLAUDE.md
 | `transcript.ref.json` | optional | paths + sha256 of Claude Code's native transcript files; written when `snapshot_transcript=true` |
 | `transcript.snapshot/` | optional | actual copies of the referenced transcript files; written on every `pause` and `end` when opted in |
 | `artifacts/` | optional | catch-all for files the orchestrator wants to keep with the session |
+| `spawn-tickets.json` | optional | `{ "<agentId>": { ticket, recorded_at } }` written by `node bin/init.js --record-spawn <agentId> <ticket>` after each `Agent` spawn (TASK-228); read by the `SubagentStop` hook to attribute each record to the ticket that motivated the spawn; git-ignored |
 | `subagent-log.jsonl` | optional | raw, append-only record of every subagent result, written by the `SubagentStop` hook (see "Subagent result persistence" below); absent until the first subagent finishes while a bundle is active |
 
 The two `schema_version` numbers (pointer/bundle state at `2`, manifest at `1`) track independent dimensions on purpose; see the comment block in `src/schemas.js`.
@@ -73,7 +74,7 @@ appends one JSON record per line to
 `state/subagent-log.jsonl` when there is no resolvable active bundle).
 
 Each record: `captured_at`, `session_id` (the harness session id — NOT the
-bundle id above), `agent_id`, `agent_type`, `ticket`, `last_assistant_message`
+bundle id above), `agent_id`, `agent_type`, `ticket`, `ticket_source`, `last_assistant_message`
 (the subagent's final answer for THAT turn, verbatim — no transcript parsing
 needed), `agent_transcript_path`, `cwd`, `hook_event_name`. Any string field
 that arrives empty or whitespace-only is normalized to `null` (observed in
@@ -164,6 +165,8 @@ this change does not actually run in this repo's own live sessions until the
 plugin is published/updated and the cache picks it up. Same topology caveat
 as the MCP-server staleness note elsewhere in this codebase; not something
 this ticket can close by itself.
+
+**Ticket attribution (TASK-228):** `ticket` is resolved at spawn, not at stop. The Orchestrator runs `node bin/init.js --record-spawn <agentId> <ticket>` right after each `Agent` spawn; the agentId the tool returns is the same value the hook later receives as `agent_id` (measured). The hook looks `agent_id` up in `spawn-tickets.json`: found -> that ticket, `ticket_source: "spawn"` (all turns of the same agent_id); not found, or file missing/corrupt -> the bundle's `active_task` with `ticket_source: "active_task-at-stop"` (untrusted: the audit never uses it to match or refute a ticket). Never inferred by time; the hook still always exits 0. Records with no `ticket_source` predate this and are not re-attributed.
 
 **How this coexists with the bundle's `subagent_results` (AC7):** they are
 not the same thing and neither replaces the other.

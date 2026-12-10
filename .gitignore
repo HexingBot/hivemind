@@ -29,6 +29,8 @@ logs/
 # turn, and nothing in the resume contract reads it. It does not match *.log
 # (it is .jsonl), so it needs its own entry.
 state/sessions/**/subagent-log.jsonl
+# TASK-228: agentId -> ticket pairs recorded at spawn; same telemetry class.
+state/sessions/**/spawn-tickets.json
 
 # Language runtimes (added defensively; uncomment as stacks land)
 node_modules/

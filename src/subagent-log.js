@@ -26,8 +26,11 @@
 // because the hook that calls this module must always exit 0 (AC5 — see
 // hooks/persist-subagent.mjs's header for the exit-2-vs-persist decision).
 
-import { existsSync, readFileSync, openSync, readSync, fstatSync, closeSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  existsSync, readFileSync, openSync, readSync, fstatSync, closeSync,
+  writeFileSync, renameSync, mkdirSync,
+} from 'node:fs';
+import { join, dirname } from 'node:path';
 
 // Shared "is this a real, usable string" test — a value that is a string
 // but empty or whitespace-only is treated the same as absent everywhere in
@@ -52,7 +55,7 @@ function isNonEmptyString(v) {
  * @param {{ activeTicket?: string|null }} [opts]
  * @returns {object} the JSONL record to append
  */
-export function buildSubagentRecord(payload, { activeTicket = null } = {}) {
+export function buildSubagentRecord(payload, { activeTicket = null, ticketSource = null } = {}) {
   const p = (payload && typeof payload === 'object') ? payload : {};
   // Empty-result contract (fix round, TASK-219 — same argument as the ticket
   // attribution fix): an empty or whitespace-only string is not a value, it
@@ -80,6 +83,8 @@ export function buildSubagentRecord(payload, { activeTicket = null } = {}) {
     agent_id: str(p.agent_id),
     agent_type: agentType,
     ticket: activeTicket ?? null,
+    // TASK-228: 'spawn' (trusted pair) | 'active_task-at-stop' (untrusted) | null.
+    ticket_source: ticketSource ?? null,
     kind,
     last_assistant_message: lastMessage,
     ...resolveHandoff({ kind, lastMessage, transcriptPath }),
@@ -272,4 +277,82 @@ export function resolveLogPath(repoRoot) {
     // fall through to the repo-root fallback
   }
   return join(repoRoot, 'state', 'subagent-log.jsonl');
+}
+
+// ---------------------------------------------------------------------------
+// TASK-228 — attribute a record to the ticket that MOTIVATED the spawn.
+//
+// Measured (2026-12-09): the agentId the Agent tool returns at spawn equals
+// the agent_id in the SubagentStop payload (15/15 typed records). The
+// Orchestrator records the pair right after each spawn
+// (`node bin/init.js --record-spawn <agentId> <ticket>`); the hook resolves
+// the stop's agent_id against that file. No pair -> active_task, labelled
+// 'active_task-at-stop' (untrusted, see reviewer-verdict-provenance.js).
+// Never inferred by time. File: state/sessions/<id>/spawn-tickets.json
+// (git-ignored telemetry, like subagent-log.jsonl).
+// ---------------------------------------------------------------------------
+
+export const TICKET_SOURCE_SPAWN = 'spawn';
+export const TICKET_SOURCE_ACTIVE_TASK = 'active_task-at-stop';
+
+function activeSessionId(repoRoot) {
+  const pointer = JSON.parse(readFileSync(join(repoRoot, 'state', 'session.json'), 'utf8'));
+  const id = pointer && pointer.active_session_id;
+  return isNonEmptyString(id) ? id : null;
+}
+
+function spawnPairsPath(repoRoot) {
+  const id = activeSessionId(repoRoot);
+  return id ? join(repoRoot, 'state', 'sessions', id, 'spawn-tickets.json') : null;
+}
+
+function readPairs(path) {
+  const data = JSON.parse(readFileSync(path, 'utf8'));
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('spawn-tickets.json is not an object');
+  return data;
+}
+
+/**
+ * Record agentId -> ticket in the active session bundle (atomic tmp+rename).
+ * THROWS on bad input / no active session / corrupt existing file: the CLI
+ * must fail loudly (a silent no-op would leave the Orchestrator believing a
+ * pair exists). Re-recording an agentId overwrites it.
+ */
+export function recordSpawnTicket(repoRoot, agentId, ticket) {
+  if (!isNonEmptyString(agentId)) throw new Error('--record-spawn requires a non-empty agentId');
+  if (!isNonEmptyString(ticket) || !/^TASK-\d{3,}$/.test(ticket.trim())) {
+    throw new Error('--record-spawn requires a ticket key like TASK-228');
+  }
+  let path;
+  try { path = spawnPairsPath(repoRoot); } catch (e) { throw new Error(`no readable state/session.json: ${e.message}`); }
+  if (!path) throw new Error('no active session (state/session.json has no active_session_id)');
+  let pairs = {};
+  if (existsSync(path)) pairs = readPairs(path); // corrupt -> throws, never silently discards pairs
+  pairs[agentId.trim()] = { ticket: ticket.trim(), recorded_at: new Date().toISOString() };
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp.${process.pid}`;
+  writeFileSync(tmp, JSON.stringify(pairs, null, 2) + '\n', 'utf8');
+  renameSync(tmp, path);
+  return { agent_id: agentId.trim(), ticket: ticket.trim(), path };
+}
+
+/**
+ * Resolve the ticket for a stop event: spawn pair first, else active_task.
+ * Never throws (a missing/corrupt pairs file falls back, CU5).
+ * @returns {{ticket: string|null, source: string|null}}
+ */
+export function resolveTicketForStop(repoRoot, agentId) {
+  if (isNonEmptyString(agentId)) {
+    try {
+      const path = spawnPairsPath(repoRoot);
+      if (path && existsSync(path)) {
+        const entry = readPairs(path)[agentId.trim()];
+        if (entry && isNonEmptyString(entry.ticket)) return { ticket: entry.ticket, source: TICKET_SOURCE_SPAWN };
+      }
+    } catch {
+      // corrupt/unreadable pairs file -> fall through to the fallback
+    }
+  }
+  const ticket = resolveActiveTicket(repoRoot);
+  return { ticket, source: ticket === null ? null : TICKET_SOURCE_ACTIVE_TASK };
 }
