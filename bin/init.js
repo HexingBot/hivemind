@@ -791,8 +791,10 @@ async function runWizardAndWriteProjectMd({
     // Enter (empty) or an invalid answer is not saved as typed; the fallback
     // below writes wrecker, the default.
     if (answers.wargame_engine === undefined) {
+      const prevEng = await readWargameEngine({ repoRoot });
+      const fallback = prevEng.status === 'set' ? `keep ${prevEng.engine}` : 'wrecker, the default';
       const raw = await prompter({
-        prompt: 'Wargaming engine: wrecker or hivemind? [Enter = wrecker, the default]',
+        prompt: `Wargaming engine: wrecker or hivemind? [Enter = ${fallback}]`,
         type: 'string',
       });
       const engine = normalizeWargameEngine(raw);
@@ -800,7 +802,7 @@ async function runWizardAndWriteProjectMd({
         answers = { ...answers, wargame_engine: engine };
       } else if (typeof raw === 'string' && raw.trim() !== '') {
         // eslint-disable-next-line no-console
-        console.warn(`wargame_engine: "${raw.trim()}" is not a valid engine; using wrecker, the default.`);
+        console.warn(`wargame_engine: "${raw.trim()}" is not a valid engine; using ${fallback.replace('keep ', 'keeping ')}.`);
       }
     }
   } else {
@@ -824,6 +826,10 @@ async function runWizardAndWriteProjectMd({
   if (answers.wargame_engine === undefined || answers.wargame_engine === null || answers.wargame_engine === '') {
     // --force re-init keeps an existing explicit choice (L-4).
     const prev = await readWargameEngine({ repoRoot });
+    if (prev.status === 'invalid') {
+      // eslint-disable-next-line no-console
+      console.warn(`wargame_engine: existing value "${prev.raw}" is invalid; writing wrecker (the default).`);
+    }
     answers = { ...answers, wargame_engine: prev.status === 'set' ? prev.engine : 'wrecker' };
   }
   // TASK-128 — seam 2: merge active-pack PROJECT.md contributions

@@ -96,7 +96,7 @@ const FROM_SKILL = new WeakMap(); // case object -> 'skill' | 'resumed'
 // is not_attacked (cap reached / resume failed: the human is told).
 function fromSkill(out) {
   if (out.error === 'WRECKER_NOT_CONNECTED') {
-    throw new Error('Wrecker is chosen but not connected (WRECKER_NOT_CONNECTED): nothing was attacked - follow the CU5 procedure (fix the connection and retry, or use the default engine THIS ONCE)');
+    throw new Error('Wrecker is chosen but not connected (WRECKER_NOT_CONNECTED): nothing was attacked - follow the CU5 procedure (fix the connection and retry, or use the hivemind engine THIS ONCE, only if the human chooses it)');
   }
   if (out.error) throw new Error(`/wrecker:wargame returned error ${tok(out.error)}: nothing was attacked`);
   if (!Array.isArray(out.specs)) throw new Error('buildWreckerRecord: /wrecker:wargame output has no "specs" array');
