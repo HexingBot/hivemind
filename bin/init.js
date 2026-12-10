@@ -701,6 +701,23 @@ async function askConfirm({ answers, prompter }) {
 }
 
 /**
+ * TASK-232 — ask block 4 of the pedido (main path, alternatives, failures).
+ * Alternatives/failures are semicolon-separated. All three empty -> 'skipped'.
+ */
+async function askExpectedPaths(prompter) {
+  const ask = async (prompt) => {
+    const v = await prompter({ prompt, type: 'string' });
+    return typeof v === 'string' ? v.trim() : '';
+  };
+  const main = await ask('Expected paths (optional) — main path: what does the user do and what do they expect? [Enter to skip]');
+  const split = (v) => v.split(';').map((x) => x.trim()).filter(Boolean);
+  const alternatives = split(await ask('Expected paths — alternative paths (separate with ";", Enter for none)'));
+  const failures = split(await ask('Expected paths — failure paths (separate with ";", Enter for none)'));
+  if (main === '' && alternatives.length === 0 && failures.length === 0) return 'skipped';
+  return { main, alternatives, failures };
+}
+
+/**
  * TASK-036 — normalize the agent_models intake answer to the shape
  * writeProjectMd expects:
  *   - null / undefined / empty string (question skipped) → key removed
@@ -772,6 +789,13 @@ async function runWizardAndWriteProjectMd({
       persistTo,
       now,
     }));
+    // TASK-232 — block 4 of the pedido (optional): ask it in the wizard so the
+    // paths survive the session. Enter on all three records "skipped".
+    answers = { ...answers, expected_paths: await askExpectedPaths(prompter) };
+    if (answers.expected_paths === 'skipped') {
+      // eslint-disable-next-line no-console
+      console.log('expected_paths: skipped — recorded as skipped in PROJECT.md; no paths were invented.');
+    }
   }
   // TASK-036 — the wizard's agent_models answer arrives as a pair-syntax
   // string ("reviewer=opus, developer=haiku") or null (skipped). Normalize to

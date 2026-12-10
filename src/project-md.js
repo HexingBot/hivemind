@@ -119,6 +119,10 @@ export function normalizeExpectedPaths(value) {
     }
     lists[k] = v.map((x) => x.trim()).filter((x) => x.length > 0);
   }
+  // Multi-line items would be truncated on read (bullets are one line): reject at write time.
+  if (/[\r\n]/.test(main) || [...lists.alternatives, ...lists.failures].some((x) => /[\r\n]/.test(x))) {
+    throw new Error('writeProjectMd: expected_paths entries must be single-line');
+  }
   const m = main.trim();
   if (m.length === 0 && lists.alternatives.length === 0 && lists.failures.length === 0) {
     throw new Error(
@@ -714,6 +718,8 @@ function parseProjectMd(text) {
       // frontmatter is its only home. A stale Stack bullet (e.g. leftover
       // prose from a pre-fix write) must not clobber the frontmatter map.
       if (SPECIAL_FRONTMATTER_IDS.has(key)) continue;
+      // TASK-232 — expected_paths and its flat section ids are never Stack keys.
+      if (key === 'expected_paths' || key.startsWith('expected_paths_')) continue;
       const rawValue = m[2].trim();
       answers[key] = parseStackValue(rawValue);
     }

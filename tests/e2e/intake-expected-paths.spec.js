@@ -7,8 +7,8 @@
 // CU2 harm: a second session that cannot read them back asks again / invents.
 // CU3 harm: an older PROJECT.md (no field) becoming unreadable, or a re-run
 //           of the intake rewriting an existing project.
-// CU4 harm: the new field leaking into primary_use_cases or changing the
-//           seeded backlog.
+// CU4 harm (invariant lock, green without the feature by design): the new
+//           field leaking into primary_use_cases or changing the seeded backlog.
 // CU5 harm: a skipped block being stored as invented paths, or silently lost.
 // CU6 harm: the command doc / template promising persistence that does not
 //           exist (an unbacked claim).
@@ -19,7 +19,9 @@ import { join } from 'node:path';
 
 import { PROD } from '../helpers/fixtures.js';
 import { makeTmpDir, cleanupAll } from '../helpers/tmpRepo.js';
-import { webSaasAnswers } from '../helpers/scripted-prompter.js';
+import { webSaasAnswers, makeScriptedPrompter } from '../helpers/scripted-prompter.js';
+import Ajv from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
 import { REPO_ROOT } from '../helpers/repoRoot.js';
 
 afterAll(cleanupAll);
@@ -49,6 +51,24 @@ async function init(label, extra) {
   }
 }
 
+// Drive the real interactive wizard (no suppliedAnswers) with a scripted prompter.
+async function wizard(label, blockAnswers) {
+  const { runInit } = await import(PROD.init);
+  const repoDir = makeTmpDir(label);
+  const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    await runInit({
+      argv: [],
+      prompter: makeScriptedPrompter(webSaasAnswers(blockAnswers)),
+      repoRoot: repoDir,
+      now: NOW,
+    });
+    return { repoDir, logs: logSpy.mock.calls.map((c) => c.join(' ')).join('\n') };
+  } finally {
+    logSpy.mockRestore();
+  }
+}
+
 describe('TASK-232 — intake persists expected paths', () => {
   it('CU1+CU2: main/alternative/failure paths land in PROJECT.md and a later session reads them back', async () => {
     const { repoDir } = await init('af-ep-cu1', { expected_paths: PATHS });
@@ -61,11 +81,27 @@ describe('TASK-232 — intake persists expected paths', () => {
     expect(await readExpectedPaths({ repoRoot: repoDir })).toEqual({ status: 'present', paths: PATHS });
   });
 
+  it('CU1 (wizard): the interactive wizard asks block 4 and persists it, and the summary shows it', async () => {
+    const { repoDir, logs } = await wizard('af-ep-wiz1', {
+      expected_main: PATHS.main,
+      expected_alternatives: PATHS.alternatives.join('; '),
+      expected_failures: PATHS.failures.join('; '),
+    });
+    const { readExpectedPaths } = await import(PROD.projectMd);
+    expect(await readExpectedPaths({ repoRoot: repoDir })).toEqual({ status: 'present', paths: PATHS });
+    expect(logs).toContain('Expected path (main)');
+  });
+
+  it('CU1 (write): multi-line entries are rejected, not silently truncated on read', async () => {
+    const { normalizeExpectedPaths } = await import(PROD.projectMd);
+    expect(() => normalizeExpectedPaths({ main: 'a', alternatives: ['x\ny'], failures: [] })).toThrow(/single-line/);
+  });
+
   it('CU3: a real older PROJECT.md without the field stays readable and re-running the intake does not change it', async () => {
     const { readExpectedPaths } = await import(PROD.projectMd);
     const { runInit } = await import(PROD.init);
     const repoDir = makeTmpDir('af-ep-cu3');
-    const old = readFileSync(join(REPO_ROOT, 'PROJECT.md'), 'utf8'); // tracked, pre-TASK-232
+    const old = '---\nname: old-project\n---\n\n# old-project\n\n## Stack\n\n- frontend_framework: react\n'; // pre-TASK-232 shape, no field
     expect(old).not.toContain('expected_paths');
     writeFileSync(join(repoDir, 'PROJECT.md'), old);
     expect(await readExpectedPaths({ repoRoot: repoDir })).toEqual({ status: 'absent', paths: null });
@@ -105,6 +141,16 @@ describe('TASK-232 — intake persists expected paths', () => {
     const { repoDir, logs } = await init('af-ep-cu5', { expected_paths: 'skipped' });
     const text = readFileSync(join(repoDir, 'PROJECT.md'), 'utf8');
     expect(text).toMatch(/^expected_paths: skipped$/m);
+    // harm: a skipped-block PROJECT.md rejected by schema consumers
+    const { frontmatter } = await (await import(PROD.projectMd)).readProjectMd({ repoRoot: repoDir });
+    const ajv = new Ajv({ strict: false, allErrors: true });
+    addFormats(ajv);
+    const validate = ajv.compile(JSON.parse(readFileSync(join(REPO_ROOT, 'state', 'PROJECT.schema.json'), 'utf8')));
+    expect(validate(frontmatter), JSON.stringify(validate.errors)).toBe(true);
+    // wizard: Enter on all three records skipped and announces it
+    const w = await wizard('af-ep-wiz5', {});
+    expect(readFileSync(join(w.repoDir, 'PROJECT.md'), 'utf8')).toMatch(/^expected_paths: skipped$/m);
+    expect(w.logs).toContain('expected_paths: skipped');
     expect(text).not.toContain('## Expected paths');
     expect(logs).toContain('expected_paths: skipped');
     const { readExpectedPaths } = await import(PROD.projectMd);

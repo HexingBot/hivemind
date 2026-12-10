@@ -35,7 +35,7 @@ of starting from nothing.
 the failure paths, as the sections `## Expected paths (main)`,
 `## Expected paths (alternatives)` and `## Expected paths (failures)`. If the user
 skips block 4, `PROJECT.md` records `expected_paths: skipped` in its frontmatter
-and no paths are invented. **Nothing else of the pedido is persisted** — blocks 1-3
+and no paths are invented. The interactive wizard asks block 4 itself (main path, then alternatives and failures separated by `;`; Enter on all three records `skipped`). A consumer session that does not import `src/project-md.js` reads the `## Expected paths (...)` sections of `PROJECT.md` as plain text. **Nothing else of the pedido is persisted** — blocks 1-3
 and 5-7 stay in the conversation (their relevant content reaches `PROJECT.md` only
 through the Step 1 fields).
 

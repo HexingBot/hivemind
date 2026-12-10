@@ -47,6 +47,10 @@ const PROMPT_SIGNATURES = {
   agent_models: 'Per-agent model overrides',
   // TASK-240 — optional wargaming-engine question (asked after the confirm gate).
   wargame_engine: 'Wargaming engine',
+  // TASK-232 — optional block-4 (expected paths) wizard prompts.
+  expected_main: 'Expected paths (optional) — main path',
+  expected_alternatives: 'Expected paths — alternative paths',
+  expected_failures: 'Expected paths — failure paths',
   // TASK-129 — design-power is now an ALWAYS-LOADED first-party pack
   // candidate (src/builtin-packs.js): its design_heavy gate question is
   // injected into every interactive init by default. Tests that don't care
@@ -77,6 +81,9 @@ const PROMPT_SIGNATURES = {
 const KNOWN_OPTIONAL_IDS = new Set([
   'agent_models',
   'wargame_engine',
+  'expected_main',
+  'expected_alternatives',
+  'expected_failures',
   // TASK-046 — goals/scope_in/scope_out remain required:false in COMMON_QUESTIONS;
   // tests that don't supply them get '' (skip) from the engine.
   'goals',
