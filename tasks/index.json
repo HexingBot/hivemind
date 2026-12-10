@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T05:38:00.419Z",
+  "generated_at": "2026-12-10T15:16:27.227Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1540,7 +1540,7 @@
     {
       "key": "TASK-262",
       "title": "Bajo contención, appendComment concurrente falla con EPERM en vez del error tipado E_TASK_MUTATION_LOCK_TIMEOUT (Windows)",
-      "status": "todo",
+      "status": "in_review",
       "priority": "medium"
     }
   ]

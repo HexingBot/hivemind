@@ -43,10 +43,25 @@
       "author": "orchestrator",
       "at": "2026-12-10T04:20:30.823Z",
       "body": "CASOS DE USO APROBADOS por el Orchestrator el 2026-12-09 por delegación explícita del humano (\"you approve all test cases, and we base on wrecker results without me checking until all tasks are done\"), con las recomendaciones presentadas adoptadas.\nCU1: una variante parecida de la palabra del marcador (espacio antes de los dos puntos, guion bajo, guion corto o signo menos, corchetes o dos puntos de ancho completo, letras cirílicas u otras parecidas, marcas combinantes) se rechaza al escribir con un mensaje que muestra la forma correcta, y el guard de cierre trata el mismo texto como malformado.\nCU2: un id seguido de un carácter suelto (guion corto, guion sin espacio después, !, ?, ), id entre paréntesis, o dígitos no ASCII como H١ o Ｈ１) con el corchete faltante o fuera del límite se rechaza al escribir y se trata como malformado al cerrar.\nCU3: una comilla doble suelta en el texto (p. ej. pulgadas) ya no convierte un marcador real posterior en mención: solo un par de comillas que abre y cierra en la misma línea cuenta como mención.\nCU4: un cliente MCP cuyo comentario se rechaza recibe el código E_MALFORMED_FINDING_MARKER, no solo el mensaje.\nCU5: al cerrar, un DEGRADED viejo sin separador antes de la justificación aparece nombrado en el error.\nCU6: el hueco de test de TASK-250 queda cerrado: las filas DEGRADED de justificación larga usan texto con espacios y hay una fila RESOLVED con guion largo pegado.\nCU7: en el tablero real ningún ticket cambia su veredicto de cierre y ningún comentario existente se rechazaría al escribir; si alguno cambia, se reporta antes de publicar.\nCU8: la prosa ordinaria y el residual aceptado en TASK-250 siguen pasando como hoy."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:39:31.195Z",
+      "body": "Review of 9247fdd (vs 811c2ba): REQUEST-CHANGES, no HIGH.\nMEDIUM M-1 src/finding-markers.js:422-448: the CU1 look-alike fold is a partial table; Cyrillic palochka/izhitsa, superscript/subscript minus (dash map not re-applied after NFKD), U+02D7, U+2796, and colon look-alikes are accepted at write and ignored at close.\nMEDIUM M-2 src/finding-markers.js:189-190: attemptId strips only -–− while DASH_LIKE_RE knows the full set; U+2010/U+2015 glued after an id are silently lost; markdown-wrapped ids (**H1**, `H1`, 'H1') with a missing bracket are lost too.\nMEDIUM M-3: pre-hand-off checklist outcomes not provided to the reviewer.\nLOW: L-1 new rejections beyond CU1 list (space separator); L-2 CU3 makes f\"[FINDING-...]\" live; L-3 stale comments; L-4 CU4 on close_task/transition_status and CU5 empty-justification branch untested; L-5 U+2011 vs U+2010 inconsistency.\nVerified: write and close always agree (shared parser); ~150 probes via real appendComment + transitionStatus; no false rejections on ordinary prose; CU3 changes no Atacado verdict; CU4 reaches MCP callers; CU7 reproduced on 795 comments: 0 verdict changes, 0 new write rejections. npm test 1445 pass; direct specs 29 pass; e2e 140 pass."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:49:11.014Z",
+      "body": "Re-review of 9247fdd..27b5018: PASS. No HIGH, no MEDIUM.\nWrite/close invariant holds on the CU1/CU2 wording, probed through real appendComment then transitionStatus(done): CU1 43/43 rejected, CU2 27/27 rejected. Missing colon and wrapping emphasis rejected. CU8 prose passes (45/51; the rest are the known L-6 rejections and one well-formed marker). CU7 reproduced on 257 tickets / 797 comments: 0 close-verdict changes, 0 new write rejections, 0 Atacado differences. M-1, M-2, L-2..L-5 resolved.\nLOW: L-6 bracketed prose like `[finding resolved: yes]` is now rejected (cost of the missing-colon rule); L-7 emphasis in the middle of the keyword (`[FINDING-**HIGH**: A-1]`) still slips; L-8 Cyrillic U+04CF maps to l so it slips standing in for i.\nOutside-scope residuals: separators other than dash/underscore, colon replaced by ; or =, other or missing brackets, ASCII look-alikes and typos (FINDlNG, F1NDING, RES0LVED), Cherokee/Lisu, non-ASCII-letter+digit ids with bracket missing, quoted/backticked ids, TASK-250 all-letters residual, stray quote with space before it.\nnpm test 1445 pass; test:since 32 files 352 pass; 11 named specs 169 pass."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T15:15:08.076Z",
+      "body": "Board-data edit, approved by the human (option (a), 2026-12-10): comment index 4 (reviewer, re-review PASS) had two quoted examples in plain prose, `[finding resolved: yes]` and `[FINDING-**HIGH**: A-1]`. The new parser reads the first one as a malformed RESOLVED, which blocked the close. Both are now wrapped in backticks (mentions); no other character changed. Cause: the comment was written through the stale installed plugin, which did not yet enforce TASK-257's write check. Verified with the current src/finding-markers.js: 0 malformed markers on TASK-257."
     }
   ],
   "created_at": "2026-12-10T03:31:18.941Z",
-  "updated_at": "2026-12-10T05:31:40.135Z",
+  "updated_at": "2026-12-10T15:15:08.076Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": false,

@@ -8,7 +8,7 @@
     "CU3: un EPERM real que no viene de la contención (un archivo de solo lectura, por ejemplo) sigue fallando como error de permisos, sin quedar escondido detrás de reintentos infinitos.",
     "CU4: si el spec de concurrencia puede volver al carril paralelo después del arreglo, se mueve y se mide; si no, queda en el serial con el motivo escrito."
   ],
-  "status": "todo",
+  "status": "in_review",
   "priority": "medium",
   "labels": [
     "task-store",
@@ -24,10 +24,20 @@
       "author": "orchestrator",
       "at": "2026-12-10T05:38:00.419Z",
       "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde el hallazgo de TASK-227 del 2026-12-10).\n1. Objetivo: que una escritura concurrente legítima en el task-store nunca deje escapar un EPERM crudo en Windows.\n2. Actor: dos agentes o procesos que comentan o cierran el mismo ticket a la vez.\n3. Problema: bajo contención, appendComment devuelve EPERM en vez del error tipado E_TASK_MUTATION_LOCK_TIMEOUT, y el que llama no puede distinguirlo de un error real de permisos.\n4. Caminos: principal: hay contención, se reintenta y gana, o falla con el error tipado. Alternativo: el spec vuelve al carril paralelo. Fallo: un EPERM real que no viene de la contención sigue siendo un error de permisos.\n5. Hecho: ningún comentario se pierde y el spec pasa bajo contención.\n6. Fuera de alcance: rediseñar el lock.\nCASOS DE USO APROBADOS por el Orchestrator el 2026-12-10 por delegación explícita del humano: CU1..CU4 tal como están en acceptance_criteria."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:51:43.935Z",
+      "body": "Review of abbd481: REQUEST-CHANGES, no HIGH. CU1/CU2 reproduced independently: 1664 attempts, main src 4 raw EPERM (all openSync in acquireTasksLock on .mutate.lock), worktree src 0; 0 lost comments on both. Real icacls deny probes: no-lock case rethrows raw EPERM in ~956 ms; stale-lock reclaim with read-only attribute still works; no double-holder path; 500 ms grace below every existing maxWaitMs.\nMEDIUM R-M1 src/task-store.js:462-517: with the tasks dir write-denied and a .mutate.lock present, the reclaim branch busy-spins forever (renameSync EPERM swallowed, continue with no sleep/deadline). Identical on main, but it is what CU3 forbids.\nMEDIUM R-M2: CU4 has no recorded outcome (no serial lane exists on main yet).\nMEDIUM R-M3: hand-off checklist not provided to reviewer; dist stale until rebuilt.\nLOW R-L1 EACCES/EBUSY added without evidence; R-L2 catch also covers writeSync/fsyncSync after open; R-L3 a caller with maxWaitMs <= 500 would get the typed timeout for a real permission error; R-L4 lock-present timeout branch and EEXIST grace reset unlocked.\nnpm test 1443 pass; test:since 33 files 351 pass; six named e2e specs 75 pass."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T15:16:27.076Z",
+      "body": "Re-review of 8670c8a + a621f15 (vs a7a3e7d): PASS. No HIGH, no MEDIUM in code.\nReal icacls deny probes on the fixed tree: no lock -> raw EPERM 936 ms; stale lock -> raw EPERM 976 ms (hung >20 s before); fresh ownerless lock -> raw EPERM 3535 ms once stale (hung before); live heartbeating owner -> typed E_TASK_MUTATION_LOCK_TIMEOUT at ~6.5 s with or without deny; stale lock without deny reclaimed in 451 ms.\nStress: worktree 768 attempts 0 raw EPERM 0 lost; main 1 raw EPERM.\nR-M1, R-L1, R-L2, R-L3 fixed. CU4 accepted as deferred until TASK-227 lands (no serial lane on main). LOW R-L5 reclaimFailSince never reset (two separated transient rename failures in one acquisition could rethrow raw EPERM; very unlikely); R-L4 lock-present typed-timeout and EEXIST grace reset unlocked (cap reached).\nnpm test 1445 pass; test:since 33 files 355 pass; six e2e specs 76 pass."
     }
   ],
   "created_at": "2026-12-10T05:37:44.451Z",
-  "updated_at": "2026-12-10T05:38:00.419Z",
+  "updated_at": "2026-12-10T15:16:27.076Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": false,

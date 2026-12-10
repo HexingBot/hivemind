@@ -42,10 +42,20 @@
       "author": "orchestrator",
       "at": "2026-12-10T04:20:31.220Z",
       "body": "CASOS DE USO APROBADOS por el Orchestrator el 2026-12-09 por delegación explícita del humano (\"you approve all test cases, and we base on wrecker results without me checking until all tasks are done\"), con la regla de decisión recomendada adoptada.\nCU1: primero se mide en qué se va el tiempo de la suite e2e: arranque de procesos, carga de los archivos de test y ejecución real, con números reales en esta máquina.\nCU2: se elige la dirección con una regla fijada de antemano: si domina la carga de archivos, se fusionan archivos de test del mismo módulo sin perder ningún test; si domina la ejecución, se reparte en corridas paralelas; si es mixto, el Orchestrator decide con los números (delegación del humano) y deja el motivo escrito.\nCU3: la cantidad de tests y de assertions antes y después es la misma; no se borra nada.\nCU4: se reporta el tiempo de reloj de la suite e2e antes y después en la misma máquina.\nCU5: test:all muestra solo las fallas conocidas antes y después, con la cantidad de archivos y tests anotada en ambos momentos.\nTier: tests-after. requires_uat: true."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:50:34.779Z",
+      "body": "Review of 1664bc8: REQUEST-CHANGES (BLOCK). Speed-up and unchanged test set reproduce (e2e 205 s -> 89 s back to back on a loaded machine; 2615 tests = 2614 + new lock spec; same 11 known failures; execution 97% of duration so CU2 points to parallel). Exit is non-zero when the parallel lane fails and serial passes; a filter matching nothing still exits 1 with vitest's no-files message.\n[FINDING-HIGH: R-1] test-all.mjs silently skips the serial lane when a flag takes a separate value (e.g. --reporter json, --bail 1, -t name, --shard 1/2): laneArgs treats the value as a path filter.\n[FINDING-HIGH: R-2] test-all.mjs exits 1 when only serial-lane files are selected and all pass (parallel lane reports No test files found).\nMEDIUM M-1 serial narrowing uses raw includes: backslash paths, ./ prefix and :line suffix select nothing. M-2 shell:true with unquoted args; -t after the serial file list crashes the lane. M-3 no combined summary; the tail shows the serial lane's green counts. M-4 stale text in vitest.config.js:21-23 and vitest.config.all.js:5; CLAUDE.md does not mention the two lanes. M-5 hand-off checklist not provided to reviewer.\nLOW L-1 lock spec does not cover main()'s lane-skip/exit combination; L-2 running node scripts/test-all.mjs directly fails (relies on npm PATH); L-3 serial lane looks sufficient (no fixed ports, chdir or fixed temp paths), watch 10 s child-timeout specs under contention."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T15:16:27.227Z",
+      "body": "Re-review of ca26959: REQUEST-CHANGES.\n[FINDING-RESOLVED: R-1]\n[FINDING-RESOLVED: R-2]\n[FINDING-HIGH: R-3] test-all.mjs ignores a genuinely failed lane when its output contains the text \"No test files found\" anywhere (e.g. a failing test's code frame quoting it), reporting OVERALL: PASS.\nM-1..M-4 fixed and reproduced on the real CLI. MEDIUM M-6: a lane exiting 0 with no text summary (--reporter json) is reported as FAIL. MEDIUM M-7: one full run had 1 serial-lane failure, task-store-concurrent-writers distinct_ticket_concurrent_closeTask_index_stays_consistent (flake ~1 in 5 run alone; not caused by this diff). LOW L-4 fixed flag list residual; L-5 dotted flag swallows a following path after a boolean; L-6 red-green evidence not seen."
     }
   ],
   "created_at": "2026-09-10T19:20:01.934Z",
-  "updated_at": "2026-12-10T05:37:44.329Z",
+  "updated_at": "2026-12-10T15:16:27.227Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "marker": "[EXPLICIT]",
