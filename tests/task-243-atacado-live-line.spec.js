@@ -13,7 +13,10 @@ const CU2 = ['> Atacado: CU1 (principal)', '>> Atacado: CU1 (principal)', '> - A
 const CU3 = ['\n    Atacado: CU1 (principal)', '\n\tAtacado: CU1 (principal)'];
 const CU4 = ['~~~\nAtacado: CU1 (principal)\n~~~', '~~~md\nAtacado: CU1 (principal)\n~~~', '<!--\nAtacado: CU1 (principal)\n-->',
   // TASK243-R1: a ``` / ~~~ / <!-- delimiter must not erase the other masker's delimiter
-  '```\nAtacado: CU1 (x)\n~~~\n```\n~~~', '```\nAtacado: CU1 (x)\n<!--\n```\n-->', '```\nAtacado: CU1 (x)\n\n    ```'];
+  '```\nAtacado: CU1 (x)\n~~~\n```\n~~~', '```\nAtacado: CU1 (x)\n<!--\n```\n-->', '```\nAtacado: CU1 (x)\n\n    ```',
+  // TASK243-R2: a stray ``` inside a ~~~ fence / comment / indented code must not pair with the real one
+  '~~~\n```\n~~~\n```\nAtacado: CU1 (principal)\n```', '<!--\n```\n-->\n```\nAtacado: CU1 (principal)\n```',
+  '<!-- ``` -->\n```\nAtacado: CU1 (principal)\n```', '\n    ```\n\n```\nAtacado: CU1 (principal)\n```'];
 const CU5 = ['+ Atacado: ninguno', '### Atacado: ninguno', '1. Atacado: ninguno'].map((x) => 'Atacado: CU1 (x)\n' + x);
 const CU6 = ['Atacado: CU0 (x)', 'Atacado: CU00 (x)', 'Atacado: CU1 (a), CU0 (b)'];
 const CU7_BAD = ['CU¹', 'CU①', 'ＣＵ１', 'CU１', 'ＣU1', 'CU₁', 'CU𝟏'].map((id) => `Atacado: ${id} (x)`);
@@ -38,6 +41,10 @@ describe('TASK-243/244 — live Atacado line', () => {
     for (const t of CU4) expect(verdict(NOTHING + t), t).toBe('missing');
     expect(verdict(NOTHING + '~~~\nAtacado: CU1 (x)')).toBe('missing');
     expect(verdict(NOTHING + '<!--\nAtacado: CU1 (x)')).toBe('missing');
+    // M-3: a mid-line / backticked <!-- or ~~~ is not an opener; a visible line after it is still validated
+    expect(verdict('Se ataco el caso `<!--` sin cerrar.\nAtacado: CU4 (fence, comentario)')).toBe('ok');
+    expect(verdict('Atacado: CU1 (probe `<!--` sin cerrar)\nAtacado: ninguno')).toBe('nothing');
+    expect(verdict('```\n<!--\n~~~\n```\nAtacado: CU1 (x)')).toBe('ok');
   });
   // Harm: an invalid "Atacado: ninguno" line sits beside a valid one behind a +, ### or 1. prefix and is never validated.
   it('CU5: a valid line plus an invalid one behind a +, ### or 1. prefix is a shape error', () => {

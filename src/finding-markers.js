@@ -439,8 +439,8 @@ export function describeDegradedEmptyJustification(preview) {
 // Quoted, backticked and fenced mentions do not count (same blanking as the finding markers).
 // TASK-243 (D1-D4): for THIS line only, text a reader takes as non-live is also a mention and is ignored entirely (D2): a
 // blockquote line (`>` is no longer a tolerated bullet), a CommonMark indented code block (4+ spaces or a tab after a
-// blank line or at the start, not a list continuation), a `~~~` fence and a `<!-- -->` comment (TASK243-R1/M-1: an UNCLOSED
-// `~~~` fence or `<!--` comment hides everything after it for a reader, so it is non-live to the end of the text). A line carrying the label behind a `+`, `###` or `1.` prefix is a shape error (D3).
+// blank line or at the start, not a list continuation), a backtick or `~~~` fence and a `<!-- -->` comment (see
+// blankNonLiveAtacadoBlocks). A line carrying the label behind a `+`, `###` or `1.` prefix is a shape error (D3).
 // TASK-244 (D5): the case id must be ASCII CU + [0-9] in the ORIGINAL text (NFKC would fold CU¹, CU①, ＣＵ１ into CU1) and
 // non-zero; NFKC stays for the rest (it catches the fullwidth colon in `Atacado： ninguno`).
 const ATACADO_LINE_RE = /^[ \t]*(?:[-*•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
@@ -462,50 +462,59 @@ const blankKeepingBreaks = (m) => m.replace(/[^\n\r\u2028\u2029]/g, ' ');
 const INDENT_CODE_RE = /^(?: {4}| {1,3}\t|\t)/;
 const LIST_ITEM_RE = /^ {0,3}(?:[-*+•]|\d+[.)])(?:[ \t]|$)/;
 
-// D1-D4: blank (same length, line breaks kept) what a reader takes as quoted/non-live. Used for the Atacado line only.
+// D1-D4 (TASK-243, R1/R2/M-1/M-3): ONE left-to-right block scanner. The first block to open wins and its content is
+// opaque (a delimiter inside it never opens or closes anything): a backtick fence, a ~~~ fence, a <!-- --> comment (each
+// opened at line start with 0-3 spaces) or an indented code block. An unclosed block opened at line start hides the rest
+// of the text, as a renderer does. Everything it blanks keeps its length and line breaks; the inline backtick and
+// double-quote spans are applied afterwards by the caller, to what stayed live. Used for the Atacado line only.
 function blankNonLiveAtacadoBlocks(text) {
-  // <!-- ... --> comments; an unclosed opener hides the rest of the text (M-1)
-  let src = text.replace(/<!--[\s\S]*?-->/g, blankKeepingBreaks);
-  const openAt = src.indexOf('<!--');
-  if (openAt !== -1) src = src.slice(0, openAt) + blankKeepingBreaks(src.slice(openAt));
-  const parts = src.split(/(\r\n|[\n\r\u2028\u2029])/); // even = line, odd = separator
-  const lines = [];
-  for (let i = 0; i < parts.length; i += 2) lines.push(parts[i]);
-  const blank = new Array(lines.length).fill(false);
+  const lineRe = /[^\n\r\u2028\u2029]*(\r\n|[\n\r\u2028\u2029]|$)/g;
+  const lines = []; // { start, end (excl. break) }
+  for (const m of text.matchAll(lineRe)) {
+    if (m[0] === '' && m.index >= text.length) break;
+    lines.push({ start: m.index, end: m.index + m[0].length - m[1].length });
+  }
+  const out = text.split('');
+  const blankRange = (from, to) => { for (let k = from; k < to; k++) if (!/[\n\r\u2028\u2029]/.test(out[k])) out[k] = ' '; };
+  const txt = (l) => text.slice(l.start, l.end);
   let prevBlank = true; // start of text counts as after a blank line
   let inList = false;
   let inCode = false;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^ {0,3}~{3,}/.test(line)) {
-      const open = /^ {0,3}(~{3,})/.exec(line)[1].length;
-      let close = -1;
+    const line = txt(lines[i]);
+    const fence = /^ {0,3}(?:(~{3,})|(`{3,})(?!.*`))/.exec(line);
+    if (fence) fence[1] = fence[1] || fence[2];
+    if (fence) {
+      const ch = fence[1][0];
+      let close = lines.length; // unclosed: hides the rest
       for (let j = i + 1; j < lines.length; j++) {
-        const c = /^ {0,3}(~{3,})[ \t]*$/.exec(lines[j]);
-        if (c && c[1].length >= open) { close = j; break; }
+        const c = /^ {0,3}(~{3,}|`{3,})[ \t]*$/.exec(txt(lines[j]));
+        if (c && c[1][0] === ch && c[1].length >= fence[1].length) { close = j + 1; break; }
       }
-      if (close !== -1) {
-        for (let j = i; j <= close; j++) blank[j] = true;
-        i = close; prevBlank = false; inCode = false;
-        continue;
-      }
-      for (let j = i; j < lines.length; j++) blank[j] = true; // M-1: an unclosed ~~~ fence hides the rest of the text
-      break;
+      blankRange(lines[i].start, lines[close - 1].end);
+      i = close - 1; prevBlank = false; inCode = false; inList = false;
+      continue;
+    }
+    if (/^ {0,3}<!--/.test(line)) {
+      const open = lines[i].start + line.indexOf('<!--');
+      const closeAt = text.indexOf('-->', open + 4);
+      const endPos = closeAt === -1 ? text.length : closeAt + 3;
+      blankRange(open, endPos);
+      let j = i;
+      while (j + 1 < lines.length && lines[j].end < endPos) j++;
+      i = j; prevBlank = false; inCode = false; inList = false;
+      continue;
     }
     if (line.trim() === '') { prevBlank = true; continue; } // a blank line inside a code block does not end it
     if (INDENT_CODE_RE.test(line) && (inCode || (prevBlank && !inList))) {
-      blank[i] = true; inCode = true; prevBlank = false;
+      blankRange(lines[i].start, lines[i].end); inCode = true; prevBlank = false;
       continue;
     }
     inCode = false;
     inList = LIST_ITEM_RE.test(line) ? true : (INDENT_CODE_RE.test(line) ? inList : false);
     prevBlank = false;
   }
-  let out = '';
-  for (let i = 0; i < parts.length; i++) {
-    out += i % 2 === 0 && blank[i / 2] ? parts[i].replace(/[^\r]/g, ' ') : parts[i];
-  }
-  return out;
+  return out.join('');
 }
 
 const ATACADO_NOTHING_RE = /^[\s(]*(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
@@ -527,12 +536,9 @@ export function checkAtacadoLine(text) {
   // a quote/fence/backtick span is a mention); the SHAPE test runs on the ORIGINAL value, so quotes/backticks inside
   // the parens are allowed content and anything outside the `CU<n> (...)` items (a trailing "quoted admission") is rejected.
   const norm = foldNonAsciiAlnumToPlaceholder(String(text || '')).normalize('NFKC').replace(IGNORABLE_OR_BLANK_RE, '');
-  // TASK243-R1: the two maskers each run on the ORIGINAL text and a char is non-live if EITHER blanks it, so neither
-  // can erase the other's delimiters (a ``` line inside a ~~~ fence / <!-- --> comment, or vice versa).
-  const a = blankQuotedAndFencedSpans(norm);
-  const b = blankNonLiveAtacadoBlocks(norm);
-  let live = '';
-  for (let i = 0; i < norm.length; i++) live += a[i] !== norm[i] || b[i] !== norm[i] ? (/[\n\r\u2028\u2029]/.test(norm[i]) ? norm[i] : ' ') : norm[i];
+  // TASK243-R2: block scanner first (first block to open wins, its content is opaque), then the inline backtick/quote
+  // spans on what stayed live; a stray ``` inside a ~~~ fence / comment / indented code can no longer pair with a real one.
+  const live = blankQuotedAndFencedSpans(blankNonLiveAtacadoBlocks(norm));
   if (ATACADO_BAD_PREFIX_RE.test(live)) return { ok: false, reason: 'shape' };
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
