@@ -27,7 +27,17 @@ describe('TASK-255 — audit agrees with the close guard on the latest [WARGAMIN
     // HARM: a hand-edited "nothing was attacked" record kept reading verified, hiding that the close guard would reject it.
     const r = audit(doneTask('[WARGAMING] No se ataco nada.'));
     expect(r.status).toBe(CLOSE_VERIFICATION_STATUS.NOT_VERIFIED);
+    expect(r.reason).toBe('latest-wargaming-comment-invalid');
     expect(r.message).toMatch(/most recent "\[WARGAMING\]" comment/);
+  });
+
+  it('CU3 — a legacy close (pre-ATACADO_REQUIRED_FROM) is not re-judged by the new check', () => {
+    // HARM: retroactively failing closes that conformed to the rule in force when they closed (TASK-242 CU6).
+    const OLD = '2026-01-01T00:00:00Z';
+    const t = doneTask('[WARGAMING] No se ataco nada.');
+    t.closed_at = OLD;
+    t.comments.forEach((c) => { c.at = OLD; });
+    expect(audit(t).status).toBe(CLOSE_VERIFICATION_STATUS.VERIFIED);
   });
 
   it('CU2 — a valid latest record still reads verified', () => {

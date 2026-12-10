@@ -147,18 +147,20 @@ export function auditCloseVerification(task, { repoRoot = null, commitVerifier =
   const legacyWargaming = isLegacyClose(last ? last.at : undefined, task.closed_at);
   // TASK-255 — same verdict as the close guard (assertLatestWargamingCommentValid, TASK-242 WG-01): an invalid LATEST
   // [WARGAMING] comment is never rescued by a valid block 3 of the closing body.
-  const wargamingProblem = latestWargamingCommentProblem(task, { legacyWargaming });
-  if (wargamingProblem) {
-    return {
-      status: CLOSE_VERIFICATION_STATUS.NOT_VERIFIED,
-      reason: 'delivery-body-incomplete',
-      message: `${key}'s ${wargamingProblem} — a valid block 3 in the closing body does not override it (TASK-242 WG-01).`,
-    };
-  }
+  // Skipped for legacy closes, which keep being judged by the rule in force when they closed (TASK-242 CU6).
+  const wargamingProblem = legacyWargaming ? null : latestWargamingCommentProblem(task, { legacyWargaming });
   const problems = findDeliveryBodyProblems(last ? last.body : '', {
     wargamingSatisfiedByComment: hasValidWargamingComment(task, { legacyWargaming }),
     legacyWargaming,
   });
+  if (wargamingProblem) {
+    const extra = problems.length > 0 ? `; the closing comment also has: ${problems.join('; ')}` : '';
+    return {
+      status: CLOSE_VERIFICATION_STATUS.NOT_VERIFIED,
+      reason: 'latest-wargaming-comment-invalid',
+      message: `${key}'s ${wargamingProblem} — a valid block 3 in the closing body does not override it (TASK-242 WG-01)${extra}.`,
+    };
+  }
   if (problems.length > 0) {
     return {
       status: CLOSE_VERIFICATION_STATUS.NOT_VERIFIED,

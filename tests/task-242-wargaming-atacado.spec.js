@@ -138,7 +138,7 @@ describe('TASK-242 CU6 — historical closes are not re-judged by the new line',
     const verifier = () => ({ commits: [{ sha: 'abc1234', state: 'found' }] });
     const before = auditCloseVerification(mk('2026-09-20T00:00:00Z'), { repoRoot: '.', commitVerifier: verifier });
     const after = auditCloseVerification(mk('2026-12-10T00:00:00Z'), { repoRoot: '.', commitVerifier: verifier });
-    expect(before.reason).not.toBe('delivery-body-incomplete');
-    expect(after.reason).toBe('delivery-body-incomplete');
+    expect(before.reason).not.toBe('latest-wargaming-comment-invalid');
+    expect(after.reason).toBe('latest-wargaming-comment-invalid');
   });
 });
