@@ -161,8 +161,13 @@ const ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9\p{Nd}]*\p{Nd}[A-Za-z0-9\p{Nd}]*$/u;
 // vocabulary: an em-dash, or a spaced hyphen) — `ABC — texto largo`. An alphabetic token followed by plain prose, with no
 // separator, stays silent on purpose (named, open residual: a real all-letters id with prose and no separator is not caught).
 const ALPHABETIC_RE = /^\p{L}+$/u;
-// TASK-257 CU2: a spaced hyphen with NO space after it (`ABC -texto`) and an en dash / minus sign are separators too.
-const FOLLOWING_SEPARATOR_RE = /^(?:\s*[—–−]|\s+-)/;
+// TASK-257: every dash-like character (U+2010-2015 incl. the en dash and em dash, the minus sign U+2212, small/fullwidth hyphen,
+// U+02D7, U+2796, ...) for the look-alike fold (foldWithMap) AND for the id classification below (attemptId / separators).
+// Never contains the ASCII hyphen-minus itself, which is a legal id character.
+const DASH_LIKE_RE = /[\u2010-\u2015\u2212\u2043\u207B\u208B\u02D7\u2796\uFE58\uFE63\uFF0D\u2E3A\u2E3B\u058A\u05BE\u1806]/;
+const DASH_CUT_RE = new RegExp(`[,:;]|${DASH_LIKE_RE.source}`);
+// TASK-257 CU2: a spaced hyphen with NO space after it (`ABC -texto`) and any dash-like character are separators too.
+const FOLLOWING_SEPARATOR_RE = new RegExp(`^(?:\\s*${DASH_LIKE_RE.source}|\\s+-)`);
 
 /**
  * @param {string} token the first non-space token after the marker keyword
@@ -172,13 +177,16 @@ function isLikelyMarkerAttempt(token, after = '') {
   const t = attemptId(token);
   if (ID_SHAPE_WITH_SEPARATOR_RE.test(t) || ID_SHAPE_WITH_DIGIT_RE.test(t) || token.length > FINDING_ID_MAX_LEN) return true;
   // `ABC—texto`: an em-dash attached to the token already is the separator, so an all-letters id is an attempt here.
-  if (/[—–−]/.test(token)) return ALPHABETIC_RE.test(t);
+  if (DASH_LIKE_RE.test(token)) return ALPHABETIC_RE.test(t);
   return ALPHABETIC_RE.test(t) && FOLLOWING_SEPARATOR_RE.test(after);
 }
 
 /**
- * TASK-250 R-3/L-2 — the id the writer meant: the part before an attached em-dash (`H2—texto`), without trailing
- * `, : . ;` (`H1,—`, `H1.`). Used both to classify the attempt and for the malformed preview/idLen.
+ * TASK-250 R-3/L-2, widened by TASK-257 M-2 — the id the writer meant: the NFKC-folded token cut at the first attached
+ * dash-like character or `, : ;` (`H2—texto`, `H1,—`), then stripped of ALL leading and trailing non-alphanumerics
+ * (`**H1**`, `'H1'`, `<H1>`, `{H1}`, `-H1`, `H1)`, `H1!`, `H1*`). A core with a digit or an internal separator is an attempt
+ * (isLikelyMarkerAttempt); an all-letters core with plain prose stays the accepted CU8 residual. Used both to classify the
+ * attempt and for the malformed preview/idLen.
  */
 function attemptId(rawToken) {
   // TASK-257 CU2: judge the token NFKC-folded (`Ｈ１` -> `H1`), without a wrapping `(` and without trailing loose characters
@@ -186,8 +194,8 @@ function attemptId(rawToken) {
   const token = String(rawToken).normalize('NFKC');
   // WG250-R2-H1: cut at the first attached `—` / `,` / `:` / `;` (so `H1,bug`, `WG-1;x` classify as `H1` / `WG-1`); an
   // internal `.` is NOT a cut (`H1.2` is a valid id) — only a trailing run of punctuation is stripped.
-  const cut = token.search(/[—–−,:;]/);
-  return (cut > 0 ? token.slice(0, cut) : token).replace(/^\(+/, '').replace(/[,:.;!?)(\]\-–−]+$/, '');
+  const cut = token.search(DASH_CUT_RE);
+  return (cut > 0 ? token.slice(0, cut) : token).replace(/^[^\p{L}\p{N}]+/u, '').replace(/[^\p{L}\p{N}]+$/u, '');
 }
 
 const LONGFORM_ATTEMPT_RE = new RegExp('\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)', 'gi');
@@ -201,9 +209,9 @@ const LONGFORM_ATTEMPT_RE = new RegExp('\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*
 // separator vocabulary those regexes already parse on purpose (U+2014 EM
 // DASH is DEGRADED_SEPARATOR_RE's own separator character and must not be
 // folded into this — see that regex above). Scoped narrowly to the one
-// lookalike actually reproduced; a broader dash-confusable sweep (en dash,
-// figure dash, etc. inside the keyword) is a named, open residual, not fixed
-// here.
+// lookalike actually reproduced. TASK-257 (L-5): U+2011 stays ACCEPTED (silently normalized, as here); every OTHER dash-like
+// character inside the keyword (U+2010, en dash, minus sign, ...) is REJECTED at write and malformed at close by the
+// look-alike pass (foldWithMap / findLookalikeHeaders below). That asymmetry is deliberate: U+2011 predates it.
 const DASH_LOOKALIKE_RE = /‑/g;
 
 /**
@@ -286,6 +294,8 @@ const BACKTICK_SPAN_RE = /`[^`\n]*`/g;
 // never crosses a line. HARM closed: a stray inch mark earlier on the line paired with a later quote and turned the real live
 // marker between them into a "mention" that neither opened nor closed a finding. A lone stray quote with a space before it
 // is still indistinguishable from an opener: named residual (it pairs with the next quote on the same line, as before).
+// Edge cases, decided: `f"[...]"` (opener glued to a letter) is now LIVE, not a mention; `"(5.5)" ... "ok"` (quote after a
+// non-alphanumeric) still pairs and hides what sits between.
 const DOUBLE_QUOTED_SPAN_RE = /(?<![\p{L}\p{N}])"[^"\n]*"/gu;
 
 function blankQuotedAndFencedSpans(text) {
@@ -303,7 +313,7 @@ function blankQuotedAndFencedSpans(text) {
  * and a quoted/fenced mention counts for neither. Ids are normalized (normalizeFindingId).
  * Each comment is parsed ON ITS OWN (TASK-250 CU10) and the per-comment state is merged, so no marker can span two
  * comments. Returns { opened, closed, resolved, degraded } (Sets of normalized ids; `closed` = resolved OR degraded) plus
- * the arrays `malformed` (rendered messages), `malformedDetails` ({ marker, cause: 'id'|'cap', preview, ... }),
+ * the arrays `malformed` (rendered messages), `malformedDetails` ({ marker, cause: 'id'|'cap'|'lookalike', preview, ... }),
  * `degradedWithoutSeparator` and `degradedEmptyJustification` (previews of DEGRADED markers the close guard ignores).
  */
 export function collectFindingMarkerState(comments) {
@@ -419,14 +429,19 @@ function collectOne(allText) {
 // invisible characters inside it) is rejected, not ignored: the writer believes it opened or closed a finding and the strict
 // parser sees nothing. The text is folded char by char (NFKD, combining/invisible dropped, confusables and dashes mapped), the
 // loose header is searched in the fold, and every hit whose ORIGINAL span is not the strict ASCII header is malformed.
+// Beyond the look-alikes it also rejects a header with NO colon (`[FINDING-HIGH A-1]`, the likeliest real typo) and markdown
+// emphasis inside the bracket (`[**FINDING-HIGH**: A-1]`), both of which the strict parser ignores.
+// THE TABLE IS PARTIAL (a deny-list, not a confusables database). Named residual, accepted and ignored: Cherokee / Lisu
+// look-alikes, and ASCII look-alikes that are different letters (`FINDlNG`, `F1NDING`, `RES0LVED`).
 const CONFUSABLE_LETTERS = {
   А: 'A', В: 'B', С: 'C', Е: 'E', Н: 'H', І: 'I', Ј: 'J', К: 'K', М: 'M', О: 'O', Р: 'P', Ѕ: 'S', Т: 'T', Х: 'X', Ү: 'Y', Ԁ: 'D', Ԍ: 'G',
   а: 'a', с: 'c', е: 'e', о: 'o', р: 'p', х: 'x', у: 'y', і: 'i', ј: 'j', ѕ: 's', ԁ: 'd', һ: 'h', ո: 'n', ԍ: 'g', ν: 'v',
   Α: 'A', Β: 'B', Ε: 'E', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Χ: 'X', Υ: 'Y', ο: 'o', ι: 'i',
-  '∶': ':', '꞉': ':', 'ː': ':', 'ɴ': 'n', 'ʜ': 'h', 'ɢ': 'g', 'ᴅ': 'd', 'ɪ': 'i',
+  Ӏ: 'I', ӏ: 'l', Ѵ: 'V', ѵ: 'v', Ϝ: 'F', ı: 'i', ɡ: 'g',
+  '∶': ':', '꞉': ':', 'ː': ':', '։': ':', '׃': ':', '⁚': ':', '˸': ':', 'ɴ': 'n', 'ʜ': 'h', 'ɢ': 'g', 'ᴅ': 'd', 'ɪ': 'i',
 };
-const DASH_LIKE_RE = /[\u2010-\u2015\u2212\u2043\uFE58\uFE63\uFF0D\u2E3A\u2E3B\u058A\u05BE\u1806]/;
-const LOOSE_HEADER_RE = /\[\s*FINDING[\s_-]*(HIGH|RESOLVED|DEGRADED)\s*:/gi;
+const LOOSE_HEADER_RE = /\[[\s*_~]*FINDING[\s_-]*(HIGH|RESOLVED|DEGRADED)(?![A-Za-z])(?:[\s*_~]*:|[*_~]*\s+(?=[^\s\]]))/gi;
+// (a bare `[FINDING-HIGH]` / `[FINDING-RESOLVED]` with no id names the marker in prose: it is NOT judged — real board comments do that)
 const STRICT_HEADER_RE = /^\[FINDING-(?:HIGH|RESOLVED|DEGRADED):/i;
 const LOOKALIKE_PREVIEW_LEN = 40;
 
@@ -437,9 +452,10 @@ function foldWithMap(text) {
   let i = 0;
   for (const ch of text) {
     const next = i + ch.length;
-    const base = DASH_LIKE_RE.test(ch) ? '-' : ch.normalize('NFKD').replace(IGNORABLE_OR_BLANK_RE, '');
+    const base = ch.normalize('NFKD').replace(IGNORABLE_OR_BLANK_RE, '');
     for (const f of base) {
-      const c = CONFUSABLE_LETTERS[f] || f;
+      // the dash map runs AFTER NFKD: U+207B / U+208B decompose to the minus sign U+2212
+      const c = DASH_LIKE_RE.test(f) ? '-' : (CONFUSABLE_LETTERS[f] || f);
       for (let k = 0; k < c.length; k++) { folded += c[k]; start.push(i); end.push(next); }
     }
     i = next;
@@ -457,7 +473,7 @@ function findLookalikeHeaders(text) {
     if (STRICT_HEADER_RE.test(raw)) continue;
     out.push({
       marker: `FINDING-${m[1].toUpperCase()}`,
-      preview: raw.length > LOOKALIKE_PREVIEW_LEN ? `${raw.slice(0, LOOKALIKE_PREVIEW_LEN)}...` : raw,
+      preview: raw.trim().length > LOOKALIKE_PREVIEW_LEN ? `${raw.trim().slice(0, LOOKALIKE_PREVIEW_LEN)}...` : raw.trim(),
     });
   }
   return out;
@@ -475,7 +491,7 @@ function describeMalformed(d) {
     return `${d.marker}: "${d.preview}" (causa: el "]" de cierre cae más allá del scan cap de ${d.cap} caracteres${room})`;
   }
   if (d.cause === 'lookalike') {
-    return `${d.marker}: "${d.preview}" (causa: variante parecida de la palabra del marcador, el guard de cierre no la lee — la forma correcta es [${d.marker}: <id>] escrita en ASCII, con guion normal y los dos puntos pegados a la palabra)`;
+    return `${d.marker}: "${d.preview}" (causa: variante parecida de la palabra del marcador, o falta el ":" despues de la palabra, o hay markdown dentro del corchete — el guard de cierre no la lee; la forma correcta es [${d.marker}: <id>] escrita en ASCII, con guion normal y los dos puntos pegados a la palabra)`;
   }
   return `${d.marker}: "${d.preview}" (causa: id inválido — sin espacios/saltos de línea y de a lo sumo ${FINDING_ID_MAX_LEN} caracteres)`;
 }

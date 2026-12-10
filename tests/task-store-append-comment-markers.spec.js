@@ -215,6 +215,11 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
       '[FINDING-HIGH: H1) bug sin cerrar', '[FINDING-HIGH: H1! bug sin cerrar', '[FINDING-HIGH: H1? bug sin cerrar', '[FINDING-HIGH: (WG-1) bug sin cerrar',
       '[FINDING-HIGH: WG-1- bug sin cerrar', '[FINDING-HIGH: WG-1 -bug sin cerrar', '[FINDING-HIGH: H\u0661 bug sin cerrar', '[FINDING-HIGH: \uFF28\uFF11 bug sin cerrar',
       '[FINDING-HIGH: H1\u2013texto sin cerrar', '[FINDING-RESOLVED: H1) sin cerrar',
+      // review round: dash maps applied after NFKD (U+207B), more dashes / colons / letters, no colon, markdown emphasis, wider id wrappers
+      '[FINDING\u207BHIGH: A-1] x', '[FINDING\u2796HIGH: A-1] x', '[FINDING\u02D7HIGH: A-1] x', '[FINDING\u2010HIGH: A-1] x', '[FINDING-HIGH\u0589 A-1] x', '[FINDING-HIGH\u05C3 A-1] x',
+      '[FINDING-HIGH\u205A A-1] x', '[FINDING-HIGH\u02F8 A-1] x', '[F\u04C0NDING-HIGH: A-1] x', '[FINDING-HIGH A-1] x', '[FINDING-RESOLVED A-1]', '[**FINDING-HIGH**: A-1] x',
+      '[FINDING-HIGH: **H1** bug sin cerrar', "[FINDING-HIGH: 'H1' bug sin cerrar", '[FINDING-HIGH: <H1> bug sin cerrar', '[FINDING-HIGH: {H1} bug sin cerrar', '[FINDING-HIGH: -H1 bug sin cerrar',
+      '[FINDING-HIGH: H1* bug sin cerrar', '[FINDING-HIGH: H1} bug sin cerrar', '[FINDING-HIGH: H1\u2010x bug sin cerrar', '[FINDING-HIGH: ABC\u2015texto sin cerrar',
     ];
     for (const b of bad) {
       const err = await rejected(makeRepo('t257-cu1'), b);
@@ -224,7 +229,7 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
     // the message shows the correct form
     expect((await rejected(makeRepo('t257-cu1m'), '[FINDING-HIGH : A-1] x')).message).toContain('[FINDING-HIGH: <id>]');
     // CU8: ordinary prose and the TASK-250 accepted residual pass as before
-    for (const ok of ['El hallazgo (finding) high se ve en 5" pantallas', '[FINDING-HIGH: aparece en prosa', '[FINDING-HIGH: ABC! prosa', '[Finding-High: A-1] x']) {
+    for (const ok of ['El hallazgo (finding) high se ve en 5" pantallas', 'ver el [FINDING-HIGH] y el [FINDING-RESOLVED] de la convencion', '[FINDING-HIGH: aparece en prosa', '[FINDING-HIGH: ABC! prosa', '[Finding-High: A-1] x']) {
       await append(makeRepo('t257-cu8'), ok);
     }
   });
@@ -237,6 +242,9 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
     const old = await closeVerdict('[FINDING-HIGH: A-1] x\n[FINDING-DEGRADED: A-1 falso positivo]');
     expect(old?.name).toBe('OpenHighFindingError');
     expect(old.message).toContain('falta el separador');
+    const empty = await closeVerdict('[FINDING-HIGH: A-1] x\n[FINDING-DEGRADED: A-1 — ]');
+    expect(empty?.name).toBe('OpenHighFindingError');
+    expect(empty.message).toContain('justificación vacía');
   });
 
   it('CU12 — close_task rejects a malformed marker in the closing body and writes nothing', async () => {

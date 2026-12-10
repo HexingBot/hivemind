@@ -244,6 +244,15 @@ describe('TASK-026 — MCP task-store server (in-memory round-trip)', () => {
     });
     expect(res.isError).toBe(true);
     expect(res.content[0].text).toContain('E_MALFORMED_FINDING_MARKER');
+    // close path: a malformed marker in the close-exception reason carries the code through transition_status and close_task too
+    for (const call of [
+      { name: 'transition_status', arguments: { key: created.key, status: 'done', exception: { reason: 'excepción [FINDING-HIGH : A-1]' } } },
+      { name: 'close_task', arguments: { key: created.key, comment: { author: 'orchestrator', body: 'x' }, exception: { reason: 'excepción [FINDING-HIGH : A-1]' } } },
+    ]) {
+      const closeRes = await client.callTool(call);
+      expect(closeRes.isError, call.name).toBe(true);
+      expect(closeRes.content[0].text, call.name).toContain('E_MALFORMED_FINDING_MARKER');
+    }
     const task = parse(await client.callTool({ name: 'get_task', arguments: { key: created.key } }));
     expect(task.comments ?? []).toHaveLength(0);
   });
