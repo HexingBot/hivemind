@@ -310,6 +310,8 @@ export class TaskMutationLockError extends Error {
 // an automatic interval for the duration `fn()` executes.
 const TASKS_LOCK_STALE_MS = 3000; // crash-recovery window: reclaim a lock whose last heartbeat is this old
 const TASKS_LOCK_POLL_MS = 20; // backoff between acquisition attempts while a live holder has it
+const TRANSIENT_OPEN_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']); // TASK-262: Windows delete-pending/contended-open codes
+const TASKS_LOCK_TRANSIENT_GRACE_MS = 500; // TASK-262: how long a lock-less EPERM counts as contention before it is rethrown as a real permission error
 const TASKS_LOCK_MAX_WAIT_MS = 6000; // bounded total wait for a real writer before failing loudly
 // TASK-235 (WG2-235-002) — the read-triggered, OPTIONAL index self-heal
 // (verifyAndRepairIndex -> writeIndexLocked) uses this much shorter wait
@@ -399,6 +401,7 @@ async function acquireTasksLock(repoRoot, { maxWaitMs = TASKS_LOCK_MAX_WAIT_MS }
   const lockPath = tasksLockPath(repoRoot);
   const deadline = Date.now() + maxWaitMs;
   const token = `${process.pid}-${randomBytes(6).toString('hex')}`;
+  let transientSince = 0;
   for (;;) {
     try {
       const fd = openSync(lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
@@ -411,7 +414,30 @@ async function acquireTasksLock(repoRoot, { maxWaitMs = TASKS_LOCK_MAX_WAIT_MS }
       }
       return token;
     } catch (err) {
-      if (!err || err.code !== 'EEXIST') throw err;
+      if (!err) throw err;
+      if (err.code !== 'EEXIST') {
+        // TASK-262 — on Windows, openSync(O_CREAT|O_EXCL) on a lock path whose
+        // previous holder has just unlinked it (delete-pending, or another
+        // handle still open) fails with EPERM/EACCES/EBUSY instead of EEXIST.
+        // That is contention, not a permission problem: keep polling toward the
+        // deadline (typed E_TASK_MUTATION_LOCK_TIMEOUT). A REAL permission
+        // error (read-only dir) has no contending lock file and persists, so
+        // it is rethrown raw after a short bounded grace — never retried forever.
+        if (!TRANSIENT_OPEN_CODES.has(err.code)) throw err;
+        let lockPresent = false;
+        try { lstatSync(lockPath); lockPresent = true; } catch { /* absent */ }
+        if (transientSince === 0) transientSince = Date.now();
+        if (!lockPresent && Date.now() - transientSince > TASKS_LOCK_TRANSIENT_GRACE_MS) throw err;
+        if (Date.now() >= deadline) {
+          throw new TaskMutationLockError(
+            `timed out after ${maxWaitMs}ms waiting for the tasks mutation lock at ${lockPath} (open kept failing with ${err.code}) — `
+            + "the caller's mutation was NOT applied — nothing was accepted-and-lost; retry the call.",
+          );
+        }
+        await sleepMs(TASKS_LOCK_POLL_MS);
+        continue;
+      }
+      transientSince = 0; // a real EEXIST means a live lock exists: restart the transient grace clock
       let stat = null;
       let foreignEntry = false;
       try {
