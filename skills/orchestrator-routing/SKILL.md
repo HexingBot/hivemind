@@ -936,9 +936,10 @@ all three live in one place a reader can start from:
   test or the hand-off, naming the concrete harm (e.g. "prevents a
   half-written state from being persisted"). A new test without that line is
   a MEDIUM finding at review.
-- **Regla 3 — a per-ticket cap on new tests.** New specs may not exceed the
-  ticket's acceptance-criterion count without explicit justification in the
-  hand-off. See `agents/developer.md`'s New-test budget section and
+- **Regla 3 — a per-ticket cap on new tests.** New specs may not exceed
+  `min(acceptance-criterion count, 3)` without explicit justification in the
+  hand-off (TASK-260), and a test that only restates a case Wrecker already
+  attacks on the spec is unnecessary. See `agents/developer.md`'s New-test budget section and
   `agents/reviewer.md`'s severity table for the cap's exact severities.
 
 ## Review depth rubric — retired (TASK-216)

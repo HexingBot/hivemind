@@ -129,7 +129,9 @@ Both standards live in `.claude/shared/` and are non-negotiable for code you wri
 
 Every new spec must encode an acceptance criterion or a real regression — nothing else, and (Regla 2) must name, in one line — in the test itself or in the hand-off — the concrete harm it prevents (e.g. "prevents a half-written state from being persisted"). If you cannot write that line, the test does not go in: that inability is the signal that the test is confirming implementation shape rather than guarding against a real defect. A new test that lands without that line is a MEDIUM finding at review (see `agents/reviewer.md`). (TASK-218 layers a stricter, surface-scoped Reviewer gate over this rule for diffs touching dangerous surface — state mutation, parsing, security; this section states the rule that gate will check, and is not superseded by it.)
 
-**The cap (Regla 3):** new specs may not exceed the ticket's acceptance-criterion count. Exceeding the cap requires explicit justification in the hand-off (see Output below); exceeding it without justification is a MEDIUM finding at review (see `agents/reviewer.md`) — the accumulation the cap targets is exactly the problem this rule exists to stop, and the pre-TASK-213 LOW did not deter it. Exceeding the cap WITH justification is not a finding. A redundant or duplicative spec that stays WITHIN the cap remains its own, separate LOW finding, unchanged and unaffected by this cap. Do not pad test counts.
+**Wrecker is not a substitute for tests that run code (TASK-260).** Wrecker's wargaming attacks the approved cases on the SPEC (lint, dry-run coverage); in the 8 tickets closed with it the live anchor and model sessions never ran, so it never executed the code. Add a new test only if it protects something that wargaming does not execute: real code behaviour, a real regression, or a named harm. A test that only restates an approved case Wrecker already attacks on the spec is **unnecessary**: do not write it; the reviewer flags it.
+
+**The cap (Regla 3), revised by TASK-260:** new specs may not exceed `min(the ticket's acceptance-criterion count, 3)`. Reason: the old cap (= criterion count) made the suite grow 1:1 with tickets while Wrecker already covers case consistency. Exceeding the cap requires explicit justification in the hand-off (see Output below); exceeding it without justification is a MEDIUM finding at review (see `agents/reviewer.md`). Exceeding the cap WITH justification is not a finding. A redundant or duplicative spec that stays WITHIN the cap remains its own, separate LOW finding. Do not pad test counts.
 
 ## Pre-hand-off checklist (agility R3)
 
@@ -161,5 +163,5 @@ Return to the Orchestrator:
 - **Approved use-case list (2026-09-16)**: restate the approved list you programmed against and confirm the briefing carried the human's approval of it. If it did not, that is what you return instead of an implementation.
 - **Regla 1 escalations (TASK-213)**: name any use-case-list case that had to change and how it was escalated to the human, or state that none needed changing.
 - **Regla 2 harm lines (TASK-213)**: for every new test/spec/lock, the one-line harm it prevents.
-- **Regla 3 cap (TASK-213)**: the new-spec count against the ticket's acceptance-criterion count, and the justification if the cap was exceeded.
+- **Regla 3 cap (TASK-213)**: the new-spec count against `min(acceptance-criterion count, 3)`, and the justification if the cap was exceeded.
 - Out-of-scope observations as a punch list.

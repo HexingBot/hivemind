@@ -394,12 +394,12 @@ describe('TASK-213 Regla 3 — per-ticket new-test cap, with severities for exce
     // time, with nothing that can be checked mechanically — Regla 3 replaces
     // that with a number and a stated consequence for exceeding it.
     const devText = loadFile('agents/developer.md');
-    expect(devText).toMatch(/new specs may not exceed the ticket's acceptance-criterion count/);
+    expect(devText).toMatch(/new specs may not exceed `min\(the ticket's acceptance-criterion count, 3\)`/);
     expect(devText).toMatch(/without justification is a MEDIUM finding/);
 
     const revText = loadFile('agents/reviewer.md');
     expect(revText).toMatch(
-      /acceptance-criterion count without explicit justification in the hand-off \(Regla 3\)\*\* is a \*\*MEDIUM\*\* finding/,
+      /acceptance-criterion count, 3\)` without explicit justification in the hand-off \(Regla 3, revised by TASK-260\)\*\* is a \*\*MEDIUM\*\* finding/,
     );
     expect(revText).toMatch(/Exceeding the cap WITH justification is not a finding/);
   });
