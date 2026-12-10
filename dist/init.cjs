@@ -8789,6 +8789,10 @@ var PROJECT_schema_default = {
       type: "string",
       enum: ["wrecker", "hivemind"]
     },
+    expected_paths: {
+      type: "string",
+      const: "skipped"
+    },
     tier: {
       type: "string",
       enum: ["LIGERO", "MEDIO", "COMPLETO"]
@@ -8812,8 +8816,46 @@ var BODY_SECTIONS = [
   { id: "problem_statement", heading: "Problem", bullets: false },
   { id: "goals", heading: "Goals", bullets: true },
   { id: "scope_in", heading: "Scope (in)", bullets: true },
-  { id: "scope_out", heading: "Scope (out)", bullets: true }
+  { id: "scope_out", heading: "Scope (out)", bullets: true },
+  // TASK-232 — block 4 of docs/PLANTILLA-PEDIDO.md ("caminos y acciones
+  // esperadas"). Persisted as three body sections; the public shape is the
+  // single `expected_paths` answer (see normalizeExpectedPaths).
+  { id: "expected_paths_main", heading: "Expected paths (main)", bullets: false },
+  { id: "expected_paths_alternatives", heading: "Expected paths (alternatives)", bullets: true },
+  { id: "expected_paths_failures", heading: "Expected paths (failures)", bullets: true }
 ];
+var EXPECTED_PATHS_SKIPPED = "skipped";
+function normalizeExpectedPaths(value) {
+  if (value === void 0 || value === null) return null;
+  if (value === EXPECTED_PATHS_SKIPPED) return { skipped: true };
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(
+      'writeProjectMd: expected_paths must be "skipped" or an object {main, alternatives, failures}'
+    );
+  }
+  const main = value.main === void 0 || value.main === null ? "" : value.main;
+  if (typeof main !== "string") {
+    throw new Error("writeProjectMd: expected_paths.main must be a string");
+  }
+  const lists = {};
+  for (const k of ["alternatives", "failures"]) {
+    const v = value[k] === void 0 || value[k] === null ? [] : value[k];
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) {
+      throw new Error(`writeProjectMd: expected_paths.${k} must be an array of strings`);
+    }
+    lists[k] = v.map((x) => x.trim()).filter((x) => x.length > 0);
+  }
+  if (/[\r\n]/.test(main) || [...lists.alternatives, ...lists.failures].some((x) => /[\r\n]/.test(x))) {
+    throw new Error("writeProjectMd: expected_paths entries must be single-line");
+  }
+  const m = main.trim();
+  if (m.length === 0 && lists.alternatives.length === 0 && lists.failures.length === 0) {
+    throw new Error(
+      'writeProjectMd: expected_paths has no paths \u2014 use "skipped" if the block was skipped'
+    );
+  }
+  return { skipped: false, main: m, ...lists };
+}
 var FRONTMATTER_IDS = /* @__PURE__ */ new Set(["project_name", "project_type", "tier", "wargame_engine"]);
 var SPECIAL_FRONTMATTER_IDS = /* @__PURE__ */ new Set(["agent_models", "perfil_proyecto"]);
 var WARGAME_ENGINES = Object.freeze(["wrecker", "hivemind"]);
@@ -8848,6 +8890,7 @@ async function writeProjectMd({ repoRoot, answers, now = () => (/* @__PURE__ */ 
       `writeProjectMd: invalid wargame_engine "${we}" \u2014 must be exactly "wrecker" or "hivemind"`
     );
   }
+  normalizeExpectedPaths(answers.expected_paths);
   const am = answers ? answers.agent_models : void 0;
   if (am !== void 0 && am !== null) {
     if (typeof am !== "object" || Array.isArray(am)) {
@@ -8913,11 +8956,19 @@ function renderProjectMd(answers, createdAt) {
     const profileStr = Object.entries(answers.perfil_proyecto).map(([k, v]) => `${encodeMapEntry(String(k))}: ${encodeMapEntry(String(v))}`).join(", ");
     fmLines.push(`perfil_proyecto: {${profileStr}}`);
   }
+  const ep = normalizeExpectedPaths(answers.expected_paths);
+  if (ep && ep.skipped) fmLines.push(`expected_paths: ${EXPECTED_PATHS_SKIPPED}`);
   fmLines.push("---", "");
   const out = [...fmLines, `# ${name}`, ""];
+  const view = { ...answers };
+  if (ep && !ep.skipped) {
+    view.expected_paths_main = ep.main;
+    view.expected_paths_alternatives = ep.alternatives;
+    view.expected_paths_failures = ep.failures;
+  }
   for (const sec of BODY_SECTIONS) {
-    if (!Object.prototype.hasOwnProperty.call(answers, sec.id)) continue;
-    const value = answers[sec.id];
+    if (!Object.prototype.hasOwnProperty.call(view, sec.id)) continue;
+    const value = view[sec.id];
     if (sec.bullets) {
       const items = Array.isArray(value) ? value : [value];
       if (items.length === 0) continue;
@@ -8936,6 +8987,7 @@ function renderProjectMd(answers, createdAt) {
   const consumed = /* @__PURE__ */ new Set([
     ...FRONTMATTER_IDS,
     ...SPECIAL_FRONTMATTER_IDS,
+    "expected_paths",
     ...BODY_SECTIONS.map((s) => s.id)
   ]);
   const stackKeys = Object.keys(answers).filter(
@@ -9099,6 +9151,18 @@ function parseProjectMd(text) {
       }
     }
   }
+  if (frontmatter.expected_paths === EXPECTED_PATHS_SKIPPED) {
+    answers.expected_paths = EXPECTED_PATHS_SKIPPED;
+  } else if (answers.expected_paths_main !== void 0 || answers.expected_paths_alternatives !== void 0 || answers.expected_paths_failures !== void 0) {
+    answers.expected_paths = {
+      main: answers.expected_paths_main ?? "",
+      alternatives: answers.expected_paths_alternatives ?? [],
+      failures: answers.expected_paths_failures ?? []
+    };
+  }
+  delete answers.expected_paths_main;
+  delete answers.expected_paths_alternatives;
+  delete answers.expected_paths_failures;
   const stack = sections.get("Stack");
   if (stack !== void 0) {
     for (const line of stack) {
@@ -9106,6 +9170,7 @@ function parseProjectMd(text) {
       if (!m) continue;
       const key = m[1].trim();
       if (SPECIAL_FRONTMATTER_IDS.has(key)) continue;
+      if (key === "expected_paths" || key.startsWith("expected_paths_")) continue;
       const rawValue = m[2].trim();
       answers[key] = parseStackValue(rawValue);
     }
@@ -10394,6 +10459,8 @@ var PROJECT_CONTEXT_REL = [".claude", "agents", "project-context.md"];
 var SCHEMA_VERSION2 = 1;
 var FRONTMATTER_IDS2 = /* @__PURE__ */ new Set(["project_name", "project_type"]);
 var ROUNDTRIP_NOISE_IDS = /* @__PURE__ */ new Set([
+  "expected_paths",
+  // TASK-232: persisted in PROJECT.md body, not a Stack entry
   "project_description",
   "target_users",
   "primary_use_cases",
@@ -12370,6 +12437,15 @@ function buildDefinitionSummary(answers) {
   add("Scope out", answers.scope_out);
   add("Project", answers.project_name);
   add("Type", answers.project_type);
+  const ep = answers.expected_paths;
+  if (ep === "skipped") {
+    lines.push("  Expected paths: skipped (recorded as skipped in PROJECT.md; none invented)");
+  } else if (ep && typeof ep === "object") {
+    add("Expected path (main)", ep.main);
+    for (const [label, list] of [["Expected paths (alternatives)", ep.alternatives], ["Expected paths (failures)", ep.failures]]) {
+      if (Array.isArray(list) && list.length > 0) lines.push(`  ${label}: ${list.join("; ")}`);
+    }
+  }
   const KNOWN_SUMMARY_IDS = /* @__PURE__ */ new Set([
     "problem_statement",
     "goals",
@@ -12381,7 +12457,8 @@ function buildDefinitionSummary(answers) {
     "target_users",
     "primary_use_cases",
     "success_criteria",
-    "agent_models"
+    "agent_models",
+    "expected_paths"
   ]);
   const stackKeys = Object.keys(answers).filter(
     (k) => !KNOWN_SUMMARY_IDS.has(k) && answers[k] !== null && answers[k] !== void 0
@@ -12413,6 +12490,18 @@ async function askConfirm({ answers, prompter }) {
   });
   const trimmed = typeof answer === "string" ? answer.trim() : "";
   return trimmed === "" || /^y/i.test(trimmed);
+}
+async function askExpectedPaths(prompter) {
+  const ask = async (prompt) => {
+    const v = await prompter({ prompt, type: "string" });
+    return typeof v === "string" ? v.trim() : "";
+  };
+  const main = await ask("Expected paths (optional) \u2014 main path: what does the user do and what do they expect? [Enter to skip]");
+  const split = (v) => v.split(";").map((x) => x.trim()).filter(Boolean);
+  const alternatives = split(await ask('Expected paths \u2014 alternative paths (separate with ";", Enter for none)'));
+  const failures = split(await ask('Expected paths \u2014 failure paths (separate with ";", Enter for none)'));
+  if (main === "" && alternatives.length === 0 && failures.length === 0) return "skipped";
+  return { main, alternatives, failures };
 }
 function normalizeAgentModelsAnswer(answers) {
   if (!answers || !Object.prototype.hasOwnProperty.call(answers, "agent_models")) {
@@ -12451,6 +12540,10 @@ async function runWizardAndWriteProjectMd({
       persistTo,
       now
     }));
+    answers = { ...answers, expected_paths: await askExpectedPaths(prompter) };
+    if (answers.expected_paths === "skipped") {
+      console.log("expected_paths: skipped \u2014 will be recorded as skipped in PROJECT.md; no paths were invented.");
+    }
   }
   answers = normalizeAgentModelsAnswer(answers);
   answers = normalizeDefinitionAnswers(answers);
@@ -12480,6 +12573,9 @@ async function runWizardAndWriteProjectMd({
     const scopeOverlapConflicts = computeScopeOverlapConflicts(answers);
     if (scopeOverlapConflicts.length > 0) {
       console.warn(buildScopeOverlapWarning(answers, scopeOverlapConflicts));
+    }
+    if (answers.expected_paths === "skipped") {
+      console.log("expected_paths: skipped \u2014 recorded as skipped in PROJECT.md; no paths were invented.");
     }
   }
   if (answers.wargame_engine === void 0 || answers.wargame_engine === null || answers.wargame_engine === "") {

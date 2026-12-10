@@ -7859,6 +7859,10 @@ var PROJECT_schema_default = {
       type: "string",
       enum: ["wrecker", "hivemind"]
     },
+    expected_paths: {
+      type: "string",
+      const: "skipped"
+    },
     tier: {
       type: "string",
       enum: ["LIGERO", "MEDIO", "COMPLETO"]
@@ -7881,8 +7885,15 @@ var BODY_SECTIONS = [
   { id: "problem_statement", heading: "Problem", bullets: false },
   { id: "goals", heading: "Goals", bullets: true },
   { id: "scope_in", heading: "Scope (in)", bullets: true },
-  { id: "scope_out", heading: "Scope (out)", bullets: true }
+  { id: "scope_out", heading: "Scope (out)", bullets: true },
+  // TASK-232 — block 4 of docs/PLANTILLA-PEDIDO.md ("caminos y acciones
+  // esperadas"). Persisted as three body sections; the public shape is the
+  // single `expected_paths` answer (see normalizeExpectedPaths).
+  { id: "expected_paths_main", heading: "Expected paths (main)", bullets: false },
+  { id: "expected_paths_alternatives", heading: "Expected paths (alternatives)", bullets: true },
+  { id: "expected_paths_failures", heading: "Expected paths (failures)", bullets: true }
 ];
+var EXPECTED_PATHS_SKIPPED = "skipped";
 var SPECIAL_FRONTMATTER_IDS = /* @__PURE__ */ new Set(["agent_models", "perfil_proyecto"]);
 var WARGAME_ENGINES = Object.freeze(["wrecker", "hivemind"]);
 async function readProjectMd({ repoRoot }) {
@@ -8024,6 +8035,18 @@ function parseProjectMd(text) {
       }
     }
   }
+  if (frontmatter.expected_paths === EXPECTED_PATHS_SKIPPED) {
+    answers.expected_paths = EXPECTED_PATHS_SKIPPED;
+  } else if (answers.expected_paths_main !== void 0 || answers.expected_paths_alternatives !== void 0 || answers.expected_paths_failures !== void 0) {
+    answers.expected_paths = {
+      main: answers.expected_paths_main ?? "",
+      alternatives: answers.expected_paths_alternatives ?? [],
+      failures: answers.expected_paths_failures ?? []
+    };
+  }
+  delete answers.expected_paths_main;
+  delete answers.expected_paths_alternatives;
+  delete answers.expected_paths_failures;
   const stack = sections.get("Stack");
   if (stack !== void 0) {
     for (const line of stack) {
@@ -8031,6 +8054,7 @@ function parseProjectMd(text) {
       if (!m) continue;
       const key = m[1].trim();
       if (SPECIAL_FRONTMATTER_IDS.has(key)) continue;
+      if (key === "expected_paths" || key.startsWith("expected_paths_")) continue;
       const rawValue = m[2].trim();
       answers[key] = parseStackValue(rawValue);
     }
