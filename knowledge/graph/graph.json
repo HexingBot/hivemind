@@ -1836,6 +1836,12 @@
       "type": "task",
       "ref": "tasks/TASK-258.json",
       "label": "Duplicate hivemind-tasks MCP server in the framework repo: the plugin's root .mcp.json is also read as a project config that cannot start"
+    },
+    {
+      "id": "task-259",
+      "type": "task",
+      "ref": "tasks/TASK-259.json",
+      "label": "Wrecker es el motor de wargaming por defecto: sin wargame_engine en PROJECT.md se usa wrecker, no se pregunta"
     }
   ],
   "edges": [

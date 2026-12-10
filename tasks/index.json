@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T04:58:33.964Z",
+  "generated_at": "2026-12-10T05:02:53.942Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1522,7 +1522,7 @@
     {
       "key": "TASK-259",
       "title": "Wrecker es el motor de wargaming por defecto: sin wargame_engine en PROJECT.md se usa wrecker, no se pregunta",
-      "status": "in_review",
+      "status": "done",
       "priority": "high"
     }
   ]
