@@ -1,0 +1,30 @@
+{
+  "key": "TASK-257",
+  "title": "Finding markers: look-alike markers and stray quotes silently accepted then ignored (TASK-250 wargaming MEDIUM/LOW)",
+  "description": "Follow-up from TASK-250's wargaming (2026-12-09). Non-blocking findings, kept out of TASK-250's scope.\n\nM-1: look-alike markers are accepted at write time and ignored at close: a space before the colon, an underscore instead of the hyphen, an en-dash or minus sign, full-width brackets/letters, or Cyrillic look-alikes in the word FINDING. The writer believes they opened or closed a finding; the guard sees nothing.\nM-2: a stray double quote earlier in the comment (for example for inches) turns a real live marker into a quoted mention, so it neither opens nor closes anything.\nL-1: the E_MALFORMED_FINDING_MARKER error code does not reach MCP callers (only the message does).\nL-2: an old FINDING-DEGRADED with no separator before its justification is not named at close.\n\nDecide per item: reject at write time with a clear message, normalize, or document as an accepted residual.",
+  "acceptance_criteria": [
+    "Each of M-1, M-2, L-1, L-2 has a recorded decision (reject, normalize, or documented residual) approved by the human.",
+    "For each item decided as reject/normalize, append_comment's behavior matches the close guard's verdict on the same text (no accepted-then-ignored marker).",
+    "The real board's close verdicts do not change, measured before and after."
+  ],
+  "status": "todo",
+  "priority": "medium",
+  "labels": [
+    "finding-markers",
+    "close-guard",
+    "follow-up"
+  ],
+  "assignee": null,
+  "depends_on": [
+    "TASK-250"
+  ],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [],
+  "created_at": "2026-12-10T03:31:18.941Z",
+  "updated_at": "2026-12-10T03:31:18.941Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": false,
+  "source_tier": "T1"
+}

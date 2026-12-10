@@ -4,9 +4,15 @@
   "description": "Found by the TASK-242 wargaming pass (2026-12-09, LOW). src/close-verification.js picks the legacy (case-word + path-word) rule via Date.parse on the closing comment's `at`; strings like \"Dec 8 2026\" or \"2026-12-08\" parse as local time and select the legacy rule, under which a round-17 \"nothing attacked\" record reads as verified. Only reachable by hand-editing a task file (the store stamps ISO `at`), and the close guard never uses the legacy rule. Probe: wg242/r6_audit.mjs.",
   "acceptance_criteria": [
     "Only a full ISO-8601 timestamp with an explicit zone selects the legacy rule; any other `at` gets the strict rule",
-    "The 8 historical verified closes stay verified (audit 231/8/223/0 or better)"
+    "The 8 legacy closes (TASK-233 to TASK-240) are still verified; audit-close-verification on the real board reads 235 examined / 12 verified / 223 unverifiable / 0 not-verified or better (AC rewritten 2026-12-09, decision D2 pre-approved by the human)",
+    "CU1: cierre con at = 2026-09-17T20:11:19.876Z: regla vieja; TASK-233 a 240 siguen verified.",
+    "CU2: at = 2026-12-08T23:59:59.999Z o 2026-12-09T03:00:00+05:00: regla vieja; 2026-12-09T00:00:00Z: estricta.",
+    "CU3: at = \"2026-12-08\" o \"Dec 8 2026\": estricta; con un registro \"nada atacado\" sale not-verified.",
+    "CU4: at = \"2026-12-08T20:00:00\" (sin zona): estricta, con el mismo resultado con TZ UTC-5, UTC y UTC+9.",
+    "CU5: at ausente o basura: estricta, como hoy.",
+    "CU6: at antes del corte y closed_at válido igual o posterior: estricta; sin closed_at decide solo at."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "low",
   "labels": [
     "wargaming",
@@ -16,12 +22,63 @@
   "depends_on": [
     "TASK-242"
   ],
-  "linked_commits": [],
+  "linked_commits": [
+    "54ead3f",
+    "709103f"
+  ],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:49:46.736Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md; pre-aprobado por el humano 2026-12-09: \"pre approve all your drafts\", sin revisión línea por línea, se adoptan las opciones recomendadas)\nMedición previa: src/close-verification.js:124-125 hace Date.parse(last.at) contra ATACADO_REQUIRED_FROM = 2026-12-09T00:00:00Z. \"2026-12-08\" (solo fecha) y \"Dec 8 2026\" → legacy → verified en todas las zonas; \"2026-12-08T20:00:00\" sin zona → estricta en UTC-5 pero verified en Tokio y Kiritimati. Instantes con zona: correctos. at < corte con closed_at ≥ corte → verified (no mira closed_at). Tablero real: 235 examinados / 12 verified / 223 unverifiable / 0 not-verified (el AC2 citaba 231/8/223/0); los 8 cierres legacy (TASK-233 a 240) tienen closed_at = at, anteriores al corte.\n1. Objetivo: que solo un cierre con fecha inequívoca anterior al 2026-12-09 se juzgue con la regla vieja.\n2. Actor: quien corre node bin/audit-close-verification.js.\n3. Problema: un at sin zona o solo fecha elige la regla laxa y el veredicto depende de la zona de la máquina.\n4. Caminos: ISO con zona antes del corte → vieja; con zona en/después → estricta; solo fecha, sin zona, libre, basura o ausente → estricta en cualquier zona; at antes y closed_at válido en/después → estricta.\n5. Hecho: mismo veredicto en cualquier zona; los 8 cierres viejos siguen verified.\n6. Restricciones: el close guard no cambia; done no se re-valida; no tocar src/uat-audit.js ni bin/audit-uat.js; no reusar closedAtOf (su fallback a updated_at no aplica).\n7. Fuera de alcance: la procedencia del timestamp.\nDECISIONES (recomendadas, pre-aprobadas): D1 además del at estricto, si closed_at existe y es válido también tiene que ser anterior al corte. D2 se reescribe el AC2 a \"los 8 cierres legacy siguen verified; audit 235/12/223/0 o mejor\"."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:50:22.135Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 por pre-aprobación explícita de los borradores (\"pre approve all your drafts\").\nCU1: cierre con at = 2026-09-17T20:11:19.876Z: regla vieja; TASK-233 a 240 siguen verified.\nCU2: at = 2026-12-08T23:59:59.999Z o 2026-12-09T03:00:00+05:00: regla vieja; 2026-12-09T00:00:00Z: estricta.\nCU3: at = \"2026-12-08\" o \"Dec 8 2026\": estricta; con un registro \"nada atacado\" sale not-verified.\nCU4: at = \"2026-12-08T20:00:00\" (sin zona): estricta, con el mismo resultado con TZ UTC-5, UTC y UTC+9.\nCU5: at ausente o basura: estricta, como hoy.\nCU6: at antes del corte y closed_at válido igual o posterior: estricta; sin closed_at decide solo at.\nTier: tests-after. requires_uat: false."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T22:59:27.650Z",
+      "body": "REVIEW c2ed6c7..54ead3f — Verdict: PASS. 0 HIGH, 3 MEDIUM, 2 LOW.\nVerificación: test:since 3 files / 22 passed; npm test 1400 passed / 3 failed (conocidos); audit-close-verification real 235/12/223/0; TASK-233 a 240 verified uno por uno. Diff limitado a src/close-verification.js y el spec nuevo; close guard, uat-audit y closedAtOf intactos.\nCU1–CU6 y D1 se cumplen probados directamente contra auditCloseVerification (fracciones de cualquier largo aceptadas; t/z minúsculas, +0530, +05, solo fecha, sin zona y espacios rechazados; 24:00:01Z, 25:00, 23:59:60Z, mes 13 → NaN → estricta).\nMEDIUM: M-1 una fecha de calendario inexistente con forma estricta (2026-02-30T00:00:00Z) selecciona legacy porque V8 la rueda a marzo; sin vía de explotación (solo avanza) pero es un hueco literal contra AC1. M-2 el test CU4 lanza procesos y vive en el fast tier (debe ir a tests/e2e/). M-3 checklist de hand-off no visible para el reviewer (el Developer lo reportó al Orchestrator: los cinco ítems hechos o n/a).\nLOW: L-1 un closed_at con formato laxo en/después del corte se ignora y decide at (conforme a D1). L-2 la aprobación de los casos fue una pre-aprobación general registrada como tal."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T23:05:41.231Z",
+      "body": "RE-REVIEW 709103f — Verdict: PASS. 0 HIGH, 0 MEDIUM, 3 LOW.\nVerificación: test:since 7 files / 54 passed; npm test 1414 / 3 failed (conocidos); e2e task-234-close-verification y task-246-close-verification-tz verdes; audit-close-verification real 235/12/223/0.\nM-1 arreglado: strictInstantMs rechaza 2026-02-30/02-31/11-31/04-31 y 02-29 de años no bisiestos (2026, 2027, 2100), acepta 2028-02-29 y 2000-02-29; 24:00:00Z sigue igual al corte (estricta); los offsets se validan por la fecha escrita (2026-03-01T01:00:00+05:00 aceptado). isLegacyClose usa la misma función para at y closed_at. M-2 arreglado: el test CU4 se movió intacto a tests/e2e/task-246-close-verification-tz.spec.js.\nLOW: L-1 un closed_at rodado en/después del corte ahora se ignora y un at temprano elige legacy (conforme a \"closed_at válido\" de CU6; ningún ticket real lo tiene). L-2 sin lock para 02-29 no bisiesto, 2028-02-29 aceptado ni offset que cambia la fecha UTC. L-3 años 0000–0099 rechazados (lado estricto)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:08:43.507Z",
+      "body": "[WARGAMING] engine: hivemind (default, set en PROJECT.md). Challenger con el código real sobre copias (scratchpad/wg246), registro \"nada atacado\" como sonda (verified = regla legacy, not-verified = estricta), sin HIGH.\nAtacado: CU1 (instante ISO con Z antes del corte y los 8 cierres reales), CU2 (borde del corte y offsets que cruzan medianoche), CU3 (solo fecha y formato libre contra un registro nada atacado), CU4 (sin zona en cinco husos con procesos hijos), CU5 (ausente y basura y tipos no string), CU6 (closed_at válido en o después del corte y ausente y laxo)\nSobrevivió: los seis casos. Fechas imposibles, horas fuera de rango, offsets malformados, t/z minúsculas, dígitos no ASCII y espacios eligen la estricta; el código previo daba verified en CU3 en los cinco husos y en CU4 dependía del huso (bug real, arreglado). El close guard nunca usa la decisión legacy: closeTask real con un registro nada atacado y now pre-corte rechazado con WargamingRecordError.\nNo sobrevivió: MEDIUM previo y fuera de alcance: el audit da verified si el último [WARGAMING] no tiene línea Atacado pero el bloque 3 del cierre sí, mientras el close guard lo rechaza → TASK-255. LOW: sin closed_at cualquier instante estricto pre-corte (incluso 1970) elige legacy (residual de forma, no de procedencia; registrado en TASK-255). LOW del review: un closed_at laxo se ignora (conforme a CU6).\nE2E corridos acá: task-234-close-verification y task-246-close-verification-tz → 13/13; tests/task-246-close-verification-at.spec.js 3/3. Audit real 235/12/223/0; TASK-233 a 240 verified.\nNo atacado: separadores U+2028/2029, objetos de comentario con getters, el camino de linked_commits, CLOSE-EXCEPTION, cierre por transitionStatus.\nVeredicto: PASA."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:08:43.876Z",
+      "body": "ENTREGA — TASK-246\n\n1. CASOS DE USO APROBADOS (aprobados por Mato el 2026-12-09, pre-aprobación explícita de los borradores)\n   1. CU1: instante ISO con Z antes del corte elige legacy; TASK-233 a 240 siguen verified -> cumplido\n   2. CU2: borde del corte y offsets -> cumplido\n   3. CU3: solo fecha o formato libre elige estricta y un registro nada atacado da not-verified -> cumplido\n   4. CU4: sin zona elige estricta con el mismo resultado en cualquier huso -> cumplido\n   5. CU5: ausente o basura elige estricta -> cumplido\n   6. CU6: closed_at válido en o después del corte fuerza estricta; sin closed_at decide at -> cumplido\n\n2. RESULTADO\n   - El actor ahora puede: correr node bin/audit-close-verification.js y obtener el mismo veredicto en cualquier zona horaria; un timestamp editado a mano sin zona, solo fecha o con una fecha de calendario inexistente ya no elige la regla laxa.\n   - Dónde quedó: isLegacyClose y strictInstantMs en src/close-verification.js (ISO estricto con Z u offset, fecha que sobrevive el ida y vuelta, y closed_at válido también anterior al corte). El close guard no cambió. AC2 reescrito con las cifras reales.\n   - Commits / PR: 54ead3f (cambio), 709103f (fechas rodadas y test de husos movido a e2e). Sin PR.\n   - Fuera de alcance a propósito: la procedencia del timestamp; no se reusó closedAtOf.\n\n3. WARGAMING\n   - Atacado: CU1 (instante ISO con Z antes del corte y los 8 cierres reales), CU2 (borde del corte y offsets que cruzan medianoche), CU3 (solo fecha y formato libre contra un registro nada atacado), CU4 (sin zona en cinco husos con procesos hijos), CU5 (ausente y basura y tipos no string), CU6 (closed_at válido en o después del corte y ausente y laxo)\n   - Sobrevivió: los seis casos; el close guard nunca usa la decisión legacy.\n   - No sobrevivió: MEDIUM previo y fuera de alcance (audit vs guard con el bloque 3) -> TASK-255; LOW residuales registrados.\n   - E2E corridos acá: task-234-close-verification y task-246-close-verification-tz -> 13/13; audit real 235/12/223/0.\n   - Veredicto: PASA.\n\n4. UAT\n   - Solicitado: no (requires_uat false; la evidencia son las cifras del audit, reportadas arriba).\n\n5. ESTADO Y DEUDAS\n   - TASK-255 (seguimiento del wargaming).\n   - LOW sin atender del review: un closed_at rodado o laxo en o después del corte se ignora; faltan locks para 02-29 no bisiesto y 2028-02-29."
+    }
+  ],
   "created_at": "2026-12-09T20:59:33.692Z",
-  "updated_at": "2026-12-09T20:59:33.692Z",
+  "updated_at": "2026-12-09T23:08:43.876Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": false
+  "requires_uat": false,
+  "source_tier": "T1",
+  "closed_at": "2026-12-09T23:08:43.876Z",
+  "linked_commits_verification": {
+    "at": "2026-12-09T23:08:43.876Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "54ead3f",
+        "state": "verified"
+      },
+      {
+        "sha": "709103f",
+        "state": "verified"
+      }
+    ]
+  }
 }

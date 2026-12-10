@@ -4,7 +4,15 @@
   "description": "Found by the TASK-242 wargaming pass (2026-12-09, MEDIUM, obfuscation-only). checkAtacadoLine (src/finding-markers.js) treats as a live line text a reader takes as quoted or non-live: a blockquote \"> Atacado: CU1 (principal)\" ('>' is in the tolerated bullet set), a 4-space indented code block, a ~~~ fence, or a multi-line <!-- --> comment. A \"nothing attacked\" record that quotes the expected format can close. Replayable probes: TASK-242 wargaming scratchpad wg242/r1_shape.mjs and r7_fills.mjs (copy the inputs into the test as fixtures).",
   "acceptance_criteria": [
     "Replaying the WG-02 inputs (blockquote, indented code block, ~~~ fence, multi-line HTML comment carrying an Atacado line) no longer satisfies the wargaming-record check",
-    "A genuine Atacado line (plain, bulleted, bold) still passes exactly as after TASK-242"
+    "A genuine Atacado line (plain, bulleted, bold) still passes exactly as after TASK-242",
+    "CU1: registro con \"Atacado: CU1 (principal)\", \"- Atacado: …\", \"**Atacado:** …\", \"- **Atacado:** CU1 (…), CU2 (…)\", \"   - Atacado: …\" (3 espacios) o \"Attacked: CU1 (main)\": pasa, igual que hoy.",
+    "CU2: registro que dice \"nada atacado\" con la línea solo en blockquote (\"> Atacado: CU1 (principal)\", \">>\", \"> - \"): rechazo missing.",
+    "CU3: \"nada atacado\" con la línea como código indentado (4+ espacios o tab, tras línea en blanco o al inicio): rechazo missing.",
+    "CU4: \"nada atacado\" con la línea dentro de un fence ~~~ (con o sin lenguaje) o de un <!-- … --> multilínea: rechazo missing.",
+    "CU5: una línea válida más \"+ Atacado: ninguno\", \"### Atacado: ninguno\" o \"1. Atacado: ninguno\": rechazo por forma (shape).",
+    "CU6: \"Atacado: CU0 (x)\", \"CU00 (x)\" o \"CU1 (a), CU0 (b)\": rechazo.",
+    "CU7: CU¹, CU①, ＣＵ１, CU１, ＣU1, CU₁ o CU𝟏: rechazo; CU1, CU10, cu1, CU 1 y CU01 en ASCII siguen pasando.",
+    "CU8: las mismas entradas de CU2 a CU7 dentro del bloque \"3. WARGAMING\" del cuerpo de cierre dan el mismo veredicto que en el comentario [WARGAMING]."
   ],
   "status": "todo",
   "priority": "medium",
@@ -23,11 +31,22 @@
       "author": "orchestrator",
       "at": "2026-12-09T21:13:21.207Z",
       "body": "Probes preserved in the repo at design/wargame/TASK-242/probes/ (r1_shape.mjs, r7_fills.mjs; the scratchpad copy is ephemeral). Add from the TASK-242 final review (L-12): a \"+ Atacado: ninguno\" line is not recognized as an Atacado line (stripLeadingMarker accepts '+', ATACADO_LINE_RE does not), so it is never validated and can sit beside a valid line; same for \"### Atacado:\" and \"1. Atacado:\" prefixes. Consider covering these in the same ticket."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:49:46.514Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md; pre-aprobado por el humano 2026-12-09: \"pre approve all your drafts\", sin revisión línea por línea, se adoptan las opciones recomendadas). Un solo despacho junto con TASK-244 (misma función checkAtacadoLine en src/finding-markers.js), DESPUÉS de TASK-250 (mismo archivo).\nMedición previa (parser real): pasan y no deberían: blockquote (> , >>, > - ), código indentado 4 espacios o tab, ~~~ con o sin lenguaje, <!-- --> multilínea, y una línea válida seguida de \"+ / ### / 1. Atacado: ninguno\". También pasan CU0, CU00 y formas no-ASCII por NFKC (CU¹, CU①, ＣＵ１, CU₁, CU𝟏, ⅭU1). Las formas genuinas (plana, viñeta, negrita, Attacked:, CU10, CU 1, cu1, CU01, \"   - Atacado:\" con 3 espacios) pasan y deben seguir pasando. Las marcas [FINDING-*] tampoco tratan blockquote/indentado/~~~/HTML como mención.\n1. Objetivo: que solo cuente una línea Atacado viva con un id que pueda ser un caso aprobado.\n2. Actor: el Orchestrator al cerrar; el humano lee el error del guard.\n3. Problema: un registro que admite no haber atacado nada cierra igual si cita el formato en una cita, código o comentario, o con un id imposible.\n4. Caminos: línea genuina pasa; viñeta/negrita/Attacked pasan; línea solo en blockquote/indentado/~~~/<!-- --> → missing; +/###/1. con Atacado → rechazo; CU0 o no-ASCII → rechazo.\n5. Hecho: las entradas de design/wargame/TASK-242/probes/r1_shape.mjs y r7_fills.mjs quedan como fixtures y ya no satisfacen el guard; las genuinas dan lo mismo que hoy.\n6. Restricciones: mismos motivos y textos de ATACADO_REASON_TEXT; sin detector de negaciones; done no se revalida; rebuild de dist.\n7. Fuera de alcance: las marcas [FINDING-*]; el residual de procedencia; conjunción y paréntesis anidados.\nDECISIONES (recomendadas, pre-aprobadas): D1 blanqueo adicional solo para Atacado; las marcas de finding no cambian (residuo anotado). D2 una línea mencionada se ignora del todo, aunque sea inválida. D3 toda línea con prefijo +, ### o 1. y la etiqueta Atacado es error de forma (shape); se actualizan CLAUDE.md, skills/orchestrator-routing/SKILL.md (y la copia .claude/) y docs/PLANTILLA-ENTREGA.md. D4 código indentado al estilo CommonMark (4+ espacios o tab tras línea en blanco o al inicio, no continuación de lista). D5 solo CU + dígitos ASCII en el texto original antes de NFKC, valor distinto de 0; CU01 se sigue aceptando. Detalle: ~~~ o <!-- sin cerrar no se blanquean (fail-closed)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:50:21.875Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 por pre-aprobación explícita de los borradores (\"pre approve all your drafts\"). Lista combinada con TASK-244 (CU6 y CU7 son de TASK-244).\nCU1: registro con \"Atacado: CU1 (principal)\", \"- Atacado: …\", \"**Atacado:** …\", \"- **Atacado:** CU1 (…), CU2 (…)\", \"   - Atacado: …\" (3 espacios) o \"Attacked: CU1 (main)\": pasa, igual que hoy.\nCU2: registro que dice \"nada atacado\" con la línea solo en blockquote (\"> Atacado: CU1 (principal)\", \">>\", \"> - \"): rechazo missing.\nCU3: \"nada atacado\" con la línea como código indentado (4+ espacios o tab, tras línea en blanco o al inicio): rechazo missing.\nCU4: \"nada atacado\" con la línea dentro de un fence ~~~ (con o sin lenguaje) o de un <!-- … --> multilínea: rechazo missing.\nCU5: una línea válida más \"+ Atacado: ninguno\", \"### Atacado: ninguno\" o \"1. Atacado: ninguno\": rechazo por forma (shape).\nCU6 (TASK-244): \"Atacado: CU0 (x)\", \"CU00 (x)\" o \"CU1 (a), CU0 (b)\": rechazo.\nCU7 (TASK-244): CU¹, CU①, ＣＵ１, CU１, ＣU1, CU₁ o CU𝟏: rechazo; CU1, CU10, cu1, CU 1 y CU01 en ASCII siguen pasando.\nCU8: las mismas entradas de CU2 a CU7 dentro del bloque \"3. WARGAMING\" del cuerpo de cierre dan el mismo veredicto que en el comentario [WARGAMING].\nTier: tests-after. requires_uat: true (cambia el texto de CLAUDE.md, SKILL.md y PLANTILLA-ENTREGA por D3)."
     }
   ],
   "created_at": "2026-12-09T20:59:33.286Z",
-  "updated_at": "2026-12-09T21:13:21.207Z",
+  "updated_at": "2026-12-09T22:50:21.875Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": false
+  "requires_uat": true,
+  "source_tier": "T1"
 }

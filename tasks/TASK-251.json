@@ -1,0 +1,84 @@
+{
+  "key": "TASK-251",
+  "title": "check:calibration reporta \"source_tier missing\" en TASK-241, 243-246 y 248",
+  "description": "Visto por el reviewer de TASK-248 (2026-12-09). `npm run check:calibration -- tasks/TASK-248.json` da BLOCKER \"source_tier missing from a mandated surface\" sobre el archivo del working tree; TASK-241, 243, 244, 245 y 246 fallan igual. La versión committeada de TASK-248 en 1975392 pasaba, lo que sugiere que el validador matchea el texto literal \"source_tier\" dentro de un comentario (el comentario del reviewer lo menciona) en vez de leer el campo. Hay que medir primero cuál es la causa real antes de arreglar: puede ser una debilidad del validador o que esos tickets realmente necesiten el campo.",
+  "acceptance_criteria": [
+    "Se mide y se registra en el ticket por qué cada uno de TASK-241, 243-246 y 248 dispara el BLOCKER",
+    "Si la causa es el validador leyendo texto de comentarios, una mención de source_tier en un comentario ya no dispara ni satisface el chequeo",
+    "Un ticket que de verdad necesita source_tier y no lo tiene sigue dando BLOCKER",
+    "CU1: check:calibration sobre TASK-232, 241, 243-246 y 249 sin el campo: BLOCKER, y se registra en el ticket la causa por ticket (\"falta el campo, no está done\").",
+    "CU2: el mismo ticket con source_tier \"T1\": exit 0.",
+    "CU3: un ticket activo sin el campo y con \"source_tier: T1\" escrito solo en un comentario: sigue en BLOCKER.",
+    "CU4: un ticket done sin el campo: exit 0 (exento).",
+    "CU5: create_task sin source_tier: devuelve un aviso no bloqueante en warnings y crea el ticket.",
+    "CU6: los 7 tickets activos rellenados con T1: todos dan exit 0; el mensaje del validador para un JSON dice \"(source_tier field)\"."
+  ],
+  "status": "done",
+  "priority": "low",
+  "labels": [
+    "calibration",
+    "sensor"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [
+    "a8b1bce"
+  ],
+  "linked_prs": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:49:46.849Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md; pre-aprobado por el humano 2026-12-09: \"pre approve all your drafts\", sin revisión línea por línea, se adoptan las opciones recomendadas)\nMedición previa (CORRIGE la descripción del ticket): el validador NO matchea texto. extractTier (src/calibration.js) lee solo el campo de primer nivel source_tier; la superficie obligada es tasks/TASK-<n>.json no-done (los done están exentos). Una mención en un comentario ni dispara ni satisface. TASK-248 no \"pasaba en 1975392\": era in_progress y fallaba; pasa desde e307507 por estar done. Fallan hoy los activos sin el campo: TASK-232, 241, 243, 244, 245, 246, 249. Contradicción de fondo: tasks/schema.json y create_task tienen source_tier opcional pero el validador lo exige en todo ticket no-done. El mensaje dice \"(frontmatter)\" aunque el archivo es JSON.\n1. Objetivo: que check:calibration dé BLOCKER solo cuando de verdad falta la calibración y que los tickets nuevos no nazcan fallando.\n2. Actor: el reviewer (gate) y el Orchestrator (crea tickets).\n3. Problema: 7 tickets activos dan BLOCKER por omisión al crearlos; el gate pierde credibilidad.\n4. Caminos: activo con source_tier → sin BLOCKER; done sin campo → exento; activo sin campo → BLOCKER; mención solo en texto → ni dispara ni satisface; create_task sin source_tier → aviso.\n5. Hecho: el check sobre los 7 activos da exit 0 y queda registrada la causa por ticket.\n6. Restricciones: no aflojar exención ni mandato; done no se toca.\n7. Fuera de alcance: topes de marker/tier más allá de los existentes.\nDECISIONES (recomendadas, pre-aprobadas): D1 se mantiene el mandato, se rellenan los 7 activos y create_task devuelve un aviso no bloqueante (estilo checkDangerousSurfaceMention) cuando falta source_tier. D2 T1 para los 7 (hallazgos medidos en este repo). D3 el mensaje dice \"(source_tier field)\" para los JSON. El relleno de TASK-249 se hace al final, cuando ese ticket no esté en vuelo."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:50:22.271Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 por pre-aprobación explícita de los borradores (\"pre approve all your drafts\").\nCU1: check:calibration sobre TASK-232, 241, 243-246 y 249 sin el campo: BLOCKER, y se registra en el ticket la causa por ticket (\"falta el campo, no está done\").\nCU2: el mismo ticket con source_tier \"T1\": exit 0.\nCU3: un ticket activo sin el campo y con \"source_tier: T1\" escrito solo en un comentario: sigue en BLOCKER.\nCU4: un ticket done sin el campo: exit 0 (exento).\nCU5: create_task sin source_tier: devuelve un aviso no bloqueante en warnings y crea el ticket.\nCU6: los 7 tickets activos rellenados con T1: todos dan exit 0; el mensaje del validador para un JSON dice \"(source_tier field)\".\nTier: tests-after. requires_uat: true."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T23:01:58.448Z",
+      "body": "REVIEW 8663b82..a8b1bce — Verdict código: PASS. 0 HIGH de código, 3 MEDIUM, 4 LOW. Pendiente de ticket (no de código): requires_uat true sin comentario uat todavía, y el relleno de CU6 lo hace el Orchestrator.\nVerificación: test:since 34 files / 418 passed / 1 failed (graph-freshness, conocido); npm test 1415 / 3 failed (conocidos); new-task-cli, ac-fidelity-probes y dist-parity 23/23; check:calibration: TASK-250 limpio, TASK-241 BLOCKER \"(source_tier field)\" (estado esperado de CU1 antes del relleno). tasks/schema.json sin cambios.\nCU1 lógica intacta (lock existente). CU2 y CU3 locks nuevos. CU4 lock existente. CU5 checkSourceTierMissing después del aviso de superficie peligrosa, lock e2e. CU6 texto \"(source_tier field)\" para .json; knowledge entries conservan \"(frontmatter)\". El orden warnings[0] solo lo usan tests y sigue válido. La reescritura del test de new-task-cli es legítima (el CLI no tiene --source-tier).\nMEDIUM: M-1 el aviso solo llega por create_task MCP y el CLI; backlog-seeder (src/backlog-seeder.js:391) y task-board (src/task-board.js:1308) lo descartan y el CLI no puede fijar source_tier: el objetivo \"que los tickets nuevos no nazcan fallando\" queda parcial; dentro de D1/CU5 como se aprobaron, propone ticket de seguimiento. M-2 checklist de hand-off no visible (el Developer lo reportó al Orchestrator: cinco ítems hechos o n/a). M-3 la aprobación es una pre-aprobación general registrada como tal.\nLOW: L-1 new-task-cli pasó de stderr toBe('') a regex. L-2 el lock CU2 no puede ponerse rojo al revertir. L-3 el lock CU3 es en parte duplicado. L-4 ramas null/'' inalcanzables en task-store.js:2306."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:03:04.587Z",
+      "body": "CU1 / CU6 — relleno de datos (Orchestrator, 2026-12-09). Causa por ticket, medida con npm run check:calibration antes del relleno: TASK-232, 241, 243, 244, 245, 246 y 249 daban exit 1 (BLOCKER \"source_tier missing … (source_tier field)\") por la misma causa: el campo source_tier no existe en el JSON y el ticket no está done (la exención solo cubre done). Ninguno dependía de texto en comentarios. Rellenados con source_tier \"T1\" (decisión D2: hallazgos medidos en este repo). Después del relleno los 7 dan exit 0."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:07:25.288Z",
+      "body": "[WARGAMING] engine: hivemind (default, set en PROJECT.md). Challenger con el código real sobre copias (scratchpad/wg251), 12 rondas, sin HIGH.\nAtacado: CU1 (camino principal y variantes de forma de ruta), CU2 (camino principal y valores malformados), CU3 (suplantación en comentario y descripción y AC y anidado), CU4 (exención de done y variantes de status y clave duplicada y reapertura), CU5 (createTask y CLI y bundle dist y seeder y orden de los dos avisos), CU6 (tablero vivo y texto para JSON y texto para knowledge entries)\nSobrevivió: los seis casos aprobados. Valores malformados de source_tier y suplantaciones en texto siguen en BLOCKER; solo el status exacto \"done\" está exento (las variantes fallan cerrado); los 12 tickets no-done del tablero dan exit 0; el aviso de superficie peligrosa sigue primero.\nNo sobrevivió: MEDIUM-1 una forma de ruta no canónica (Tasks/, TASKS/, task-…, .JSON, ./, //, correr desde tasks/) saltea el mandato; previo (bc27d90); el camino del reviewer usa la forma canónica, que bloquea → TASK-253. MEDIUM-2 el CLI new-task no puede fijar source_tier y el seeder y el board descartan el aviso → TASK-254. LOW: TX aceptado sin aviso; BOM da mensaje engañoso (falla cerrado); claves duplicadas: JSON.parse toma la última en todos los consumidores; reabrir un done no avisa.\nE2E corridos acá: new-task-cli, ac-fidelity-probes, task-calibration, dist-parity → 32/32.\nNo atacado: endpoint del board con servidor HTTP vivo (leído); create_task por MCP de punta a punta (leído); rutas symlink o UNC.\nVeredicto: PASA."
+    },
+    {
+      "author": "uat",
+      "at": "2026-12-09T23:07:36.023Z",
+      "body": "1. AC1: medir y registrar por qué cada ticket activo daba BLOCKER. Observado: registrado en el comentario \"CU1 / CU6 — relleno de datos\": TASK-232, 241, 243-246 y 249 daban exit 1 porque el campo source_tier no existe y no están done; TASK-248 dejó de fallar al quedar done. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n2. AC2: una mención de source_tier en un comentario no satisface el chequeo. Observado: copia TASK-9003 sin el campo y con \"source_tier: T1\" en un comentario → exit 1 BLOCKER. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n3. AC3: un ticket que necesita source_tier y no lo tiene sigue dando BLOCKER. Observado: copia TASK-9001 sin el campo, status todo → exit 1 BLOCKER. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n4. CU1: check:calibration sobre un activo sin el campo da BLOCKER y la causa por ticket queda registrada. Observado: TASK-9001 → exit 1; causa registrada para los 7. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n5. CU2: el mismo ticket con source_tier \"T1\" da exit 0. Observado: copia TASK-9002 → \"No calibration violations found.\", exit 0. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n6. CU3: activo sin el campo y con \"source_tier: T1\" solo en un comentario sigue en BLOCKER. Observado: TASK-9003 → exit 1. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n7. CU4: un ticket done sin el campo da exit 0. Observado: copia TASK-9004 status done sin el campo → exit 0. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n8. CU5: create_task sin source_tier devuelve un aviso no bloqueante y crea el ticket. Observado: createTask en una raíz temporal → key TASK-001 creada, warnings con un aviso \"This ticket has no source_tier … Advisory only: the ticket was created.\" Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n9. CU6: los 7 activos rellenados dan exit 0 y el mensaje para JSON dice \"(source_tier field)\". Observado: TASK-232, 241, 243, 244, 245, 246 y 249 → exit 0 los siete; el BLOCKER de TASK-9001 dice \"(source_tier field)\". Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n\nOverall result: PASS"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:07:49.504Z",
+      "body": "ENTREGA — TASK-251\n\n1. CASOS DE USO APROBADOS (aprobados por Mato el 2026-12-09, pre-aprobación explícita de los borradores)\n   1. CU1: activo sin el campo da BLOCKER y la causa por ticket queda registrada -> cumplido\n   2. CU2: con source_tier T1 da exit 0 -> cumplido\n   3. CU3: mención solo en un comentario sigue en BLOCKER -> cumplido\n   4. CU4: done sin el campo exento -> cumplido\n   5. CU5: create_task sin source_tier avisa sin bloquear -> cumplido\n   6. CU6: los 7 activos rellenados dan exit 0 y el mensaje para JSON dice (source_tier field) -> cumplido\n\n2. RESULTADO\n   - El actor ahora puede: crear un ticket por create_task y enterarse en el momento de que le falta source_tier; los 7 tickets activos ya no dan BLOCKER y el mensaje para un JSON nombra el campo.\n   - Dónde quedó: checkSourceTierMissing en src/task-store.js (aviso después del de superficie peligrosa); texto del BLOCKER en src/calibration.js; relleno de source_tier T1 en TASK-232, 241, 243, 244, 245, 246 y 249. La descripción original del ticket era falsa: el validador no lee texto de comentarios, los tickets no tenían el campo.\n   - Commits / PR: a8b1bce (código). El relleno de datos va en el próximo commit chore de tasks/. Sin PR.\n   - Fuera de alcance a propósito: el schema sigue con source_tier opcional; no se aflojó la exención ni el mandato.\n\n3. WARGAMING\n   - Atacado: CU1 (camino principal y variantes de forma de ruta), CU2 (camino principal y valores malformados), CU3 (suplantación en comentario y descripción y AC y anidado), CU4 (exención de done y variantes de status y clave duplicada y reapertura), CU5 (createTask y CLI y bundle dist y seeder y orden de los dos avisos), CU6 (tablero vivo y texto para JSON y texto para knowledge entries)\n   - Sobrevivió: los seis casos.\n   - No sobrevivió: MEDIUM forma de ruta no canónica saltea el mandato (previo) -> TASK-253; MEDIUM el CLI no puede fijar source_tier y seeder y board descartan el aviso -> TASK-254; cuatro LOW registrados en el comentario de wargaming.\n   - E2E corridos acá: new-task-cli, ac-fidelity-probes, task-calibration, dist-parity -> 32/32.\n   - Veredicto: PASA.\n\n4. UAT\n   - Solicitado: sí (requires_uat true). Delegado por el humano al Orchestrator (\"delegá los UAT, verificalos vos\"); 9 pasos, uno por criterio, todos PASS, registrados en el comentario uat.\n\n5. ESTADO Y DEUDAS\n   - TASK-253 y TASK-254 (seguimiento del wargaming).\n   - El MCP vivo de esta sesión todavía corre el bundle previo a a8b1bce hasta /reload-plugins: su create_task no emite el aviso.\n   - Review: MEDIUM sin atender sobre la laxitud del test de new-task-cli (L-1) y ramas inalcanzables (L-4)."
+    }
+  ],
+  "created_at": "2026-12-09T22:42:34.152Z",
+  "updated_at": "2026-12-09T23:07:49.504Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": true,
+  "marker": "[INFERRED:weak]",
+  "source_tier": "T1",
+  "closed_at": "2026-12-09T23:07:49.504Z",
+  "linked_commits_verification": {
+    "at": "2026-12-09T23:07:49.504Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "a8b1bce",
+        "state": "verified"
+      }
+    ]
+  }
+}

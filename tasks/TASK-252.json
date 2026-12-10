@@ -1,0 +1,43 @@
+{
+  "key": "TASK-252",
+  "title": "Bump de versión de plugin.json: la 0.23.0 cacheada no conoce closed_at",
+  "description": "Residual del wargaming de TASK-248 (WG248-F1, degradado). .claude-plugin/plugin.json sigue en 0.23.0 aunque TASK-248 cambió el schema (closed_at) y el task-store. Una instalación que cargue el plugin desde el caché versionado (C:\\Users\\...\\plugins\\cache\\hivemind-marketplace\\hivemind\\0.23.0, construido desde c885614) mantiene el código previo: closeTask no escribe closed_at y su schema (additionalProperties:false) rechaza cualquier escritura a los 234 tickets done ya rellenados. Falla ruidosa, nunca esconde un cierre. Esta sesión no está afectada porque carga H:\\hivemind\\dist directo.",
+  "acceptance_criteria": [
+    "plugin.json (y cualquier otra copia de la versión que el repo mantenga en sincronía) tiene una versión nueva",
+    "Tras claude plugin update, el MCP instalado escribe closed_at al cerrar y acepta comentarios sobre un ticket done con closed_at",
+    "npm run test:all pasa (release gate) salvo las fallas conocidas",
+    "CU1: .claude-plugin/plugin.json pasa a 0.24.0 y CHANGELOG.md gana una entrada [0.24.0] que resume lo cerrado desde 0.23.0; docs/index.html y tests/publish-config.spec.js se actualizan como en el bump anterior.",
+    "CU2: tras claude plugin update, el MCP instalado escribe closed_at al cerrar y acepta un comentario sobre un ticket done con closed_at.",
+    "CU3: npm run test:all pasa salvo las fallas conocidas registradas.",
+    "CU4: si test:all muestra fallas nuevas, no se publica y se escala al humano."
+  ],
+  "status": "todo",
+  "priority": "medium",
+  "labels": [
+    "release",
+    "plugin"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:49:46.963Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md; pre-aprobado por el humano 2026-12-09: \"pre approve all your drafts\", sin revisión línea por línea). Va AL FINAL, después de los tickets de esta tanda.\nMedición previa: .claude-plugin/plugin.json = 0.23.0 (fuente única de versión según CHANGELOG.md); 94 commits desde el bump 4218374, que tocó plugin.json, CHANGELOG.md, docs/index.html y tests/publish-config.spec.js. El caché versionado 0.23.0 (desde c885614) no conoce closed_at.\n1. Objetivo: publicar una versión nueva para que una instalación desde caché reciba closed_at y el resto de lo cerrado desde 0.23.0.\n2. Actor: el humano que instala o actualiza el plugin.\n3. Problema: con la misma versión, una instalación cacheada se queda con código previo y rechaza escrituras a los done con closed_at.\n4. Caminos: bump y changelog; update y verificación del MCP instalado; release gate en rojo → no se publica.\n5. Hecho: el MCP instalado escribe closed_at y acepta comentarios sobre done con closed_at.\n6. Restricciones: test:all (release gate); sin push sin pedido explícito.\n7. Fuera de alcance: cambios de contenido del plugin.\nDECISIÓN: 0.24.0 (minor: features y cambios de comportamiento desde 0.23.0)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:50:22.407Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 por pre-aprobación explícita de los borradores (\"pre approve all your drafts\").\nCU1: .claude-plugin/plugin.json pasa a 0.24.0 y CHANGELOG.md gana una entrada [0.24.0] que resume lo cerrado desde 0.23.0; docs/index.html y tests/publish-config.spec.js se actualizan como en el bump anterior.\nCU2: tras claude plugin update, el MCP instalado escribe closed_at al cerrar y acepta un comentario sobre un ticket done con closed_at.\nCU3: npm run test:all pasa salvo las fallas conocidas registradas.\nCU4: si test:all muestra fallas nuevas, no se publica y se escala al humano.\nTier: uat-only. requires_uat: true."
+    }
+  ],
+  "created_at": "2026-12-09T22:42:34.285Z",
+  "updated_at": "2026-12-09T22:50:22.407Z",
+  "jira_key": null,
+  "verification_tier": "uat-only",
+  "requires_uat": true,
+  "marker": "[EXPLICIT]",
+  "source_tier": "T1"
+}

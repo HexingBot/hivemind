@@ -1,0 +1,29 @@
+{
+  "key": "TASK-255",
+  "title": "audit-close-verification da verified cuando el último [WARGAMING] admite no haber atacado nada pero el bloque 3 del cierre trae una línea Atacado válida",
+  "description": "Encontrado por el wargaming de TASK-246 (2026-12-09, MEDIUM, previo a TASK-246). src/close-verification.js:148-151 pasa wargamingSatisfiedByComment=false y findDeliveryBodyProblems (src/task-store.js ~2088) cae al bloque 3 del cuerpo de cierre, así que un ticket done cuyo comentario [WARGAMING] más reciente fue editado a mano para decir que no se atacó nada sigue leyendo verified (all-signals-present). El close guard rechaza exactamente ese estado (assertLatestWargamingCommentValid, TASK-242 WG-01: \"un bloque 3 válido no lo anula\"), así que el audit y el guard divergen. Probe: scratchpad/wg246/probes/order-and-guard.mjs (filas de TASK-242). Residual relacionado (LOW): sin closed_at, cualquier instante estricto anterior al corte (incluso 1970) elige la regla legacy.",
+  "acceptance_criteria": [
+    "El audit sobre un ticket done cuyo último [WARGAMING] no tiene línea Atacado válida no da verified aunque el bloque 3 del cierre la tenga, igual que el close guard",
+    "Los tickets reales siguen dando 235 examinados / 12 verified / 223 unverifiable / 0 not-verified o se explica cada diferencia",
+    "El close guard no cambia"
+  ],
+  "status": "todo",
+  "priority": "low",
+  "labels": [
+    "close-verification",
+    "audit",
+    "wargaming"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [],
+  "created_at": "2026-12-09T23:08:24.012Z",
+  "updated_at": "2026-12-09T23:08:24.012Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": false,
+  "marker": "[EXPLICIT]",
+  "source_tier": "T1"
+}

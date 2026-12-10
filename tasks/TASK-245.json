@@ -23,5 +23,6 @@
   "updated_at": "2026-12-09T20:59:33.578Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": true
+  "requires_uat": true,
+  "source_tier": "T1"
 }

@@ -1,0 +1,28 @@
+{
+  "key": "TASK-256",
+  "title": "audit-reviewer-verdict: el modo texto muestra \"registro presente pero vacío\" solo como un número; registros sin captured_at y corte en borde de línea",
+  "description": "Encontrado por el wargaming y la re-review de TASK-241 (2026-12-09). MEDIUM: bin/audit-reviewer-verdict.js formatReport (:115-129) en modo texto imprime solo \"unverifiable: N\" y no lista los tickets record-present-but-empty ni su motivo; un ticket \"sin registro\" sí se lista por nombre, así que la etiqueta que pide CU5 de TASK-241 solo se ve con --json. LOW relacionados: pickLatestRecordByCapturedAt (src/reviewer-verdict-provenance.js:406-410) rankea un captured_at ausente o inválido como el más viejo y deja decidir a un registro anterior; readTail (src/subagent-log.js:141) descarta la primera línea aunque el corte caiga justo en un borde de línea; los motivos irrecuperables no distinguen archivo vacío, directorio, línea mayor al tope o hand-off fuera de la ventana. Probes: scratchpad/wg241/.",
+  "acceptance_criteria": [
+    "En modo texto, los tickets record-present-but-empty se listan por key con su motivo, distintos de los sin registro",
+    "Un registro último sin captured_at válido no deja que un registro anterior decida el veredicto",
+    "Si el corte de 8 MiB cae en un borde de línea, la primera línea completa no se descarta"
+  ],
+  "status": "todo",
+  "priority": "low",
+  "labels": [
+    "subagent-log",
+    "audit"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [],
+  "created_at": "2026-12-09T23:13:18.744Z",
+  "updated_at": "2026-12-09T23:13:18.744Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": true,
+  "marker": "[EXPLICIT]",
+  "source_tier": "T1"
+}

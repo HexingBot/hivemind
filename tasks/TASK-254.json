@@ -1,0 +1,28 @@
+{
+  "key": "TASK-254",
+  "title": "Tickets nacen sin source_tier por el CLI new-task, el backlog seeder y el board, sin forma de fijarlo o sin aviso",
+  "description": "Encontrado por el review (M-1) y el wargaming de TASK-251 (2026-12-09, MEDIUM). TASK-251 agregó el aviso de createTask cuando falta source_tier, pero: bin/new-task.js no tiene flag para fijarlo (--source_tier da \"unknown flag\", exit 1), así que todo ticket del CLI nace fallando check:calibration y el aviso pide algo que el CLI no permite; src/backlog-seeder.js:391 (mintTicket) se queda solo con { key } y descarta el aviso (probe: 1 ticket sembrado, 1 fallando el gate, 0 salida); src/task-board.js:1308-1315 (create del board) tampoco pasa source_tier ni devuelve warnings. Probes: scratchpad/wg251/probes/create.mjs y seed.mjs.",
+  "acceptance_criteria": [
+    "bin/new-task.js acepta un flag para fijar source_tier y el ticket creado con él pasa check:calibration",
+    "El backlog seeder y el create del board fijan source_tier o muestran el aviso a quien los usa; ningún camino de creación lo descarta en silencio",
+    "Un ticket creado sin source_tier por cualquier camino sigue creándose (el aviso no bloquea)"
+  ],
+  "status": "todo",
+  "priority": "low",
+  "labels": [
+    "calibration",
+    "cli"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [],
+  "created_at": "2026-12-09T23:07:24.883Z",
+  "updated_at": "2026-12-09T23:07:24.883Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": true,
+  "marker": "[EXPLICIT]",
+  "source_tier": "T1"
+}

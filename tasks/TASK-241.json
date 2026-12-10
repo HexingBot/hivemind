@@ -6,9 +6,15 @@
     "When a subagent ends via SubagentHandback, its log entry carries the hand-off text (or explicitly marks where it is), never an empty string that reads as 'nothing returned'.",
     "When a subagent ends with plain text, the entry still carries that text as it does today.",
     "bin/audit-reviewer-verdict.js tells 'no record' apart from 'record present but empty'.",
-    "Entries that are not a subagent's result (e.g. the human's chat message) are either not logged or clearly labeled."
+    "Entries that are not a subagent's result (e.g. the human's chat message) are either not logged or clearly labeled.",
+    "CU1: un subagente que termina con SubagentHandback: el registro trae el texto del hand-off (leído del último tool_use SubagentHandback de agent_transcript_path) y su origen.",
+    "CU2: un subagente que termina con texto plano: last_assistant_message queda idéntico a hoy.",
+    "CU3: hand-off irrecuperable (transcript ausente, JSONL corrupto o sin ese tool_use): el registro lleva una marca explícita con el motivo, nunca un string vacío mudo; el hook sale 0 sin lanzar.",
+    "CU4: evento sin agent_type y sin transcript: se escribe con kind \"non-subagent\" y nunca cuenta como resultado de subagente.",
+    "CU5: el audit de veredictos sobre un ticket cuyo registro de reviewer está vacío o marcado irrecuperable lo reporta como \"registro presente pero vacío\", distinto de \"sin registro\"; un hand-off recuperado se corrobora normalmente.",
+    "CU6: un registro de agent_type hivemind:reviewer cuenta como reviewer en el audit."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "medium",
   "labels": [
     "hooks",
@@ -16,12 +22,68 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "8b04036",
+    "2585c83"
+  ],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:49:46.279Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md; pre-aprobado por el humano 2026-12-09: \"pre approve all your drafts\", sin revisión línea por línea, se adoptan las opciones recomendadas)\nMedición previa: subagent-log.jsonl de la sesión activa: 21 de 39 registros con last_assistant_message vacío; los 19 vacíos verificables terminaron con tool_use SubagentHandback (input.message 2.766–9.560 chars, solo en agent_transcript_path). Ningún registro con agent_type trae texto. 20 registros agent_type:null sin transcript; 10 repiten un mensaje que el humano escribió después (hipótesis no verificada: agentes internos de Claude Code). Adyacente: reviewer-verdict-provenance filtra agent_type === 'reviewer' exacto y deja afuera hivemind:reviewer.\n1. Objetivo: que el registro de cada subagente contenga lo que devolvió, también con SubagentHandback, y que lo que no es subagente no se haga pasar por uno.\n2. Actor: el Orchestrator y el humano que audita con bin/audit-reviewer-verdict.js.\n3. Problema: el registro durable de TASK-219 está vacío para el 100% de los subagentes con tipo.\n4. Caminos: hand-off por SubagentHandback; texto plano; hand-off irrecuperable; evento sin agent_type ni transcript; audit con registro vacío vs ausente.\n5. Hecho: en una sesión real nueva los registros developer/reviewer muestran su hand-off.\n6. Restricciones: el hook siempre sale 0; append-only, no se reescriben registros; el formato del transcript es interno de Claude Code.\n7. Fuera de alcance: atribución al ticket (TASK-228) y corregir registros históricos.\nDECISIONES (recomendadas, pre-aprobadas): D1 el hook lee agent_transcript_path y extrae el último tool_use SubagentHandback (input.message), con marca explícita de irrecuperable como respaldo. Riesgo abierto registrado: formato interno y posible carrera transcript/SubagentStop (19/19 completos en la muestra). D2 eventos sin agent_type y sin transcript se escriben con kind \"non-subagent\". D3 hivemind:reviewer cuenta como reviewer en el audit (entra en este ticket)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:50:21.636Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 por pre-aprobación explícita de los borradores (\"pre approve all your drafts\").\nCU1: un subagente que termina con SubagentHandback: el registro trae el texto del hand-off (leído del último tool_use SubagentHandback de agent_transcript_path) y su origen.\nCU2: un subagente que termina con texto plano: last_assistant_message queda idéntico a hoy.\nCU3: hand-off irrecuperable (transcript ausente, JSONL corrupto o sin ese tool_use): el registro lleva una marca explícita con el motivo, nunca un string vacío mudo; el hook sale 0 sin lanzar.\nCU4: evento sin agent_type y sin transcript: se escribe con kind \"non-subagent\" y nunca cuenta como resultado de subagente.\nCU5: el audit de veredictos sobre un ticket cuyo registro de reviewer está vacío o marcado irrecuperable lo reporta como \"registro presente pero vacío\", distinto de \"sin registro\"; un hand-off recuperado se corrobora normalmente.\nCU6: un registro de agent_type hivemind:reviewer cuenta como reviewer en el audit.\nTier: tests-after. requires_uat: false."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T23:03:39.705Z",
+      "body": "REVIEW 8b04036 — Verdict: BLOCK. 2 HIGH, 3 MEDIUM, 5 LOW.\nVerificación: test:since 37 files / 462 passed / 1 failed (graph-freshness, conocido); npm test 1415 / 3 failed (conocidos); audit-reviewer-verdict: 247 / 70 examinados / 1 corroborated / 67 unverifiable / 2 not-corroborated (TASK-231, TASK-246, no-matching-log-record). CU1, CU2, CU3 y CU6 funcionan (CU1 confirmado en registros vivos escritos después del commit); el hook sigue saliendo 0; append-only intacto; contenido de usuario no puede falsificar un hand-off.\n[FINDING-HIGH: TASK241-R1] CU4 no se dispara con payloads reales: kind es non-subagent solo si falta el string agent_transcript_path, pero los 22 registros reales con agent_type null traen el path y el archivo no existe; el registro de 2026-12-09T23:00:50Z queda kind subagent con un mensaje que no es de un subagente. El test cubre una forma de payload que no ocurre.\n[FINDING-HIGH: TASK241-R2] \"preferir registros con texto\" deja que un registro de reviewer viejo con texto reemplace al último irrecuperable: corrobora contra el viejo, o acusa verdict-mismatch cuando el viejo era BLOCK y el último PASS no se pudo leer. CU5 pide \"registro presente pero vacío\".\nMEDIUM: M-1 la regex ^(ns:)?reviewer$ acepta cualquier plugin (evil:reviewer corrobora); D3 decía hivemind:reviewer. M-2 sin tope de tamaño en la lectura del transcript. M-3 checklist de hand-off no visible (el Developer lo reportó al Orchestrator).\nLOW: L-1 no exige tool_result exitoso del handback. L-2 no verifica identidad de agente por línea. L-3 handoff_message duplica last_assistant_message. L-4 recordText prefiere handoff_message si discrepan. L-5 state/README.md describe non-subagent como en CU4 pero el código no lo hace."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T23:13:18.599Z",
+      "body": "RE-REVIEW 2585c83 — Verdict: PASS. 0 HIGH, 0 MEDIUM nuevos, 5 LOW.\nVerificación: test:since 2 files / 41 passed; npm test 1416 / 3 failed (conocidos); persist-subagent-hook y audit-reviewer-verdict-cli 7/7; audit real 73 examinados / 1 corroborated / 67 unverifiable / 5 not-corroborated (todos no-matching-log-record, correlación de ticket de TASK-228). Replay del log vivo (solo conteos): 26 registros con agent_type null, todos con path a un archivo inexistente → los 26 dan non-subagent con la lógica nueva; 41 con tipo siguen subagent y recuperan el hand-off del transcript.\nR-1 arreglado: non-subagent cuando agent_type vacío o null y el transcript no existe (string ausente o archivo no presente); null con transcript existente sigue subagent. R-2 arreglado: decide el último registro elegible por timestamp (empate: el último del archivo); vacío → record-present-but-empty, sin caer a uno viejo. M-1 arreglado: solo reviewer y hivemind:reviewer. M-2 arreglado: lectura de los últimos 8 MiB; UTF-8 cortado en el borde y CRLF recuperan bien. El hook sigue saliendo 0.\nLOW: L-1 un registro último sin captured_at o con captured_at inválido rankea como el más viejo y decide uno anterior (el hook siempre escribe ISO). L-2 si el corte cae justo en un borde de línea se descarta igual la primera línea completa. L-3 el motivo no dice que la lectura fue parcial. L-4 el test de M-2 escribe ~9 MiB en el fast tier. L-5 el audit no puede mostrar TASK-241 por la atribución de ticket (TASK-228)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:13:18.708Z",
+      "body": "[FINDING-RESOLVED: TASK241-R1] arreglado en 2585c83; confirmado por la re-review sobre el log vivo (26/26 null-type dan non-subagent) y por el wargaming.\n[FINDING-RESOLVED: TASK241-R2] arreglado en 2585c83; el último registro elegible decide sin caer a uno viejo, confirmado por la re-review y por el wargaming."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:13:38.451Z",
+      "body": "[WARGAMING] engine: hivemind (default, set en PROJECT.md). Challenger con el código real sobre copias (scratchpad/wg241), 9 de 12 rondas, sin HIGH.\nAtacado: CU1 (principal y varios handbacks y handback falso en contenido de usuario y fuera de la ventana y corte en borde y UTF-8 cortado y CRLF), CU2 (principal y texto plano con handback y texto solo de espacios), CU3 (sin path y archivo ausente y JSONL corrupto y vacío y directorio y salida 0 del hook con stdin basura), CU4 (null sin path y null con path inexistente y null con transcript existente y tipos no string y de punta a punta por el hook), CU5 (recuperado y corroborado y mismatch y vacío legacy y irrecuperable y viejo con texto más último vacío y captured_at inválido y CLI texto y json sobre copia del tablero real), CU6 (hivemind:reviewer y reviewer y variantes de mayúsculas y espacios y prefijo)\nSobrevivió: los seis casos sobre la entrada que el hook real produce. Gana el último handback no vacío; los handbacks falsos en contenido de usuario o tool_result se ignoran; el hook salió 0 en las 11 corridas y siguió append-only; el log real usa solo reviewer y hivemind:reviewer.\nNo sobrevivió: MEDIUM el modo texto del CLI muestra record-present-but-empty solo como un número (se ve con --json) → TASK-256. LOW: captured_at inválido deja decidir a un registro viejo; motivos irrecuperables imprecisos; corte en borde de línea descarta una línea completa → TASK-256. LOW variantes de mayúsculas de reviewer no cuentan (conforme a CU6). LOW previo a TASK-241: active_session_id del puntero sin validar permite escribir fuera de state/ con un puntero adulterado.\nE2E corridos acá: persist-subagent-hook y audit-reviewer-verdict-cli → 7/7.\nNo atacado: payloads reales con texto y handback a la vez; sub-subagentes anidados; cambios del schema del transcript; appends concurrentes.\nVeredicto: PASA."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:13:38.766Z",
+      "body": "ENTREGA — TASK-241\n\n1. CASOS DE USO APROBADOS (aprobados por Mato el 2026-12-09, pre-aprobación explícita de los borradores)\n   1. CU1: hand-off por SubagentHandback queda en el registro con su origen -> cumplido\n   2. CU2: texto plano queda idéntico -> cumplido\n   3. CU3: hand-off irrecuperable lleva marca explícita con motivo; el hook sale 0 -> cumplido\n   4. CU4: evento sin agent_type y sin transcript se escribe non-subagent y no cuenta -> cumplido (tras el fix de la review: se juzga por la existencia del archivo, no solo del string)\n   5. CU5: el audit distingue registro presente pero vacío de sin registro -> cumplido (decide el último registro; la etiqueta se ve en --json, en texto solo como número -> TASK-256)\n   6. CU6: hivemind:reviewer cuenta como reviewer -> cumplido (solo esa forma y reviewer)\n\n2. RESULTADO\n   - El actor ahora puede: leer en subagent-log.jsonl lo que cada developer y reviewer devolvió aunque termine con SubagentHandback, y ver qué eventos no son de un subagente; el audit de veredictos ya no confunde un registro vacío con la ausencia de registro.\n   - Dónde quedó: src/subagent-log.js (kind, handoff_message, handoff_origin, motivo irrecuperable, lectura de los últimos 8 MiB del transcript), src/reviewer-verdict-provenance.js (último registro elegible, record-present-but-empty, match exacto), state/README.md.\n   - Commits / PR: 8b04036 (cambio), 2585c83 (fix de la review). Sin PR.\n   - Fuera de alcance a propósito: atribución al ticket (TASK-228) y reescribir registros históricos.\n\n3. WARGAMING\n   - Atacado: CU1 (principal y varios handbacks y handback falso en contenido de usuario y fuera de la ventana y corte en borde y UTF-8 cortado y CRLF), CU2 (principal y texto plano con handback y texto solo de espacios), CU3 (sin path y archivo ausente y JSONL corrupto y vacío y directorio y salida 0 del hook con stdin basura), CU4 (null sin path y null con path inexistente y null con transcript existente y tipos no string y de punta a punta por el hook), CU5 (recuperado y corroborado y mismatch y vacío legacy y irrecuperable y viejo con texto más último vacío y captured_at inválido y CLI texto y json), CU6 (hivemind:reviewer y reviewer y variantes)\n   - Sobrevivió: los seis casos.\n   - No sobrevivió: MEDIUM modo texto del CLI -> TASK-256; LOW registrados en el comentario de wargaming.\n   - E2E corridos acá: persist-subagent-hook y audit-reviewer-verdict-cli -> 7/7.\n   - Veredicto: PASA. Hallazgos HIGH de la review (TASK241-R1, TASK241-R2) resueltos.\n\n4. UAT\n   - Solicitado: no (requires_uat false).\n\n5. ESTADO Y DEUDAS\n   - TASK-256 (seguimiento). TASK-228 sigue pendiente para la atribución de ticket. LOW previo: active_session_id del puntero sin validar."
+    }
+  ],
   "created_at": "2026-10-08T23:12:01.976Z",
-  "updated_at": "2026-10-08T23:12:01.976Z",
+  "updated_at": "2026-12-09T23:13:38.766Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": false
+  "requires_uat": false,
+  "source_tier": "T1",
+  "closed_at": "2026-12-09T23:13:38.766Z",
+  "linked_commits_verification": {
+    "at": "2026-12-09T23:13:38.766Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "8b04036",
+        "state": "verified"
+      },
+      {
+        "sha": "2585c83",
+        "state": "verified"
+      }
+    ]
+  }
 }

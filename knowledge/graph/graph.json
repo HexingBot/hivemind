@@ -1742,10 +1742,22 @@
       "label": "Wargaming engine per project: Wrecker (/wrecker:wargame) or hivemind default"
     },
     {
+      "id": "task-241",
+      "type": "task",
+      "ref": "tasks/TASK-241.json",
+      "label": "subagent-log.jsonl records an empty last_assistant_message when a subagent ends via SubagentHandback"
+    },
+    {
       "id": "task-242",
       "type": "task",
       "ref": "tasks/TASK-242.json",
       "label": "Close guard accepts a [WARGAMING] record that says nothing was attacked, or one written by hand"
+    },
+    {
+      "id": "task-246",
+      "type": "task",
+      "ref": "tasks/TASK-246.json",
+      "label": "Audit legacy cutoff parses local-time dates, applying the lax pre-TASK-242 rule (WG-10)"
     },
     {
       "id": "task-247",
@@ -1758,6 +1770,18 @@
       "type": "task",
       "ref": "tasks/TASK-248.json",
       "label": "UAT audit/gate use updated_at as the close date: an ordinary comment on an old done ticket turns the sensors and CI gate red (WG247-01)"
+    },
+    {
+      "id": "task-249",
+      "type": "task",
+      "ref": "tasks/TASK-249.json",
+      "label": "audit:uat prints \"actionable violations\" and exits 2 for what the doc now calls debt (WG247-02)"
+    },
+    {
+      "id": "task-251",
+      "type": "task",
+      "ref": "tasks/TASK-251.json",
+      "label": "check:calibration reporta \"source_tier missing\" en TASK-241, 243-246 y 248"
     }
   ],
   "edges": [

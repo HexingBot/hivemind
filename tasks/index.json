@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T22:40:33.287Z",
+  "generated_at": "2026-12-10T03:38:11.626Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1414,7 +1414,7 @@
     {
       "key": "TASK-241",
       "title": "subagent-log.jsonl records an empty last_assistant_message when a subagent ends via SubagentHandback",
-      "status": "todo",
+      "status": "done",
       "priority": "medium"
     },
     {
@@ -1444,7 +1444,7 @@
     {
       "key": "TASK-246",
       "title": "Audit legacy cutoff parses local-time dates, applying the lax pre-TASK-242 rule (WG-10)",
-      "status": "todo",
+      "status": "done",
       "priority": "low"
     },
     {
@@ -1462,8 +1462,56 @@
     {
       "key": "TASK-249",
       "title": "audit:uat prints \"actionable violations\" and exits 2 for what the doc now calls debt (WG247-02)",
+      "status": "done",
+      "priority": "low"
+    },
+    {
+      "key": "TASK-250",
+      "title": "append_comment acepta un FINDING-DEGRADED que el guard de cierre después rechaza por superar el scan cap",
+      "status": "in_review",
+      "priority": "medium"
+    },
+    {
+      "key": "TASK-251",
+      "title": "check:calibration reporta \"source_tier missing\" en TASK-241, 243-246 y 248",
+      "status": "done",
+      "priority": "low"
+    },
+    {
+      "key": "TASK-252",
+      "title": "Bump de versión de plugin.json: la 0.23.0 cacheada no conoce closed_at",
+      "status": "todo",
+      "priority": "medium"
+    },
+    {
+      "key": "TASK-253",
+      "title": "check:calibration: una forma de ruta no canónica (mayúsculas, ./, //, .JSON) saltea el mandato de source_tier",
       "status": "todo",
       "priority": "low"
+    },
+    {
+      "key": "TASK-254",
+      "title": "Tickets nacen sin source_tier por el CLI new-task, el backlog seeder y el board, sin forma de fijarlo o sin aviso",
+      "status": "todo",
+      "priority": "low"
+    },
+    {
+      "key": "TASK-255",
+      "title": "audit-close-verification da verified cuando el último [WARGAMING] admite no haber atacado nada pero el bloque 3 del cierre trae una línea Atacado válida",
+      "status": "todo",
+      "priority": "low"
+    },
+    {
+      "key": "TASK-256",
+      "title": "audit-reviewer-verdict: el modo texto muestra \"registro presente pero vacío\" solo como un número; registros sin captured_at y corte en borde de línea",
+      "status": "todo",
+      "priority": "low"
+    },
+    {
+      "key": "TASK-257",
+      "title": "Finding markers: look-alike markers and stray quotes silently accepted then ignored (TASK-250 wargaming MEDIUM/LOW)",
+      "status": "todo",
+      "priority": "medium"
     }
   ]
 }

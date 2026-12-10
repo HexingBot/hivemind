@@ -8,7 +8,13 @@
     "La atribucion nunca se adivina por proximidad temporal: si no hay forma de correlacionar, el registro queda con ticket null, que es honesto, y no con una clave confiada y equivocada.",
     "Medido antes y despues con node bin/audit-reviewer-verdict.js: los seis falsos positivos por mala atribucion se reducen, y TASK-218 sigue reportandose en not-corroborated por verdict-mismatch.",
     "La advertencia sobre la atribucion que hoy esta escrita en CLAUDE.md (seccion Live visibility) queda actualizada a lo que el mecanismo haga despues de este ticket.",
-    "npm run test:all en verde, dist reconstruido y commiteado si cambio src/ o bin/."
+    "npm run test:all en verde, dist reconstruido y commiteado si cambio src/ o bin/.",
+    "CU1: el Orchestrator spawnea por TASK-X y registra el par agentId → TASK-X con el CLI; el registro del stop dice ticket TASK-X con origen spawn.",
+    "CU2: spawn por TASK-X mientras active_task es TASK-Y: el registro dice TASK-X.",
+    "CU3: el mismo agent_id con varios turnos: todos sus registros dicen TASK-X.",
+    "CU4: stop sin par registrado: se usa active_task con ticket_source \"active_task-at-stop\"; nunca se infiere por tiempo.",
+    "CU5: archivo de pares ausente o corrupto: el hook escribe el registro con el fallback y sale 0.",
+    "CU6: audit antes y después: bajan los falsos positivos por mala atribución, TASK-218 sigue not-corroborated, y la advertencia de CLAUDE.md (Live visibility) se actualiza."
   ],
   "status": "todo",
   "priority": "medium",
@@ -27,12 +33,23 @@
       "author": "orchestrator",
       "at": "2026-09-16T15:38:41.613Z",
       "body": "DECISION DE POLITICA (2026-09-16, decision humana de Mato) — CONSTANCIA, NO CIERRE.\n\nLA POLITICA CAMBIO. Se ELIMINA TDD por completo y los gates dejan de ser por proceso: definicion de casos de uso / paths de uso -> implementar -> tests-after (el minimo necesario) -> WARGAMING (la verificacion real, al final de todo) -> UAT solo si se pide o se necesita. Los e2e son tests-after y se ejecutan SOLO DESPUES del wargaming. Documentado en CLAUDE.md (Workflow \"Verification flow\" y Testing \"E2E runs after wargaming\"), .knowledge/canonical/architecture.md, .knowledge/derived/conventions.md, .knowledge/skills/coding.md, .knowledge/skills/planning.md, PLAN.md, PROJECT.md y reviews/REVIEWER-CHECKLIST.md.\n\nQUE LE HACE ESTA POLITICA A ESTE TICKET: NADA QUE LO RESUELVA, Y CONVIENE DECIRLO ASI. El defecto que TASK-228 ataca es de ATRIBUCION, no de verificacion: src/subagent-log.js resuelve el ticket de cada registro con resolveActiveTicket, que lee active_task del bundle EN EL MOMENTO EN QUE EL SUBAGENTE TERMINA, o sea responde \"que ticket conducia el orquestador\" y no \"sobre que trabajo el subagente\". Ningun cambio en el orden de verificacion mueve esa aguja. Los seis falsos positivos medidos (TASK-211, TASK-215, TASK-222, TASK-223, TASK-224, TASK-226 mal atribuidos; TASK-218 el unico hallazgo real) siguen exactamente igual despues de esta politica.\n\nUN EFECTO REAL, PERO INDIRECTO Y EN CONTRA: la politica nueva agrega un paso de WARGAMING al final de cada ticket, o sea MAS spawns de subagentes por ticket y mas probabilidad de dos tickets en vuelo en paralelo — que es precisamente la condicion bajo la cual resolveActiveTicket archiva un registro bajo la clave equivocada. La superficie del GAP CONOCIDO 2 se AGRANDA con esta politica, no se achica. Eso sube la prioridad practica de este ticket en vez de bajarla.\n\nESTE TICKET NO SE CIERRA, Y EL MOTIVO ES CONCRETO. Sus seis criterios exigen trabajo empirico y de codigo que nadie hizo todavia: verificar contra el COMPORTAMIENTO REAL (no contra la documentacion) que identificador esta disponible en el spawn y cual llega en el payload de SubagentStop y si son el mismo valor (AC1); cambiar la atribucion o declarar explicitamente que no se puede por esta via (AC2); mantener ticket null antes que una clave confiada y equivocada (AC3); medir antes y despues con node bin/audit-reviewer-verdict.js (AC4); actualizar la advertencia de CLAUDE.md seccion \"Live visibility\" a lo que el mecanismo haga DESPUES del ticket (AC5); y test:all verde con dist reconstruido (AC6). Cerrarlo con una constancia de politica dejaria los seis sin satisfacer y convertiria el ticket en el registro falso que el propio ticket existe para eliminar. Queda en todo.\n\nNOTA DE ALCANCE SOBRE AC5: la advertencia de CLAUDE.md seccion \"Live visibility while work is in flight\" sigue describiendo el mecanismo ACTUAL (atribucion por active_task al terminar, con fallback a loop_state.current_ticket solo en modo loop, y ticket null si no hay ninguno). Esta sesion NO la toco, a proposito: AC5 pide que refleje lo que el mecanismo haga DESPUES del arreglo, y el arreglo no existe. Reescribirla ahora seria documentar un comportamiento que el codigo no tiene."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:49:46.394Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md; pre-aprobado por el humano 2026-12-09: \"pre approve all your drafts\", sin revisión línea por línea, se adoptan las opciones recomendadas). Va en serie DESPUÉS de TASK-241 (mismos archivos).\nMedición previa: los 15/15 agent_id con tipo del log coinciden con el agentId que devuelve el tool Agent al spawnear, así que spawn y stop se pueden correlacionar. Hoy la atribución usa active_task al terminar; 4 registros con ticket null en 39.\n1. Objetivo: que cada registro quede atribuido al ticket que motivó el spawn.\n2. Actor: el Orchestrator que spawnea y el humano que corre el audit.\n3. Problema: 6 de 7 \"no corroborados\" del audit son mala atribución; el único real es TASK-218.\n4. Caminos: spawn por un ticket con par registrado; dos tickets en vuelo; subagente continuado; stop sin par; archivo de pares ausente o corrupto.\n5. Hecho: audit antes/después con menos falsos positivos y TASK-218 todavía not-corroborated.\n6. Restricciones: sin heurísticas temporales; el hook siempre sale 0; test:all verde.\n7. Fuera de alcance: reatribuir registros históricos y el texto del hand-off (TASK-241).\nDECISIONES (recomendadas, pre-aprobadas): D1 el Orchestrator registra el par agentId → ticket con un CLI explícito después de cada spawn (p. ej. node bin/init.js --record-spawn <agentId> <ticket>). D2 sin par: se usa active_task con ticket_source \"active_task-at-stop\", que el audit trata como no confiable. D3 no se usa el primer prompt del subagente como fuente."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:50:21.755Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 por pre-aprobación explícita de los borradores (\"pre approve all your drafts\").\nCU1: el Orchestrator spawnea por TASK-X y registra el par agentId → TASK-X con el CLI; el registro del stop dice ticket TASK-X con origen spawn.\nCU2: spawn por TASK-X mientras active_task es TASK-Y: el registro dice TASK-X.\nCU3: el mismo agent_id con varios turnos: todos sus registros dicen TASK-X.\nCU4: stop sin par registrado: se usa active_task con ticket_source \"active_task-at-stop\"; nunca se infiere por tiempo.\nCU5: archivo de pares ausente o corrupto: el hook escribe el registro con el fallback y sale 0.\nCU6: audit antes y después: bajan los falsos positivos por mala atribución, TASK-218 sigue not-corroborated, y la advertencia de CLAUDE.md (Live visibility) se actualiza.\nTier: tests-after. requires_uat: true (cifras medidas del audit reportadas al cierre)."
     }
   ],
   "created_at": "2026-09-10T19:50:45.722Z",
-  "updated_at": "2026-09-16T15:38:41.613Z",
+  "updated_at": "2026-12-09T22:50:21.755Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "marker": "[EXPLICIT]",
-  "source_tier": "T2"
+  "source_tier": "T2",
+  "requires_uat": true
 }

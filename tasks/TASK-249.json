@@ -5,9 +5,15 @@
   "acceptance_criteria": [
     "bin/audit-uat.js output wording agrees with docs/uat-baseline.md (broad count reported as debt, not violations); the numbers it prints are unchanged",
     "The exit code for broad debt is decided by the human and documented (keep 2, or 0 with a distinct marker); tests/e2e/uat-audit-cli.spec.js locks the decision",
-    "The sensor failure message names why each ticket needed UAT (uat-only or requires_uat), and no doc comment hard-codes a live board count"
+    "The sensor failure message names why each ticket needed UAT (uat-only or requires_uat), and no doc comment hard-codes a live board count",
+    "CU1: Correr audit:uat sobre el tablero real: mismos números y mismos tickets; el RESULT los llama deuda (cierres post-corte sin veredicto uat), no violaciones, y señala gate:uat como el control que bloquea; exit 0 con una línea distinta de deuda (opción a).",
+    "CU2: Tablero sin deuda: RESULT de 0 con la misma calificación de hoy, sin la palabra \"violations\", exit 0.",
+    "CU3: Si el tablero no se puede leer, sigue saliendo 1 con E_BOARD_READ_FAILURE; con tablero vacío el mensaje queda como hoy.",
+    "CU4: Si el sensor del fast tier falla, el mensaje dice por cada ticket por qué necesitaba UAT: uat-only o requires_uat: true.",
+    "CU5: Ningún comentario de cabecera en bin/ci-uat-gate.js, bin/audit-uat.js ni src/uat-*.js fija un conteo vivo del tablero.",
+    "CU6: gate:uat sigue saliendo 2 y nombra el ticket ante una violación real (ticket que necesitaba UAT, cerrado post-corte, sin veredicto)."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "low",
   "labels": [
     "uat",
@@ -15,12 +21,98 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "0654d87",
+    "c2ed6c7",
+    "8828ec8",
+    "a76e3ec"
+  ],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:44:52.104Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md, confirmado por el humano 2026-12-09)\nMedición previa: `node bin/audit-uat.js` sobre el tablero real imprime 169 base / 4 actionable (TASK-238, 242, 247, 248) y \"RESULT: actionable violations found — see docs/uat-baseline.md.\", exit 2. bin/ci-uat-gate.js:28 fija \"16 post-cutoff\". El mensaje del sensor needsUat en tests/uat-audit.spec.js no dice por qué cada ticket necesitaba UAT.\n1. Objetivo: que audit:uat diga lo mismo que la doc: el conteo amplio post-corte sin veredicto es deuda, no violación.\n2. Actor: quien corre npm run audit:uat; quien lee la falla del sensor del fast tier en npm test.\n3. Problema: imprime \"violations\" y sale 2 por cierres legítimos; el sensor no dice el motivo; un comentario fija un conteo vivo.\n4. Caminos: tablero con deuda; sin deuda; lectura del tablero falla; tablero vacío; falla del sensor; gate con violación real.\n5. Hecho: los números no cambian; cambia la redacción y el exit code de la deuda.\n6. Restricciones: gate:uat (el que bloquea en CI) no se toca.\n7. Fuera de alcance: qué cuenta como deuda y la fecha de corte.\nDECISIÓN del humano (AC2): opción (a), audit:uat con deuda sale 0 e imprime una línea distinta (p. ej. `UAT_AUDIT_DEBT: count=N`)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:44:52.209Z",
+      "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 (\"sí, apruebo los casos, opción (a)\").\nCU1: Correr audit:uat sobre el tablero real: mismos números y mismos tickets; el RESULT los llama deuda (cierres post-corte sin veredicto uat), no violaciones, y señala gate:uat como el control que bloquea; exit 0 con una línea distinta de deuda (opción a).\nCU2: Tablero sin deuda: RESULT de 0 con la misma calificación de hoy, sin la palabra \"violations\", exit 0.\nCU3: Si el tablero no se puede leer, sigue saliendo 1 con E_BOARD_READ_FAILURE; con tablero vacío el mensaje queda como hoy.\nCU4: Si el sensor del fast tier falla, el mensaje dice por cada ticket por qué necesitaba UAT: uat-only o requires_uat: true.\nCU5: Ningún comentario de cabecera en bin/ci-uat-gate.js, bin/audit-uat.js ni src/uat-*.js fija un conteo vivo del tablero.\nCU6 (fallo): gate:uat sigue saliendo 2 y nombra el ticket ante una violación real (ticket que necesitaba UAT, cerrado post-corte, sin veredicto).\nTier: tests-after. requires_uat: true (esta misma lista es el guion de UAT al cierre)."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T22:50:53.230Z",
+      "body": "REVIEW e307507..0654d87 — Verdict: APPROVE. 0 HIGH, 2 MEDIUM, 4 LOW.\nVerificación: test:since 2 files / 19 passed; npm test 1395 passed / 3 failed (conocidos); check:calibration docs/uat-baseline.md limpio. Tablero real: audit:uat 169 base / 4 (TASK-238, 242, 247, 248), UAT_AUDIT_DEBT: count=4, RESULT debt, exit 0; --json exit 0 con el mismo payload; gate:uat COMPLIANT 16 examinados, exit 0.\nCU1 cumplido en el tablero real. CU2 cumplido (RESULT \"0 debt — QUALIFIED\", e2e sin \"violations\" ni marcador). CU3 cumplido (la falla de lectura sale 1 dentro del catch, antes de exitCodeFor). CU4 cumplido en tests/uat-audit.spec.js (whyNeededUat: uat-only si el tier es uat-only, si no requires_uat: true). CU5 cumplido. CU6: gate sin cambios de lógica; el camino de violación queda para el wargaming. Ningún consumidor depende del exit 2 de audit:uat (.github/workflows/ci.yml solo corre gate:uat). Ningún caso aprobado cambió.\nMEDIUM: M-1 los bloques \"RED-GREEN EVIDENCE (do not remove)\" de tests/e2e/uat-audit-cli.spec.js:14-29, :128-130 y tests/uat-audit.spec.js:28-41 quedaron falsos (describen exit 2 y \"return 0\" como estado rojo) y no registran el red run de las aserciones nuevas. M-2 el checklist de hand-off no llegó al reviewer.\nLOW: L-1 el segundo sensor del fast tier (tests/uat-gate.spec.js:178) no dice por qué cada ticket necesitaba UAT. L-2 el mensaje de CU4 no está bloqueado por ningún test y llama loadAllTasks() por ticket. L-3 cabeceras de bin/audit-uat.js:6-7, src/uat-audit.js:4-5 y tests/uat-audit.spec.js:4,25 siguen diciendo \"actionable violations\". L-4 exitCodeFor constante y DEBT_MARKER exportado sin uso."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T22:58:18.125Z",
+      "body": "RE-REVIEW 0654d87..c2ed6c7 — Verdict: PASS. 0 HIGH, 1 MEDIUM, 3 LOW.\nVerificación: test:since 6 files / 53 passed; npm test 1400 passed / 3 failed (conocidos); dist-parity verde (sin bundles afectados).\nM-1 arreglado (bloques RED-GREEN describen TASK-249 y citan tests existentes; el rojo declarado coincide con 0654d87^). L-1 arreglado (tests/uat-gate.spec.js nombra uat-only / requires_uat: true vía describeFlagged). L-2 arreglado (una sola carga; labels bloqueados por labels_uat_only_tier_and_requires_uat_flag). L-3 arreglado (\"post-cutoff debt\"); \"violation\" queda solo donde se refiere al gate o al sensor needsUat. CU1–CU6 sin cambios; ningún comportamiento runtime cambió en el rango.\nMEDIUM: M-2 (arrastrado) el checklist de hand-off no llegó al reviewer; el Developer lo reportó al Orchestrator: los cinco ítems hechos o n/a (camino no especificado: red run con el CLI viejo y ambos sensores reales; red-green: hecho; dist: rebuild sin diff; paridad y calibración: n/a).\nLOW: L-5 cabecera de tests/e2e/uat-audit-cli.spec.js:14-16 dice \"three distinguishable exit codes\" y lista dos. L-6 la forma de salida de describeFlagged no está bloqueada. L-4 (arrastrado) exitCodeFor constante y DEBT_MARKER sin consumidor."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T22:59:07.347Z",
+      "body": "[FINDING-HIGH: WG249-F1] Wargaming: con un ticket de la lista de deuda que sí necesitaba UAT (requires_uat true, post-corte, sin veredicto), audit:uat imprime \"This is NOT a violation\" mientras gate:uat sale 2 y lo nombra; la salida del audit es idéntica byte a byte con el gate verde o rojo. formatReport (bin/audit-uat.js, rama actionable.count > 0) afirma \"not a violation\" sin mirar needsUat. Probe: scratchpad/wg249/probes/mutate.mjs (board wg249/viol). Antes del cambio el audit salía 2 en este caso, así que la incoherencia es nueva."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T23:05:41.384Z",
+      "body": "RE-REVIEW 8828ec8 (fix de WG249-F1 y F2) — Verdict: PASS de código. 0 HIGH de código, 1 MEDIUM, 3 LOW.\nVerificación: test:since 7 files / 54 passed; npm test 1414 / 3 failed (conocidos); uat-audit-cli y uat-gate-cli verdes; audit:uat real sin cambios (4 de deuda, sin línea de violaciones del gate, gate_violations [] en --json); gate:uat COMPLIANT 16 examinados.\nneedsUat se importa de src/uat-gate.js (el mismo predicado que usa el gate); mismo corte, misma verificación de veredicto y mismo closedAtOf; en tableros bien formados el conjunto del audit es igual al del gate (probado con tableros sintéticos todo-needsUat, mixto, ninguno, uat-only pre-corte, closed_at basura). \"The rest are NOT violations.\" se omite si toda la deuda es needsUat. Exit 0 según la decisión humana. F2: etiquetas correctas para tier, flag, ambos y \"not needsUat (unexpected)\".\nPendiente de ticket: requires_uat true sin comentario uat; el marcador de resolución de WG249-F1 después de aceptar el fix.\nMEDIUM: M-1 gateViolationKeys une por un Map de key, así que dos archivos con la misma key rompen la igualdad con el gate (repro: el gate reporta TASK-1 y el audit dice \"NOT a violation\"); requiere un tablero malformado. Fix sugerido de una línea: usar las keys de computeUatGateReport.\nLOW: L-1 sin lock del caso mixto ni de gate_violations en --json. L-2 el RESULT nombra gate:uat dos veces. L-3 el e2e nuevo no tiene nota de red-green del fix de F1."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-09T23:14:08.660Z",
+      "body": "REVIEW a76e3ec (segundo fix, M-1 de la re-review de 8828ec8) — Verdict: PASS. 0 HIGH de código, 1 MEDIUM de proceso, 5 LOW.\nVerificación: test:since 1 file / 16 passed; npm test 1417 / 3 failed (conocidos); audit:uat real exit 0, 5 de deuda, sin línea de violaciones, gate_violations [] en --json; gate:uat COMPLIANT 17 examinados.\ngateViolationKeys devuelve computeUatGateReport({ tasks }).actionable.tickets: misma función, mismo corte y mismo argumento que bin/ci-uat-gate.js, así que el conjunto es igual al del gate por construcción y siempre subconjunto de la deuda. Tableros sintéticos: key duplicada con uno que necesita UAT → gate y audit nuevo dan TASK-1 (el viejo daba []). Ninguna otra línea de salida cambió; exit sigue 0; ningún bundle de dist incluye bin/audit-uat.js. El test nuevo es rojo con el join viejo y lleva línea de daño. CU1–CU6 sin cambios.\nPendiente de ticket: comentario uat; marcador de resolución de WG249-F1.\nMEDIUM: M-2 (arrastrado) checklist de hand-off no visible al reviewer.\nLOW: L-1 docs/uat-baseline.md:148 todavía parafrasea el RESULT viejo. L-2 parámetro _report sin uso. L-3 un ticket sin key imprime count=1 con key vacía (igual que el gate). L-4 la línea de daño es algo abstracta. L-5 gate_violations en --json sin lock de CLI."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:14:08.757Z",
+      "body": "[FINDING-RESOLVED: WG249-F1] arreglado en 8828ec8 y endurecido en a76e3ec (las violaciones salen de computeUatGateReport). Replay del tablero de la sonda de wargaming (scratchpad/wg249/viol): el audit imprime UAT_AUDIT_GATE_VIOLATIONS: count=1 TASK-248 y \"1 of these needed UAT and ARE gate violations\" con exit 0, mientras gate:uat sale 2 nombrando TASK-248."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:14:45.691Z",
+      "body": "[WARGAMING] engine: hivemind (default, set en PROJECT.md). Primera pasada del Challenger sobre 0654d87/c2ed6c7 con el código real (scratchpad/wg249): encontró WG249-F1 (HIGH, el audit decía \"NOT a violation\" sobre un ticket que el gate bloquea) y F2 (etiqueta del sensor). Tras los fixes 8828ec8 y a76e3ec se repitió el ataque con la misma sonda más tableros nuevos.\nAtacado: CU1 (tablero real en texto y --json), CU2 (tablero sin deuda), CU3 (tablero inexistente y tablero vacío), CU4 (etiquetas del sensor para tier, flag, ambos y caso inesperado), CU5 (búsqueda de conteos vivos en las cabeceras), CU6 (tablero con violación real y tablero con key duplicada y tablero mixto)\nSobrevivió: los seis casos. Real: 5 de deuda, sin línea de violaciones, exit 0, gate_violations []. Sin deuda: \"0 debt — QUALIFIED\", exit 0. Inexistente: exit 1 con E_BOARD_READ_FAILURE; vacío: mensaje de conjunto vacío. Violación real: el audit nombra TASK-248 como violación del gate con exit 0 y gate:uat sale 2 nombrándolo. Key duplicada: audit y gate coinciden (antes no).\nNo sobrevivió: WG249-F1 en la primera pasada (resuelto); M-1 de key duplicada en la re-review (resuelto en a76e3ec). Quedan LOW de la review sin atender.\nE2E corridos acá: uat-audit-cli y uat-gate-cli → 10/10.\nNo atacado: tableros con miles de tickets; archivos de ticket con BOM o JSON inválido mezclados con válidos.\nVeredicto: PASA."
+    },
+    {
+      "author": "uat",
+      "at": "2026-12-09T23:14:45.814Z",
+      "body": "1. AC1: la salida de audit:uat coincide con docs/uat-baseline.md y los números no cambian. Observado: el tablero real lista los mismos tickets de deuda y el RESULT dice \"debt … This is NOT a violation; the control that blocks is npm run gate:uat\"; la palabra \"violations\" no aparece. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n2. AC2: el exit code para la deuda lo decidió el humano y quedó fijado. Observado: decisión (a) exit 0 con marcador; el tablero real sale 0 con UAT_AUDIT_DEBT; uat-audit-cli lo fija (10/10 verdes). Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n3. AC3: el sensor nombra por qué cada ticket necesitaba UAT y ninguna cabecera fija un conteo vivo. Observado: tests/helpers/uatWhy.js da uat-only, requires_uat: true o ambos; la búsqueda de conteos en las cabeceras no encuentra nada. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n4. CU1: tablero real, mismos números y tickets, RESULT dice deuda y no violaciones, exit 0. Observado: 5 de deuda (TASK-238, 242, 246, 247, 248), exit 0, sin línea de violaciones; --json gate_violations []. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n5. CU2: tablero sin deuda da el RESULT de 0 sin \"violations\", exit 0. Observado: tablero con solo TASK-251 → \"RESULT: 0 debt — QUALIFIED: board read OK, 1 done ticket(s) examined…\", exit 0. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n6. CU3: tablero ilegible sale 1 con E_BOARD_READ_FAILURE; tablero vacío queda como hoy. Observado: carpeta sin tasks → exit 1 con E_BOARD_READ_FAILURE; tasks vacía → \"no done tickets on the board to examine — an empty examined set…\". Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n7. CU4: el sensor del fast tier dice por cada ticket por qué necesitaba UAT. Observado: uat-audit.spec y uat-gate.spec 27/27 verdes; describeFlagged etiqueta cada ticket con uat-only o requires_uat: true. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n8. CU5: ninguna cabecera de bin/ci-uat-gate.js, bin/audit-uat.js o src/uat-*.js fija un conteo vivo. Observado: la búsqueda de conteos no encuentra nada. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n9. CU6: gate:uat sale 2 y nombra el ticket ante una violación real. Observado: tablero de la sonda → gate:uat exit 2 nombrando TASK-248 con UAT_GATE_VIOLATIONS_FOUND. Verificado por el Orchestrator a pedido del humano. Verdict: PASS\n\nOverall result: PASS"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-09T23:14:58.309Z",
+      "body": "ENTREGA — TASK-249\n\n1. CASOS DE USO APROBADOS (aprobados por Mato el 2026-12-09: \"sí, apruebo los casos, opción (a)\")\n   1. CU1: tablero real, mismos números, RESULT dice deuda, exit 0 -> cumplido\n   2. CU2: tablero sin deuda, RESULT de 0 sin \"violations\", exit 0 -> cumplido\n   3. CU3: tablero ilegible sale 1, vacío queda como hoy -> cumplido\n   4. CU4: el sensor nombra por qué cada ticket necesitaba UAT -> cumplido\n   5. CU5: ninguna cabecera fija un conteo vivo -> cumplido\n   6. CU6: gate:uat sale 2 y nombra el ticket ante una violación real -> cumplido\n\n2. RESULTADO\n   - El actor ahora puede: correr audit:uat y leer la deuda como deuda, sin que se la llame violación; si algún ticket de esa deuda sí bloquea gate:uat, el audit lo nombra como violación del gate con el mismo conjunto que el gate.\n   - Dónde quedó: bin/audit-uat.js (RESULT, marcadores UAT_AUDIT_DEBT y UAT_AUDIT_GATE_VIOLATIONS, gate_violations en --json, exit 0), bin/ci-uat-gate.js (sin conteo fijo), docs/uat-baseline.md, tests/helpers/uatWhy.js y los dos sensores.\n   - Commits / PR: 0654d87, c2ed6c7, 8828ec8 (fix de WG249-F1 y F2), a76e3ec (fix de la re-review M-1). Sin PR.\n   - Fuera de alcance a propósito: el gate:uat en sí no cambió.\n\n3. WARGAMING\n   - Atacado: CU1 (tablero real en texto y --json), CU2 (tablero sin deuda), CU3 (tablero inexistente y tablero vacío), CU4 (etiquetas del sensor), CU5 (búsqueda de conteos vivos en las cabeceras), CU6 (tablero con violación real y tablero con key duplicada y tablero mixto)\n   - Sobrevivió: los seis casos tras los fixes.\n   - No sobrevivió: WG249-F1 en la primera pasada (resuelto en 8828ec8 y a76e3ec).\n   - E2E corridos acá: uat-audit-cli y uat-gate-cli -> 10/10.\n   - Veredicto: PASA.\n\n4. UAT\n   - Solicitado: sí (requires_uat true). Delegado por el humano al Orchestrator (\"delegá los UAT, verificalos vos\"); 9 pasos, todos PASS, registrados en el comentario uat.\n\n5. ESTADO Y DEUDAS\n   - LOW sin atender de la review: docs/uat-baseline.md:148 parafrasea el RESULT viejo; parámetro _report sin uso; gate_violations en --json sin lock de CLI."
+    }
+  ],
   "created_at": "2026-12-09T21:39:34.299Z",
-  "updated_at": "2026-12-09T21:39:34.299Z",
+  "updated_at": "2026-12-09T23:14:58.309Z",
   "jira_key": null,
   "verification_tier": "tests-after",
-  "requires_uat": true
+  "requires_uat": true,
+  "source_tier": "T1",
+  "closed_at": "2026-12-09T23:14:58.309Z",
+  "linked_commits_verification": {
+    "at": "2026-12-09T23:14:58.309Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "0654d87",
+        "state": "verified"
+      },
+      {
+        "sha": "c2ed6c7",
+        "state": "verified"
+      },
+      {
+        "sha": "8828ec8",
+        "state": "verified"
+      },
+      {
+        "sha": "a76e3ec",
+        "state": "verified"
+      }
+    ]
+  }
 }
