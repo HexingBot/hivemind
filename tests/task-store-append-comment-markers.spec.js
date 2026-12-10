@@ -114,6 +114,19 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
     }
   });
 
+  it('CU9 — a DEGRADED with separator but empty / whitespace / invisible-only justification is rejected naming "justificación vacía"; a real one is accepted', async () => {
+    // HARM: prevents a DEGRADED marker that the close guard will ignore from being written as if it closed the HIGH.
+    for (const just of ['', '   ', '\u200B\u200D\uFEFF\u00A0', '⠀']) {
+      const body = `[FINDING-HIGH: WG-1] x\n[FINDING-DEGRADED: WG-1 — ${just}]`;
+      const err = await rejected(makeRepo('t250-cu9'), body);
+      expect(err.message).toContain('justificación vacía');
+      expect(await closeVerdict(body), 'close guard must also not treat it as closed').not.toBeNull();
+    }
+    const dir = makeRepo('t250-cu9-ok');
+    await append(dir, '[FINDING-DEGRADED: WG-1 — falso positivo medido]');
+    expect(JSON.parse(readFileSync(fileOf(dir), 'utf8')).comments).toHaveLength(1);
+  });
+
   it('CU8 — close_task names the cap, not an invalid id, for a cap-overflow marker', async () => {
     // HARM: a false cause ("id inválido / máx 40" for a valid 4-char id) sends the fixer to the wrong place.
     const err = await closeVerdict(DEGRADED_732);

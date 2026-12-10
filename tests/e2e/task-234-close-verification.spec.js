@@ -235,6 +235,9 @@ describe('TASK-234 — the close seam, one lock per approved use case that broke
         author: 'reviewer',
         at: '2026-09-16T01:00:00Z',
         body: '[WARGAMING] Atacado: CU1 (path alternativo)\n[FINDING-HIGH: R-1] evidencia insuficiente.',
+      }, {
+        // TASK-250 CU9: append_comment now rejects a bare DEGRADED at write time, so a legacy one is seeded directly.
+        author: 'orchestrator', at: '2026-09-16T01:30:00Z', body: '[FINDING-DEGRADED: R-1 — ]',
       }],
     });
     const close = () => closeTask({
@@ -246,9 +249,6 @@ describe('TASK-234 — the close seam, one lock per approved use case that broke
     });
 
     // A bare degradation marker with no justification text does NOT unblock.
-    await appendComment({
-      repoRoot: repoDir, key: 'TASK-805', author: 'orchestrator', body: '[FINDING-DEGRADED: R-1 — ]',
-    });
     await expect(close()).rejects.toBeInstanceOf(OpenHighFindingError);
 
     await appendComment({

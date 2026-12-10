@@ -25474,6 +25474,7 @@ function collectFindingMarkerState(comments) {
   const malformed = [];
   const malformedDetails = [];
   const degradedWithoutSeparator = [];
+  const degradedEmptyJustification = [];
   const addMalformed = (detail) => {
     malformedDetails.push(detail);
     malformed.push(describeMalformed(detail));
@@ -25511,6 +25512,8 @@ function collectFindingMarkerState(comments) {
     if (rawId.trim() !== "" && hasVisibleJustification(justification)) {
       closed.add(normalizeFindingId(rawId));
       degraded.add(normalizeFindingId(rawId));
+    } else {
+      degradedEmptyJustification.push(truncatePreview(rawId));
     }
   }
   const wellFormedStarts = /* @__PURE__ */ new Set();
@@ -25530,7 +25533,7 @@ function collectFindingMarkerState(comments) {
       cap: marker === "FINDING-DEGRADED" ? FINDING_DEGRADED_SCAN_CAP : FINDING_MARKER_SCAN_CAP
     });
   }
-  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator };
+  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator, degradedEmptyJustification };
 }
 function describeMalformed(d) {
   if (d.cause === "cap") {
@@ -25541,6 +25544,9 @@ function describeMalformed(d) {
 }
 function describeDegradedWithoutSeparator(preview) {
   return `FINDING-DEGRADED: "${preview}" (causa: falta el separador \u2014 us\xE1 [FINDING-DEGRADED: <id> \u2014 <justificaci\xF3n>] con em-dash o " - ")`;
+}
+function describeDegradedEmptyJustification(preview) {
+  return `FINDING-DEGRADED: "${preview}" (causa: justificaci\xF3n vac\xEDa \u2014 el separador no alcanza, hace falta texto visible despu\xE9s de \xE9l; el close guard ignora este marcador)`;
 }
 var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
 var ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, "i");
@@ -27093,10 +27099,10 @@ async function appendComment({
     );
   }
   const sanitizedBody = sanitizeCommentBody(body);
-  const { malformed: badMarkers, degradedWithoutSeparator } = collectFindingMarkerState([{ body: sanitizedBody }]);
-  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0) {
+  const { malformed: badMarkers, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState([{ body: sanitizedBody }]);
+  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0 || degradedEmptyJustification.length > 0) {
     throw new MalformedFindingMarkerError(
-      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator)].join("; ")} \u2014 the close guard would reject or ignore this marker (TASK-250). Fix it and append again.`
+      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator), ...degradedEmptyJustification.map(describeDegradedEmptyJustification)].join("; ")} \u2014 the close guard would reject or ignore this marker (TASK-250). Fix it and append again; to merely MENTION a marker, wrap it in backticks or double quotes (mentions are not judged).`
     );
   }
   await withTasksLock(repoRoot, async () => {
@@ -27976,7 +27982,7 @@ function createServer({
   server.registerTool(
     "append_comment",
     {
-      description: 'Append a comment ({ author, body }) to a task. Recognized marker conventions for `body` (TASK-234, WG2-H-02): `[CLOSE-EXCEPTION] <reason>`, `[WARGAMING] <what was attacked>` (must be the FIRST thing in the body, and carry a line `Atacado: CU1 (principal, fallo), ...` naming the attacked cases \u2014 TASK-242), `[FINDING-HIGH: <id>] <text>` to open a HIGH finding, `[FINDING-RESOLVED: <id>]` to close it, `[FINDING-DEGRADED: <id> \u2014 <justification>]` to close it via a justified downgrade. TASK-250: a marker the close guard would reject or ignore is REJECTED here with E_MALFORMED_FINDING_MARKER and nothing is written \u2014 an id with spaces or over 40 chars, a "]" past the scan cap (200 for HIGH/RESOLVED; 500 for DEGRADED counting id + separator + justification), or a DEGRADED with no separator. Marker mentions in backticks, double quotes or fenced blocks are not judged. See close_task\'s description and agents/reviewer.md for what reads each marker.',
+      description: 'Append a comment ({ author, body }) to a task. Recognized marker conventions for `body` (TASK-234, WG2-H-02): `[CLOSE-EXCEPTION] <reason>`, `[WARGAMING] <what was attacked>` (must be the FIRST thing in the body, and carry a line `Atacado: CU1 (principal, fallo), ...` naming the attacked cases \u2014 TASK-242), `[FINDING-HIGH: <id>] <text>` to open a HIGH finding, `[FINDING-RESOLVED: <id>]` to close it, `[FINDING-DEGRADED: <id> \u2014 <justification>]` to close it via a justified downgrade. TASK-250: a marker the close guard would reject or ignore is REJECTED here with E_MALFORMED_FINDING_MARKER and nothing is written \u2014 an id with spaces or over 40 chars, a "]" past the scan cap (200 for HIGH/RESOLVED; 500 for DEGRADED counting id + separator + justification), a DEGRADED with no separator, or a DEGRADED whose justification after the separator is empty or only invisible characters (justificaci\xF3n vac\xEDa; CU9). To merely mention a marker, wrap it in backticks, double quotes or a fenced block: mentions are not judged. See close_task\'s description and agents/reviewer.md for what reads each marker.',
       inputSchema: {
         key: external_exports.string().describe("Task key, e.g. TASK-026"),
         author: COMMENT_AUTHOR,

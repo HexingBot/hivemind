@@ -7782,6 +7782,7 @@ function collectFindingMarkerState(comments) {
   const malformed = [];
   const malformedDetails = [];
   const degradedWithoutSeparator = [];
+  const degradedEmptyJustification = [];
   const addMalformed = (detail) => {
     malformedDetails.push(detail);
     malformed.push(describeMalformed(detail));
@@ -7819,6 +7820,8 @@ function collectFindingMarkerState(comments) {
     if (rawId.trim() !== "" && hasVisibleJustification(justification)) {
       closed.add(normalizeFindingId(rawId));
       degraded.add(normalizeFindingId(rawId));
+    } else {
+      degradedEmptyJustification.push(truncatePreview(rawId));
     }
   }
   const wellFormedStarts = /* @__PURE__ */ new Set();
@@ -7838,7 +7841,7 @@ function collectFindingMarkerState(comments) {
       cap: marker === "FINDING-DEGRADED" ? FINDING_DEGRADED_SCAN_CAP : FINDING_MARKER_SCAN_CAP
     });
   }
-  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator };
+  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator, degradedEmptyJustification };
 }
 function describeMalformed(d) {
   if (d.cause === "cap") {

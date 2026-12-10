@@ -9314,6 +9314,7 @@ function collectFindingMarkerState(comments) {
   const malformed = [];
   const malformedDetails = [];
   const degradedWithoutSeparator = [];
+  const degradedEmptyJustification = [];
   const addMalformed = (detail) => {
     malformedDetails.push(detail);
     malformed.push(describeMalformed(detail));
@@ -9351,6 +9352,8 @@ function collectFindingMarkerState(comments) {
     if (rawId.trim() !== "" && hasVisibleJustification(justification)) {
       closed.add(normalizeFindingId(rawId));
       degraded.add(normalizeFindingId(rawId));
+    } else {
+      degradedEmptyJustification.push(truncatePreview(rawId));
     }
   }
   const wellFormedStarts = /* @__PURE__ */ new Set();
@@ -9370,7 +9373,7 @@ function collectFindingMarkerState(comments) {
       cap: marker === "FINDING-DEGRADED" ? FINDING_DEGRADED_SCAN_CAP : FINDING_MARKER_SCAN_CAP
     });
   }
-  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator };
+  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator, degradedEmptyJustification };
 }
 function describeMalformed(d) {
   if (d.cause === "cap") {
@@ -9381,6 +9384,9 @@ function describeMalformed(d) {
 }
 function describeDegradedWithoutSeparator(preview) {
   return `FINDING-DEGRADED: "${preview}" (causa: falta el separador \u2014 us\xE1 [FINDING-DEGRADED: <id> \u2014 <justificaci\xF3n>] con em-dash o " - ")`;
+}
+function describeDegradedEmptyJustification(preview) {
+  return `FINDING-DEGRADED: "${preview}" (causa: justificaci\xF3n vac\xEDa \u2014 el separador no alcanza, hace falta texto visible despu\xE9s de \xE9l; el close guard ignora este marcador)`;
 }
 var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
 var ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, "i");
@@ -11128,10 +11134,10 @@ async function appendComment({
     );
   }
   const sanitizedBody = sanitizeCommentBody(body);
-  const { malformed: badMarkers, degradedWithoutSeparator } = collectFindingMarkerState([{ body: sanitizedBody }]);
-  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0) {
+  const { malformed: badMarkers, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState([{ body: sanitizedBody }]);
+  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0 || degradedEmptyJustification.length > 0) {
     throw new MalformedFindingMarkerError(
-      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator)].join("; ")} \u2014 the close guard would reject or ignore this marker (TASK-250). Fix it and append again.`
+      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator), ...degradedEmptyJustification.map(describeDegradedEmptyJustification)].join("; ")} \u2014 the close guard would reject or ignore this marker (TASK-250). Fix it and append again; to merely MENTION a marker, wrap it in backticks or double quotes (mentions are not judged).`
     );
   }
   await withTasksLock(repoRoot, async () => {

@@ -284,6 +284,7 @@ export function collectFindingMarkerState(comments) {
   // the close guard silently ignores for lack of a separator. Same parse, no second regex.
   const malformedDetails = [];
   const degradedWithoutSeparator = [];
+  const degradedEmptyJustification = []; // TASK-250 CU9: separator present, justification empty/invisible (ignored at close)
   const addMalformed = (detail) => {
     malformedDetails.push(detail);
     malformed.push(describeMalformed(detail));
@@ -325,6 +326,8 @@ export function collectFindingMarkerState(comments) {
     if (rawId.trim() !== '' && hasVisibleJustification(justification)) {
       closed.add(normalizeFindingId(rawId));
       degraded.add(normalizeFindingId(rawId));
+    } else {
+      degradedEmptyJustification.push(truncatePreview(rawId));
     }
   }
 
@@ -354,7 +357,7 @@ export function collectFindingMarkerState(comments) {
       });
   }
 
-  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator };
+  return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator, degradedEmptyJustification };
 }
 
 /**
@@ -374,6 +377,11 @@ function describeMalformed(d) {
 /** TASK-250 — message for a DEGRADED marker with no separator (ignored at close, rejected at write). */
 export function describeDegradedWithoutSeparator(preview) {
   return `FINDING-DEGRADED: "${preview}" (causa: falta el separador — usá [FINDING-DEGRADED: <id> — <justificación>] con em-dash o " - ")`;
+}
+
+/** TASK-250 CU9 — message for a DEGRADED marker whose justification is empty or only invisible glyphs/dashes (ignored at close, rejected at write). */
+export function describeDegradedEmptyJustification(preview) {
+  return `FINDING-DEGRADED: "${preview}" (causa: justificación vacía — el separador no alcanza, hace falta texto visible después de él; el close guard ignora este marcador)`;
 }
 
 // TASK-242 (CU1-CU4) — the structured "Atacado:" line of a wargaming record. Analogous to UAT's

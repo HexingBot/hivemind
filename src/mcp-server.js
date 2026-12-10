@@ -644,8 +644,10 @@ export function createServer({
         + 'E_MALFORMED_FINDING_MARKER and nothing is written — an id with '
         + 'spaces or over 40 chars, a "]" past the scan cap (200 for HIGH/'
         + 'RESOLVED; 500 for DEGRADED counting id + separator + justification), '
-        + 'or a DEGRADED with no separator. Marker mentions in backticks, '
-        + 'double quotes or fenced blocks are not judged. See close_task\'s '
+        + 'a DEGRADED with no separator, or a DEGRADED whose justification '
+        + 'after the separator is empty or only invisible characters '
+        + '(justificación vacía; CU9). To merely mention a marker, wrap it '
+        + 'in backticks, double quotes or a fenced block: mentions are not judged. See close_task\'s '
         + 'description and agents/reviewer.md for what reads each marker.',
       inputSchema: {
         key: z.string().describe('Task key, e.g. TASK-026'),

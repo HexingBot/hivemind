@@ -97,7 +97,7 @@
 // to update — grepped at TASK-235 time; only this module's own header carried
 // the retired assumption.)
 
-import { collectFindingMarkerState, describeDegradedWithoutSeparator, FINDING_ID_MAX_LEN, IGNORABLE_OR_BLANK_RE, checkAtacadoLine, ATACADO_REASON_TEXT } from './finding-markers.js';
+import { collectFindingMarkerState, describeDegradedWithoutSeparator, describeDegradedEmptyJustification, FINDING_ID_MAX_LEN, IGNORABLE_OR_BLANK_RE, checkAtacadoLine, ATACADO_REASON_TEXT } from './finding-markers.js';
 import {
   readFile, readdir, unlink,
 } from 'node:fs/promises';
@@ -2722,11 +2722,11 @@ export async function appendComment({
   // persist a marker the close guard will later reject or silently ignore (TASK-248 became
   // uncloseable without a hand edit after a 732-char DEGRADED was accepted here). Nothing is written.
   const sanitizedBody = sanitizeCommentBody(body);
-  const { malformed: badMarkers, degradedWithoutSeparator } = collectFindingMarkerState([{ body: sanitizedBody }]);
-  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0) {
+  const { malformed: badMarkers, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState([{ body: sanitizedBody }]);
+  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0 || degradedEmptyJustification.length > 0) {
     throw new MalformedFindingMarkerError(
-      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator)].join('; ')} `
-      + '— the close guard would reject or ignore this marker (TASK-250). Fix it and append again.',
+      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator), ...degradedEmptyJustification.map(describeDegradedEmptyJustification)].join('; ')} `
+      + '— the close guard would reject or ignore this marker (TASK-250). Fix it and append again; to merely MENTION a marker, wrap it in backticks or double quotes (mentions are not judged).',
     );
   }
   await withTasksLock(repoRoot, async () => {
