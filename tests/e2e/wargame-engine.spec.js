@@ -46,7 +46,7 @@ describe('TASK-240 CU1 — wargame_engine', () => {
   });
 
   // Harm: a new project with no engine line (or a dropped valid answer) leaves the engine implicit instead of wrecker.
-  it('init_saves_a_valid_answer_and_saves_nothing_when_skipped_or_invalid', async () => {
+  it('init_saves_a_valid_answer_and_defaults_to_wrecker_when_skipped_or_invalid', async () => {
     const { runInit } = await import(PROD.init);
     const { readWargameEngine } = await mod();
     const run = async (answer) => {
@@ -119,6 +119,10 @@ describe('TASK-240 CU1 — wargame_engine', () => {
     writeFileSync(p, FM.replace('schema_version: 1\n', 'schema_version: 1\nwargame_engine: bogus\n'));
     const bad = await runInit({ argv: ['--get-wargame-engine'], repoRoot: dir, prompter: () => { throw new Error('asked'); } });
     expect(bad.result).toEqual({ status: 'invalid', raw: 'bogus' });
+    // an empty `wargame_engine:` value is invalid too (asks), never the silent default
+    writeFileSync(p, FM.replace('schema_version: 1\n', 'schema_version: 1\nwargame_engine:\n'));
+    const empty = await runInit({ argv: ['--get-wargame-engine'], repoRoot: dir, prompter: () => { throw new Error('asked'); } });
+    expect(empty.result.status).toBe('invalid');
   });
 
   // TASK-259 CU5. Harm: an Orchestrator facing a disconnected Wrecker finds no install steps, or reads a stale "ask when unset" rule.
@@ -130,6 +134,9 @@ describe('TASK-240 CU1 — wargame_engine', () => {
       expect(s, f).toContain('/plugin install wrecker@wrecker-marketplace');
       expect(s, f).toContain('status: default');
       expect(s, f).not.toContain('status: unset');
+      expect(s, f).toContain('verify with `/mcp`');
+      expect(s, f).toContain('only if the human chooses it');
+      expect(s, f).not.toContain('hivemind (default)');
     }
   });
 });

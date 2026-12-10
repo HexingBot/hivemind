@@ -787,9 +787,9 @@ async function runWizardAndWriteProjectMd({
     if (!confirmed) {
       return { aborted: true };
     }
-    // TASK-240 CU1 (Main A) — ask which wargaming engine to use. Skipped
-    // (empty) or invalid answers save nothing: no silent choice is ever made,
-    // and the orchestrator asks again at the first wargaming step.
+    // TASK-240 CU1 (Main A) / TASK-259 — ask which wargaming engine to use.
+    // Enter (empty) or an invalid answer is not saved as typed; the fallback
+    // below writes wrecker, the default.
     if (answers.wargame_engine === undefined) {
       const raw = await prompter({
         prompt: 'Wargaming engine: wrecker or hivemind? [Enter = wrecker, the default]',
@@ -800,7 +800,7 @@ async function runWizardAndWriteProjectMd({
         answers = { ...answers, wargame_engine: engine };
       } else if (typeof raw === 'string' && raw.trim() !== '') {
         // eslint-disable-next-line no-console
-        console.warn(`wargame_engine: "${raw.trim()}" is not wrecker|hivemind — not saved; wrecker (the default) will be used.`);
+        console.warn(`wargame_engine: "${raw.trim()}" is not a valid engine; using wrecker, the default.`);
       }
     }
   } else {
@@ -822,7 +822,9 @@ async function runWizardAndWriteProjectMd({
   }
   // TASK-259 — a new project always gets wargame_engine: wrecker unless one was chosen.
   if (answers.wargame_engine === undefined || answers.wargame_engine === null || answers.wargame_engine === '') {
-    answers = { ...answers, wargame_engine: 'wrecker' };
+    // --force re-init keeps an existing explicit choice (L-4).
+    const prev = await readWargameEngine({ repoRoot });
+    answers = { ...answers, wargame_engine: prev.status === 'set' ? prev.engine : 'wrecker' };
   }
   // TASK-128 — seam 2: merge active-pack PROJECT.md contributions
   // (src/pack-hooks.js#applyProjectMdContributions) before the write. Zero

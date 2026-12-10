@@ -173,7 +173,7 @@ describe('AC2 — zero active packs (explicit opt-out): additive, off-by-default
     // Deep-equal regression lock: the frontmatter shape is EXACTLY the
     // pre-hook shape — no tier, no perfil_proyecto, no stray pack keys.
     expect(Object.keys(frontmatter).sort()).toEqual(
-      ['created_at', 'name', 'schema_version', 'type'].sort(),
+      ['created_at', 'name', 'schema_version', 'type', 'wargame_engine'].sort(),
     );
   });
 

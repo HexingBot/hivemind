@@ -43,7 +43,7 @@ export async function readWargameEngine({ repoRoot }) {
   if (vals.length > 1 && new Set(vals).size > 1) return { status: 'invalid', raw: 'duplicate wargame_engine lines disagree' };
   const { frontmatter } = await readProjectMd({ repoRoot });
   const raw = frontmatter.wargame_engine;
-  if (raw === undefined || raw === null || raw === '') return { status: 'default', engine: DEFAULT_WARGAME_ENGINE };
+  if (raw === undefined || raw === null) return { status: 'default', engine: DEFAULT_WARGAME_ENGINE };
   // Hand edits in natural YAML form work: strip matching surrounding quotes and
   // lowercase before validating (TASK-240 LOW-3). Genuinely bad values stay invalid.
   const unquoted = String(raw).trim().replace(/^(["'])(.*)\1$/, '$2');
