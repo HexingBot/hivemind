@@ -64,9 +64,11 @@ was caught by the suite. This section is the highest-yield part of the checklist
       absence is not judgeable in your single pass. The close guard (`checkWargamingRecord` on `transitionStatus`; `closeTask` accepts the fixed-form
       `Atacado: CU<n> (...)` line (TASK-242) in a valid `[WARGAMING]` comment or alone in block 3, and rejects an invalid latest comment) enforces it after the wargaming. A green review is not the
       verification of record; the adversarial pass is.
-- [ ] **Confirm the affected e2e specs were named at hand-off and run at the wargaming step** — not
-      at the hand-off gate, where they no longer belong (2026-09-16). Specs that were named but never
-      executed anywhere are a gap, not a deferral.
+- [ ] **Assess the named affected e2e LIST for sufficiency; do NOT check that they ran (TASK-245)** — you run
+      BEFORE the wargaming step, which owns executing them. Whether they ran is not judgeable in your pass.
+- [ ] **Do NOT require a `uat` comment (TASK-245)** — UAT runs after your pass; the close guard
+      (`checkUatGuard` / `close_task`) owns refusing a close without it. A `requires_uat` ticket with no
+      `uat` comment yet is at most a non-blocking "UAT pending" note, never a HIGH.
 - [ ] **Treat a hand-off claim as a claim.** Session loss has already destroyed red-run evidence
       once. Re-derive rather than trust, and say in your report which you did.
 - [ ] **Re-run the gate yourself** — the scoped selection, the full fast tier, and any named e2e
