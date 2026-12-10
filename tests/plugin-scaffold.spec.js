@@ -188,16 +188,15 @@ describe('AC1 — .claude-plugin/plugin.json declares the plugin', () => {
     expect(manifest.name).toBe('hivemind');
   });
 
-  it('plugin_mcpServers_points_at_the_dot_mcp_json_now_that_P6_ships_it', () => {
-    // FLIPPED BY TASK-026 P6 (the MCP task-store server). The TASK-021 → P7
-    // interim state REMOVED `mcpServers` because .mcp.json did not exist yet (a
-    // dangling reference would fail `claude plugin validate`/`install`). P6 ships
-    // src/mcp-server.js + <REPO_ROOT>/.mcp.json TOGETHER and re-adds the key, so
-    // the assertion flips from "must be undefined" to "must point at ./.mcp.json".
-    // The publish-config no-dangling-reference guard then proves the file resolves.
-    // FAILS until the impl phase adds the key — correct tests-first state.
+  it('plugin_mcpServers_declares_hivemind_tasks_inline', () => {
+    // TASK-258: the server is declared INLINE in plugin.json. A repo-root
+    // .mcp.json (the pre-TASK-258 location) would be re-read by Claude Code as a
+    // project-scope config with undefined plugin variables -> a broken duplicate.
     const manifest = readJson(PLUGIN_MANIFEST);
-    expect(manifest.mcpServers).toBe('./.mcp.json');
+    expect(
+      manifest.mcpServers?.['hivemind-tasks'],
+      'plugin.json is missing mcpServers["hivemind-tasks"]',
+    ).toBeTruthy();
   });
 
   it('plugin_version_is_pinned_for_publish', () => {

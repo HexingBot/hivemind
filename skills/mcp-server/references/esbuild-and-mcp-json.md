@@ -1,4 +1,4 @@
-# esbuild bundling + .mcp.json interpolation (MCP server)
+# esbuild bundling + mcpServers interpolation (MCP server)
 
 ## esbuild: add the third entry
 
@@ -16,7 +16,7 @@ approach.
   bundles cleanly to a single CJS file. Do NOT mark it `external` (that would
   reintroduce the no-node_modules-at-runtime problem).
 - **No banner shebang.** Unlike `bin/*.js`, `src/mcp-server.js` has no
-  `#!/usr/bin/env node` shebang and does not need one — `.mcp.json` invokes it as
+  `#!/usr/bin/env node` shebang and does not need one — plugin.json's `mcpServers` invokes it as
   `node dist/mcp-server.cjs`. Do not add a banner (the existing
   `exactly_one_shebang` guard only concerns the bin entries).
 - **Top-level await.** The CJS format does not allow top-level `await`. Keep the
@@ -39,7 +39,7 @@ approach.
 After bundling, smoke-test: `node dist/mcp-server.cjs` should print the stderr
 banner and wait on stdin. A crash on start is almost always a bundling miss.
 
-## .mcp.json (plugin-bundled stdio server)
+## plugin.json `mcpServers` (plugin-bundled stdio server, declared INLINE — TASK-258; a repo-root `.mcp.json` would be re-read as a project-scope config where plugin variables are undefined)
 
 ```json
 {
@@ -54,7 +54,7 @@ banner and wait on stdin. A crash on start is almost always a bundling miss.
 ```
 
 - **`${CLAUDE_PLUGIN_ROOT}`** — absolute path to the plugin's own install dir.
-  Supported in plugin `.mcp.json` interpolation; use it to locate the bundled
+  Supported in plugin `mcpServers` interpolation; use it to locate the bundled
   server artifact. Points at the immutable cache — fine for *reading* the bundle,
   never for project I/O.
 - **`${CLAUDE_PROJECT_DIR}`** — the project root Claude Code was launched in.
@@ -71,15 +71,16 @@ banner and wait on stdin. A crash on start is almost always a bundling miss.
 
 ## plugin.json + shipped-bin wiring (same change)
 
-- Re-add `"mcpServers": "./.mcp.json"` to `.claude-plugin/plugin.json` (it was
-  removed in TASK-021 / superseded by TASK-027 P7 precisely because `.mcp.json`
-  did not exist yet — P6 re-adds the key and the file together; see the comment
-  in `tests/plugin-scaffold.spec.js` `plugin_mcpServers_is_unset_until_...`).
+- Declare `"mcpServers"` as an INLINE object in `.claude-plugin/plugin.json`
+  (TASK-258). Do NOT point it at a repo-root `.mcp.json`: in the framework repo
+  the plugin root is also the project root, so Claude Code would read that file
+  a second time as a project-scope config where `${CLAUDE_PLUGIN_ROOT}` is
+  undefined, producing a second, broken server in `/mcp`.
 - Add `"dist/mcp-server.cjs"` to `.claude-plugin/shipped-bin.json`'s `bin` array
   so the bundle ships and any shipped-bin allowlist test passes.
 - A "no dangling mcpServers reference" guard lives in
-  `tests/publish-config.spec.js` — once `.mcp.json` exists, that invariant flips
-  from "must be absent" to "must resolve."
+  `tests/publish-config.spec.js` — a string value must resolve to a file; an inline
+  object must carry `hivemind-tasks`.
 
 ## Test-suite touch points the impl phase MUST update
 
@@ -92,6 +93,6 @@ banner and wait on stdin. A crash on start is almost always a bundling miss.
   `.claude/skills/mcp-server/` (dev source) AND `skills/mcp-server/` (plugin
   root), byte-identical SKILL.md — mirror `tests/orchestrator-routing-skill.spec.js`'s
   parity assertion if a drift-guard for this skill is added.
-- The `plugin_mcpServers_is_unset_until_the_mcp_server_ships_in_P6` assertion in
-  `plugin-scaffold.spec.js` expects `manifest.mcpServers` to be **undefined**;
-  P6 must flip it to expect `"./.mcp.json"`.
+- The `plugin_mcpServers_declares_hivemind_tasks_inline` assertion in
+  `plugin-scaffold.spec.js` expects `manifest.mcpServers["hivemind-tasks"]` to be
+  present (inline declaration).

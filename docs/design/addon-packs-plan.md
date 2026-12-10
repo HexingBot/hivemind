@@ -54,7 +54,7 @@ Supply-chain v1: integrity hash verified before install, origin allowlist for pa
 | Surgical file patching | `bin/init.js:702` `--apply-*` branch | `patchAgentModelContent` (`src/agent-generator.js:363-398`) |
 | New `loop_auth` scope (`pack_install`) | `src/loop-auth.js:22` `LOOP_AUTH_SWITCHES` + `state/bundle.schema.json:93` | existing switches + `UNATTENDED_PRESET` |
 | Install/close gating | guard modeled on `src/close-guard.js:103-133` | `loopModeCloseGuard` |
-| Reconciler as MCP tool (optional) | `src/mcp-server.js` factory + `scripts/build-plugin.mjs:74/:49` + `.mcp.json` | `hivemind-tasks` server |
+| Reconciler as MCP tool (optional) | `src/mcp-server.js` factory + `scripts/build-plugin.mjs:74/:49` + plugin.json `mcpServers` | `hivemind-tasks` server |
 | Ticket shape | `tasks/schema.json` (`verification_tier`, `depends_on`, falsifiable `acceptance_criteria`) | — |
 | Atomic writes for lockfile | `src/atomic-write.js:33` `atomicWriteFile` | — |
 
@@ -137,7 +137,7 @@ Principle: **a soft failure never halts the pipeline; it records a gap the final
 
 - `claude mcp list` has **no `--json`** (v2.1.204); output is health-check text. → The probe reads **config files directly**: `.mcp.json` (project) and `~/.claude.json` (user + per-project local) — deterministic JSON — for authoritative *registered* state. `claude mcp list` text is parsed only as a **soft liveness** signal, never as source of truth.
 - Skills probe = glob `**/SKILL.md` (assimilated copies live under `.claude/skills/`).
-- Observed precedence artifact: the repo's own `.mcp.json` `hivemind-tasks` entry fails env-var expansion while the plugin-provided copy connects — confirms multi-scope precedence and that config-file parsing (not CLI text) is the reliable probe.
+- Observed precedence artifact: the repo's own (pre-TASK-258) root `.mcp.json` `hivemind-tasks` entry fails env-var expansion while the plugin-provided copy connects — confirms multi-scope precedence and that config-file parsing (not CLI text) is the reliable probe.
 
 ## 10. Risk register (living)
 

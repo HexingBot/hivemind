@@ -1062,7 +1062,7 @@ export function createServer({
 // main() to snapshot "what bundle is actually loaded" (computeBuildStamp).
 // Mirrors the dual ESM/CJS split immediately below: import.meta.url is
 // truthy under raw ESM execution (fileURLToPath resolves it to a real path);
-// the esbuild CJS bundle — the only real entrypoint per .mcp.json — makes
+// the esbuild CJS bundle — the only real entrypoint per plugin.json mcpServers — makes
 // import.meta an empty object (falsy .url), so the ternary short-circuits to
 // Node's implicit `__filename` binding, always present in a CJS module scope
 // (the `typeof` guard makes this safe under raw ESM too, where `__filename`
@@ -1074,7 +1074,7 @@ const __entryFilePath = import.meta.url
 
 /**
  * Entrypoint: bind repoRoot to CLAUDE_PROJECT_DIR (the user's repo, injected by
- * .mcp.json's env interpolation) and connect a stdio transport. NEVER write to
+ * plugin.json mcpServers env interpolation) and connect a stdio transport. NEVER write to
  * stdout — it carries JSON-RPC; log only to stderr.
  */
 export async function main() {

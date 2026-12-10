@@ -14,7 +14,7 @@
 // TASK-026 P6 added the third entry: src/mcp-server.js -> dist/mcp-server.cjs,
 // which inlines @modelcontextprotocol/sdk + zod (both devDependencies) so the
 // shipped MCP server resolves nothing at runtime. It carries NO shebang (it is
-// invoked as `node dist/mcp-server.cjs` from .mcp.json, not as a bin/*).
+// invoked as `node dist/mcp-server.cjs` from plugin.json mcpServers, not as a bin/*).
 //
 // NO banner: bin/init.js and bin/new-task.js already carry a
 // `#!/usr/bin/env node` shebang and esbuild preserves it. Adding a banner.js

@@ -1372,7 +1372,7 @@ of the bundle's `workflow_step` enum.
 ### MCP server staleness after a rebuild (TASK-204)
 
 `src/mcp-server.js` is bundled into `dist/mcp-server.cjs` and runs as a
-**long-lived stdio process** — `.mcp.json` spawns it once per Claude Code
+**long-lived stdio process** — plugin.json's inline `mcpServers` entry spawns it once per Claude Code
 session, not once per tool call. A guard added to `src/task-store.js` or
 `src/close-guard.js`, rebuilt into the bundle, and committed is **not
 executing** in any MCP server process that started before the rebuild — the
@@ -1394,7 +1394,7 @@ unaffected by this note and remains trustworthy evidence.
 
 **The fix is mechanical, not procedural** — a documented restart step alone
 already failed to prevent both incidents above. It is **two independent
-legs**, not one (fix-round correction): `.mcp.json` spawns
+legs**, not one (fix-round correction): plugin.json's inline `mcpServers` entry spawns
 `${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.cjs`, and for an installed plugin
 `CLAUDE_PLUGIN_ROOT` is the **plugin cache** (populated from the
 marketplace's remote git URL) — a different file from this repo's own

@@ -9,7 +9,7 @@
 // this ticket landed the fix below.
 //
 // FIX-ROUND CORRECTION (reviewer HIGH-1/HIGH-2): the mechanism is TWO
-// independent legs, not one. `.mcp.json` spawns
+// independent legs, not one. plugin.json's inline `mcpServers` entry spawns
 // `${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.cjs`, and for an installed plugin
 // `CLAUDE_PLUGIN_ROOT` is a plugin CACHE (populated from the marketplace's
 // remote git URL) — a DIFFERENT file from this repo's own

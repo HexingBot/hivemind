@@ -1,19 +1,19 @@
 ---
 name: mcp-server
-description: How to build, bundle, register, and test a minimal stdio MCP (Model Context Protocol) server in Node.js with the official @modelcontextprotocol/sdk. Load this when implementing or modifying an MCP server (src/mcp-server.js, .mcp.json), when wrapping internal functions as MCP tools, when bundling the SDK with esbuild into a CJS artifact, or when the eventual Atlassian-MCP migration swaps the task-store backend. Triggers on @modelcontextprotocol/sdk, McpServer, StdioServerTransport, registerTool, InMemoryTransport, or ${CLAUDE_PROJECT_DIR} in an MCP context.
+description: How to build, bundle, register, and test a minimal stdio MCP (Model Context Protocol) server in Node.js with the official @modelcontextprotocol/sdk. Load this when implementing or modifying an MCP server (src/mcp-server.js, plugin.json mcpServers), when wrapping internal functions as MCP tools, when bundling the SDK with esbuild into a CJS artifact, or when the eventual Atlassian-MCP migration swaps the task-store backend. Triggers on @modelcontextprotocol/sdk, McpServer, StdioServerTransport, registerTool, InMemoryTransport, or ${CLAUDE_PROJECT_DIR} in an MCP context.
 ---
 
 # MCP Server (Node.js, stdio) — Team Training Skill
 
 Build a minimal stdio MCP server with the official TypeScript/JS SDK, bundle it
 with esbuild into a committed CJS artifact (same pattern as the other plugin
-entrypoints), register it in a plugin `.mcp.json`, and test it deterministically
+entrypoints), register it inline in `.claude-plugin/plugin.json` `mcpServers`, and test it deterministically
 with the SDK's in-memory transport — no live client needed.
 
 ## When to Use This Skill
 
 Use when authoring or editing `src/mcp-server.js` / `dist/mcp-server.cjs` /
-`.mcp.json`; when wrapping existing functions as MCP tools; when adding
+`plugin.json`'s `mcpServers`; when wrapping existing functions as MCP tools; when adding
 `@modelcontextprotocol/sdk` to esbuild's bundle; when writing a round-trip MCP
 test; or when migrating the task-store MCP surface to a Jira/Atlassian backend
 (the tool names stay; only the wrapped functions change).
@@ -70,7 +70,7 @@ test; or when migrating the task-store MCP surface to a Jira/Atlassian backend
    ```js
    const REPO_ROOT = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
    ```
-   `.mcp.json` substitutes `${CLAUDE_PROJECT_DIR}` into the server's `env`, so
+   plugin.json's `mcpServers` env substitutes `${CLAUDE_PROJECT_DIR}` into the server's `env`, so
    the env var is present in the spawned process. NEVER use `process.cwd()` of
    the bundle, `import.meta.url`, or `${CLAUDE_PLUGIN_ROOT}` for project I/O —
    those point at the immutable plugin cache, not the user's repo.
@@ -91,7 +91,7 @@ test; or when migrating the task-store MCP surface to a Jira/Atlassian backend
    `platform: 'node'`, `target: 'node20'`, `bundle: true`). Then add
    `"dist/mcp-server.cjs"` to `.claude-plugin/shipped-bin.json`'s `bin` array.
 
-6. **Register in `.mcp.json`** at the plugin root, pointing at the **bundle**:
+6. **Register inline in `.claude-plugin/plugin.json`** (`mcpServers` object — NOT a repo-root `.mcp.json`, which Claude Code re-reads as a project-scope config with undefined plugin variables, TASK-258), pointing at the **bundle**:
    ```json
    {
      "mcpServers": {
@@ -105,8 +105,8 @@ test; or when migrating the task-store MCP surface to a Jira/Atlassian backend
    ```
    Because the SDK is bundled into the `.cjs`, NO `NODE_PATH` is needed (this
    supersedes the §E.1 spike sketch that used `${CLAUDE_PLUGIN_DATA}/node_modules`
-   — that was the data-dir approach P3 replaced with esbuild bundling). Re-add
-   `"mcpServers": "./.mcp.json"` to `plugin.json` in the same change.
+   — that was the data-dir approach P3 replaced with esbuild bundling).
+   Put this object as the value of `"mcpServers"` in `plugin.json`.
 
 7. **Test deterministically** with the in-memory transport — see
    [`references/in-memory-test-harness.md`](references/in-memory-test-harness.md).
@@ -169,7 +169,7 @@ test; or when migrating the task-store MCP surface to a Jira/Atlassian backend
   `task-store.js`/`knowledge.js` signatures. (No tool count stated here on
   purpose, TASK-208 fix round — the table there is the live source of truth.)
 - [`references/esbuild-and-mcp-json.md`](references/esbuild-and-mcp-json.md) —
-  esbuild bundling gotchas + the `.mcp.json` interpolation rules.
+  esbuild bundling gotchas + the `mcpServers` interpolation rules.
 
 ## Provenance
 
