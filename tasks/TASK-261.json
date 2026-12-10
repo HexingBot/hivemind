@@ -27,10 +27,20 @@
       "author": "reviewer",
       "at": "2026-12-10T05:14:23.868Z",
       "body": "Review of bd50005 (base 14601aa): REQUEST-CHANGES, no HIGH.\nMEDIUM M-1 tests/helpers/symlinkSupport.js:14-28: the bare catch also wraps mkdtempSync/writeFileSync, so ENOSPC/EMFILE/EBUSY becomes \"no symlinks\" and 8 guard tests skip silently on a capable machine (CU2); the reason always says EPERM. Fix: return false only when symlinkSync fails with a capability code, rethrow anything else, put err.code in the reason; optional REQUIRE_SYMLINKS=1 override.\nMEDIUM M-2 tests/symlink-support.spec.js:11-14: the lock counts af-symprobe-* entries in the shared OS temp dir and races with other probes; pass a private parent dir.\nLOW L-1 the lock does not cover skip/no-skip behaviour of skipUnlessSymlinks; L-2 vitest does not print ctx.skip notes, so keep the stderr line.\nVerified: 3 e2e files 80 pass, 8 skipped with reason; npm test 110 files 1442 pass; test:since 4 files; assertions untouched (diff is import + ctx + one call per test)."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:17:53.815Z",
+      "body": "Re-check of dda4520 (range bd50005..dda4520): REQUEST-CHANGES, no HIGH. M-1, M-2, L-1 fixed (only EPERM/EACCES/ENOSYS/ENOTSUP from symlinkSync returns {ok:false, code}; private parent dir; both skip directions locked). CAN_SYMLINK is a real boolean (PROBE.ok); e2e callers untouched. New MEDIUM M-3: tests/symlink-support.spec.js:25-33 fails whenever REQUIRE_SYMLINKS=1 is set. LOW L-3: probe cleanup rmSync has no retries (EBUSY flake); L-4: skipReason prints \"undefined\" with a fake can=false. Verified: 3 e2e files 80 pass / 8 skipped with code EPERM; npm test 1443 pass; REQUIRE_SYMLINKS=1 makes the 3 operating-mode symlink tests fail as intended."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:21:11.376Z",
+      "body": "Re-check of 06366af (range dda4520..06366af; full range 14601aa..06366af): PASS. M-3 fixed (require flag injectable; lock passes 2/2 with and without REQUIRE_SYMLINKS=1 and asserts the throw branch); L-3 fixed (rmSync retries); L-4 fixed (code falls back to unknown). 3 e2e files 80 pass / 8 skipped; REQUIRE_SYMLINKS=1 makes push-gate-hook's 2 symlink tests fail loudly; npm test 110 files 1443 pass. Carried LOW L-2: keep the stderr SKIPPED line (vitest does not show the skip note). No HIGH or MEDIUM open."
     }
   ],
   "created_at": "2026-12-10T05:06:01.107Z",
-  "updated_at": "2026-12-10T05:14:23.868Z",
+  "updated_at": "2026-12-10T05:21:11.376Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": false,

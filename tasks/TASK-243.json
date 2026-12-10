@@ -61,10 +61,15 @@
       "author": "reviewer",
       "at": "2026-12-10T05:13:51.488Z",
       "body": "Re-review round 3 (fc85abf, range 244f46a..fc85abf): BLOCK.\n[FINDING-RESOLVED: TASK243-R3] the five reported inputs (fence in a - or 1. list item; multi-line comment opened mid-line or after a list marker) return missing. M-4 resolved; M-5 ~~~-in-list-item resolved. No regression on R1, R2, M-3, CU1-CU8; 78 board comments give the same verdict at fc85abf, c169c82 and pre-ticket.\n[FINDING-HIGH: TASK243-R4] A nothing-attacked record passes with its Atacado line inside a ~~~ fence or a multi-line comment: an indented fence line ends the block early, an indented or list-prefixed opener swallows the real opener, or a mid-line comment's closer is backticked, quoted or inside a fence. Nine inputs missing at c169c82 are ok at fc85abf.\nMEDIUM: M-6 an unclosed backtick fence is live again; M-7 the any-indent opener can hide a visible invalid line beside a valid one; M-8 false missing after a list item that only mentions an opener.\nOut-of-scope items agreed as acceptable residuals (predate the ticket, obfuscation-only): lazy blockquote continuation, indented code after a heading without a blank line, non-CommonMark list markers, 6-space code in a list item, L-1, L-2.\nnpm test: 3 known failures only; direct specs 14/14, e2e 14/14."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:20:08.636Z",
+      "body": "Re-review round 4 (943b97f, range fc85abf..943b97f): REQUEST-CHANGES.\n[FINDING-RESOLVED: TASK243-R4] all nine R4 inputs, the three backtick variants and the M-6 unclosed-backtick inputs return missing; no earlier input regressed (R1, R2, R3, M-3, M-4, M-5, CU1-CU8). 81 board comments give the same verdict at 943b97f, c169c82 and pre-ticket. 145-input probe set: all 120 fixed expectations match.\n[FINDING-HIGH: TASK243-R5] isEnclosed exempts a <!-- inside a textual single-backtick span; when the backtick runs are mis-paired for a renderer, a multi-line comment opened mid-line still hides nothing from the guard (2 inputs missing at c169c82 are ok). One-line fix: drop the backtick exemption.\nMEDIUM M-9 (predates the ticket, outside CU4): a stray ``` earlier makes an unclosed line-start backtick fence count as a closer; recommended as a documented residual. M-7, M-8 stand as accepted.\nLOW: the missing reason text is now also shown for a real line skipped by the enclosure test.\nnpm test: 3 known failures only; direct specs 14/14; e2e 14/14."
     }
   ],
   "created_at": "2026-12-09T20:59:33.286Z",
-  "updated_at": "2026-12-10T05:13:51.488Z",
+  "updated_at": "2026-12-10T05:20:08.636Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": true,
