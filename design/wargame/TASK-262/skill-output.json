@@ -1,0 +1,29 @@
+{"engine":"wrecker","version":"0.2.1","mode":"full","random_seed":7,
+"specs":[
+{"uc":"CU1","spec_path":"design/wargame/TASK-262/CU1.md","spec_version":"CU1-v1","spec_sha256":"40b047e6462b1ae8af4321ea57cbc2ffac4e7b0307bac75cd331cd7fd4fc1f30","reused":false,"session_id":"S-CU1-7-r15",
+"coverage":{"steps_reached":{"reached":4,"total":4,"pct":100},"states":{"visited":3,"total":3,"pct":100},"transitions":{"visited":4,"total":4,"pct":100},"forbidden_pairs":{"tried":6,"total":8,"pct":75}},
+"paths_attacked":[{"flow":"main","kind":"main","steps":2,"steps_reached":2,"reached":true,"attacked":true,"findings":2},{"flow":"2a","kind":"alternate","condition":"the measured run shows zero raw EPERM","steps":1,"steps_reached":1,"reached":true,"attacked":true,"findings":0},{"flow":"2b","kind":"alternate","condition":"the measured run shows raw EPERM","steps":1,"steps_reached":1,"reached":true,"attacked":true,"findings":0}],
+"not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+"finished":true,"stop_reason":"saturation","resumes":0,
+"findings":[
+{"id":"W-CU1-2488d9a83a39","type":"gap","plausibility":"high","verified":false,"explanation":"At step 2 (report_reproduced_with_call), with no inject active, the play tried report_reproduced_with_call and the condition on eperm_seen did not hold; no flow declared at step 2 (report_reproduced_with_call) covers that case, so the spec does not say what happens next.","step_cited":"2"},
+{"id":"W-CU1-ce4a80c5e221","type":"gap","plausibility":"high","verified":false,"explanation":"After the play had already ended at end step end_success (success) the spec does not say what happens to 3 actions tried after the end: report_reproduced_with_call, run_concurrent_spec_under_contention, record_eperm_seen (1 finding folded; see wargame_findings).","step_cited":"end_success","folded_ids":["W-CU1-ce4a80c5e221"]},
+{"id":"W-CU1-7b7a27008013","type":"gap","plausibility":"medium","verified":false,"explanation":"At step 1 (run_concurrent_spec_under_contention) the spec does not say what happens to 2 actions done out of order: report_reproduced_with_call, record_eperm_seen (1 finding folded; see wargame_findings).","step_cited":"1","folded_ids":["W-CU1-7b7a27008013"]}
+]},
+{"uc":"CU2","spec_path":"design/wargame/TASK-262/CU2.md","spec_version":"CU2-v1","spec_sha256":"c0b19bb597f342a2a28cdca9052a56fc432a651ed8ab0225dc83d7a4f6cb1491","reused":false,"session_id":"S-CU2-7-r14",
+"coverage":{"steps_reached":{"reached":3,"total":3,"pct":100},"states":{"visited":4,"total":4,"pct":100},"transitions":{"visited":3,"total":3,"pct":100},"forbidden_pairs":{"tried":0,"total":9,"pct":0}},
+"paths_attacked":[{"flow":"main","kind":"main","steps":2,"steps_reached":2,"reached":true,"attacked":true,"findings":0},{"flow":"2a","kind":"exception","condition":"the writer keeps losing the lock until the wait limit","steps":1,"steps_reached":1,"reached":true,"attacked":true,"findings":0}],
+"not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+"finished":true,"stop_reason":"saturation","resumes":0,"findings":[]},
+{"uc":"CU3","spec_path":"design/wargame/TASK-262/CU3.md","spec_version":"CU3-v1","spec_sha256":"f173b3f453829e9015538661f415303b6428dd509e34745973e69f9ab024ee41","reused":false,"session_id":"S-CU3-7-r14",
+"coverage":{"steps_reached":{"reached":2,"total":2,"pct":100},"states":{"visited":3,"total":3,"pct":100},"transitions":{"visited":2,"total":2,"pct":100},"forbidden_pairs":{"tried":0,"total":4,"pct":0}},
+"paths_attacked":[{"flow":"main","kind":"main","steps":2,"steps_reached":2,"reached":true,"attacked":true,"findings":0}],
+"not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+"finished":true,"stop_reason":"saturation","resumes":0,"findings":[]},
+{"uc":"CU4","spec_path":"design/wargame/TASK-262/CU4.md","spec_version":"CU4-v1","spec_sha256":"6da538d8539fae42fe2b8f2cc075b4c45c93ccd5108c4b40110d99adb685167f","reused":false,"session_id":"S-CU4-7-r13",
+"coverage":{"steps_reached":{"reached":2,"total":2,"pct":100},"states":{"visited":2,"total":2,"pct":100},"transitions":{"visited":2,"total":2,"pct":100},"forbidden_pairs":{"tried":0,"total":2,"pct":0}},
+"paths_attacked":[{"flow":"main","kind":"main","steps":1,"steps_reached":1,"reached":true,"attacked":true,"findings":0},{"flow":"1a","kind":"alternate","condition":"the concurrency spec cannot go back to the parallel lane","steps":1,"steps_reached":1,"reached":true,"attacked":true,"findings":0}],
+"not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+"finished":true,"stop_reason":"saturation","resumes":0,"findings":[]}
+],
+"mapping":{"blocking":[],"questions":["W-CU1-2488d9a83a39","W-CU1-ce4a80c5e221","W-CU1-7b7a27008013"]}}
