@@ -11145,7 +11145,7 @@ ${description || ""}`;
 function checkSourceTierMissing({ source_tier }) {
   if (source_tier !== void 0 && source_tier !== null && source_tier !== "") return [];
   return [
-    "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Advisory only: the ticket was created."
+    "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Set it with the `source_tier` field (MCP create_task / board form) or the `--source-tier` flag (bin/new-task.js). Advisory only: the ticket was created."
   ];
 }
 function assertCommentMarkersWellFormed(sanitizedBody, prefix) {
@@ -11530,7 +11530,7 @@ async function mintTicket({ repoRoot, template, tag, now }) {
   const labels = Array.from(
     /* @__PURE__ */ new Set(["seed", ...Array.isArray(template.labels) ? template.labels : []])
   );
-  const { key } = await createTask({
+  const { key, warnings } = await createTask({
     repoRoot,
     title: template.title,
     description: template.description,
@@ -11551,7 +11551,13 @@ async function mintTicket({ repoRoot, template, tag, now }) {
     body,
     now
   });
-  return key;
+  return { key, warnings: Array.isArray(warnings) ? warnings : [] };
+}
+function reportWarnings(key, warnings, sink) {
+  for (const w of warnings) {
+    sink.push({ key, warning: w });
+    console.error(`${key}: ${w}`);
+  }
 }
 async function seedBacklog({
   repoRoot,
@@ -11566,24 +11572,28 @@ async function seedBacklog({
   }
   const useCases = normalizeUseCases(answers && answers.primary_use_cases);
   const created = [];
+  const allWarnings = [];
   for (const tpl of COMMON_TEMPLATES) {
-    const key = await mintTicket({ repoRoot, template: tpl, tag: "common", now });
+    const { key, warnings } = await mintTicket({ repoRoot, template: tpl, tag: "common", now });
     created.push(key);
+    reportWarnings(key, warnings, allWarnings);
   }
   for (const uc of new Set(useCases)) {
     const templates = USE_CASE_TEMPLATES[uc];
     if (!templates) continue;
     for (const tpl of templates) {
-      const key = await mintTicket({ repoRoot, template: tpl, tag: uc, now });
+      const { key, warnings } = await mintTicket({ repoRoot, template: tpl, tag: uc, now });
       created.push(key);
+      reportWarnings(key, warnings, allWarnings);
     }
   }
   const planTemplate = buildPlanTemplate(answers);
   if (planTemplate) {
-    const key = await mintTicket({ repoRoot, template: planTemplate, tag: "plan", now });
+    const { key, warnings } = await mintTicket({ repoRoot, template: planTemplate, tag: "plan", now });
     created.push(key);
+    reportWarnings(key, warnings, allWarnings);
   }
-  return { created };
+  return { created, warnings: allWarnings };
 }
 
 // src/use-case-specs.js

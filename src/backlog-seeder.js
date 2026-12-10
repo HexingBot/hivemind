@@ -388,7 +388,7 @@ async function mintTicket({ repoRoot, template, tag, now }) {
   const labels = Array.from(
     new Set(['seed', ...(Array.isArray(template.labels) ? template.labels : [])]),
   );
-  const { key } = await createTask({
+  const { key, warnings } = await createTask({
     repoRoot,
     title: template.title,
     description: template.description,
@@ -418,7 +418,19 @@ async function mintTicket({ repoRoot, template, tag, now }) {
     body,
     now,
   });
-  return key;
+  // CU4 — createTask's advisory warnings (e.g. missing source_tier) must not be
+  // dropped: surface them per ticket to whoever runs the seeder.
+  return { key, warnings: Array.isArray(warnings) ? warnings : [] };
+}
+
+// CU4 — print each advisory warning to stderr, tagged with the ticket key, and
+// collect it on the return value. Never throws; warnings never block minting.
+function reportWarnings(key, warnings, sink) {
+  for (const w of warnings) {
+    sink.push({ key, warning: w });
+    // eslint-disable-next-line no-console
+    console.error(`${key}: ${w}`);
+  }
 }
 
 /**
@@ -449,11 +461,13 @@ export async function seedBacklog({
   // tasks/ is self-bootstrapped by createTask (TASK-009 AC7) — no mkdir here.
 
   const created = [];
+  const allWarnings = [];
 
   // ---- Step 3: common starter(s) ----
   for (const tpl of COMMON_TEMPLATES) {
-    const key = await mintTicket({ repoRoot, template: tpl, tag: 'common', now });
+    const { key, warnings } = await mintTicket({ repoRoot, template: tpl, tag: 'common', now });
     created.push(key);
+    reportWarnings(key, warnings, allWarnings);
   }
 
   // ---- Step 4: per-use-case ----
@@ -471,8 +485,9 @@ export async function seedBacklog({
       // TASK-017 AC6 — sequential await is deliberate. Parallelizing the mint
       // would race the monotonic-key derivation inside createTask's
       // atomic-write step. Do not refactor to Promise.all.
-      const key = await mintTicket({ repoRoot, template: tpl, tag: uc, now });
+      const { key, warnings } = await mintTicket({ repoRoot, template: tpl, tag: uc, now });
       created.push(key);
+      reportWarnings(key, warnings, allWarnings);
     }
   }
 
@@ -481,9 +496,10 @@ export async function seedBacklog({
   // definition. Skipped entirely when the definition is empty (AC2).
   const planTemplate = buildPlanTemplate(answers);
   if (planTemplate) {
-    const key = await mintTicket({ repoRoot, template: planTemplate, tag: 'plan', now });
+    const { key, warnings } = await mintTicket({ repoRoot, template: planTemplate, tag: 'plan', now });
     created.push(key);
+    reportWarnings(key, warnings, allWarnings);
   }
 
-  return { created };
+  return { created, warnings: allWarnings };
 }

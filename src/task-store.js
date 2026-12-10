@@ -2323,7 +2323,8 @@ function checkSourceTierMissing({ source_tier }) {
   return [
     'This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier '
       + '(T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. '
-      + 'Advisory only: the ticket was created.',
+      + 'Set it with the `source_tier` field (MCP create_task / board form) or the `--source-tier` flag '
+      + '(bin/new-task.js). Advisory only: the ticket was created.',
   ];
 }
 

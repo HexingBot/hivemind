@@ -21,7 +21,8 @@ import { runQuestionnaire } from '../src/question-engine.js';
 import { resolveRepoRoot } from '../src/repo-root.js';
 
 const REPEATABLE = new Set(['--ac', '--label', '--depends']);
-const SINGLE = new Set(['--title', '--description', '--priority', '--tier']);
+const SINGLE = new Set(['--title', '--description', '--priority', '--tier', '--source-tier']);
+const SOURCE_TIERS = ['T1', 'T2', 'T3', 'T4', 'TX'];
 
 /**
  * Parse argv into { title, description, ac[], priority, labels[], dependsOn[] }.
@@ -36,6 +37,7 @@ function parseArgs(argv) {
     labels: [],
     dependsOn: [],
     tier: undefined,
+    sourceTier: undefined,
   };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
@@ -54,6 +56,13 @@ function parseArgs(argv) {
       case '--label': out.labels.push(value); break;
       case '--depends': out.dependsOn.push(value); break;
       case '--tier': out.tier = value; break;
+      case '--source-tier':
+        // CU2 — fail before any prompt or disk write.
+        if (!SOURCE_TIERS.includes(value)) {
+          throw new Error(`invalid --source-tier "${value}" — must be one of ${SOURCE_TIERS.join(', ')}`);
+        }
+        out.sourceTier = value;
+        break;
     }
   }
   return out;
@@ -175,6 +184,7 @@ export async function runCli({ argv, prompter, repoRoot, now }) {
     labels: parsed.labels,
     depends_on: parsed.dependsOn,
     ...(parsed.tier !== undefined ? { verification_tier: parsed.tier } : {}),
+    ...(parsed.sourceTier !== undefined ? { source_tier: parsed.sourceTier } : {}),
     now,
   });
 }

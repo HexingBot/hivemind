@@ -709,6 +709,16 @@ function buildHtml() {
       <label class="form-label" for="nt-acs">Acceptance criteria <span style="color:var(--text-muted);font-weight:400">(optional — one per line)</span></label>
       <textarea class="form-textarea" id="nt-acs" placeholder="The feature works as described.&#10;Edge cases are handled."></textarea>
     </div>
+    <div class="form-row">
+      <label class="form-label" for="nt-source-tier">Source tier <span style="color:var(--text-muted);font-weight:400">(needed by check:calibration)</span></label>
+      <select class="form-select" id="nt-source-tier">
+        <option value="" selected>(none)</option>
+        <option value="T1">T1</option>
+        <option value="T2">T2</option>
+        <option value="T3">T3</option>
+        <option value="T4">T4</option>
+      </select>
+    </div>
     <div id="new-ticket-error"></div>
     <div class="modal-actions">
       <button class="btn-cancel" id="nt-cancel">Cancel</button>
@@ -860,6 +870,7 @@ function buildHtml() {
   var ntDesc = document.getElementById('nt-description');
   var ntPriority = document.getElementById('nt-priority');
   var ntAcs = document.getElementById('nt-acs');
+  var ntSourceTier = document.getElementById('nt-source-tier');
   var ntError = document.getElementById('new-ticket-error');
   var ntSubmit = document.getElementById('nt-submit');
 
@@ -868,6 +879,7 @@ function buildHtml() {
     ntDesc.value = '';
     ntPriority.value = 'medium';
     ntAcs.value = '';
+    ntSourceTier.value = '';
     ntError.style.display = 'none';
     ntError.textContent = '';
     ntSubmit.disabled = false;
@@ -915,6 +927,7 @@ function buildHtml() {
           description: ntDesc.value.trim(),
           priority: ntPriority.value,
           acceptance_criteria: acceptance_criteria.length ? acceptance_criteria : undefined,
+          source_tier: ntSourceTier.value || undefined,
         }),
       });
       var data = await res.json();
@@ -924,9 +937,17 @@ function buildHtml() {
         ntSubmit.disabled = false;
         return;
       }
-      // Success: close modal, refresh board.
-      closeNewTicketModal();
+      // Success: refresh board. CU5 — an advisory warning (e.g. missing
+      // source_tier) is shown in the modal (textContent, XSS-safe) and the modal
+      // stays open until dismissed; the ticket WAS created.
       await fetchAndRender();
+      if (data.warnings && data.warnings.length) {
+        ntError.textContent = data.key + ' created. ' + data.warnings.join(' ');
+        ntError.style.display = 'block';
+        ntSubmit.disabled = true;
+        return;
+      }
+      closeNewTicketModal();
     } catch (err) {
       ntError.textContent = err.message || 'network error';
       ntError.style.display = 'block';
@@ -1282,7 +1303,7 @@ export function createBoardServer({ repoRoot } = {}) {
         }
 
         // Server-side validation — fail fast before touching disk.
-        const { title, description = '', priority, acceptance_criteria } = body;
+        const { title, description = '', priority, acceptance_criteria, source_tier } = body;
 
         if (!title || typeof title !== 'string' || !title.trim()) {
           sendJson(res, 400, { error: 'title must be a non-empty string' });
@@ -1305,20 +1326,21 @@ export function createBoardServer({ repoRoot } = {}) {
             : DEFAULT_AC;
 
         try {
-          const { key } = await createTask({
+          const { key, warnings } = await createTask({
             repoRoot,
             title: title.trim(),
             description: typeof description === 'string' ? description : '',
             priority,
             acceptance_criteria: resolvedACs,
+            ...(source_tier ? { source_tier } : {}),
           });
-          sendJson(res, 201, { ok: true, key });
+          sendJson(res, 201, { ok: true, key, warnings: warnings || [] });
         } catch (err) {
           // createTask throws for validation errors (bad priority, empty AC, etc.)
           // as well as disk errors. Only bubble disk errors to 500; validation
           // errors (which should have been caught above) stay 400.
           const msg = (err && err.message) || 'create failed';
-          if (/invalid priority|acceptance_criteria|invalid verification_tier/.test(msg)) {
+          if (/invalid priority|acceptance_criteria|invalid verification_tier|source_tier/.test(msg)) {
             sendJson(res, 400, { error: msg });
           } else {
             sendJson(res, 500, { error: msg });

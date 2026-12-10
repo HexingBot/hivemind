@@ -8253,7 +8253,7 @@ ${description || ""}`;
 function checkSourceTierMissing({ source_tier }) {
   if (source_tier !== void 0 && source_tier !== null && source_tier !== "") return [];
   return [
-    "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Advisory only: the ticket was created."
+    "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Set it with the `source_tier` field (MCP create_task / board form) or the `--source-tier` flag (bin/new-task.js). Advisory only: the ticket was created."
   ];
 }
 async function deriveNextKey(repoRoot) {
@@ -8522,7 +8522,8 @@ function resolveRepoRoot(env, cwd) {
 // bin/new-task.js
 var import_meta = {};
 var REPEATABLE = /* @__PURE__ */ new Set(["--ac", "--label", "--depends"]);
-var SINGLE = /* @__PURE__ */ new Set(["--title", "--description", "--priority", "--tier"]);
+var SINGLE = /* @__PURE__ */ new Set(["--title", "--description", "--priority", "--tier", "--source-tier"]);
+var SOURCE_TIERS = ["T1", "T2", "T3", "T4", "TX"];
 function parseArgs(argv) {
   const out = {
     title: void 0,
@@ -8531,7 +8532,8 @@ function parseArgs(argv) {
     priority: void 0,
     labels: [],
     dependsOn: [],
-    tier: void 0
+    tier: void 0,
+    sourceTier: void 0
   };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
@@ -8563,6 +8565,12 @@ function parseArgs(argv) {
         break;
       case "--tier":
         out.tier = value;
+        break;
+      case "--source-tier":
+        if (!SOURCE_TIERS.includes(value)) {
+          throw new Error(`invalid --source-tier "${value}" \u2014 must be one of ${SOURCE_TIERS.join(", ")}`);
+        }
+        out.sourceTier = value;
         break;
     }
   }
@@ -8656,6 +8664,7 @@ async function runCli({ argv, prompter, repoRoot, now }) {
     labels: parsed.labels,
     depends_on: parsed.dependsOn,
     ...parsed.tier !== void 0 ? { verification_tier: parsed.tier } : {},
+    ...parsed.sourceTier !== void 0 ? { source_tier: parsed.sourceTier } : {},
     now
   });
 }

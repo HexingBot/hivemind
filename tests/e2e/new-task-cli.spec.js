@@ -330,7 +330,7 @@ describe('TASK-189 follow-up — entry-script prints warnings, still exits 0', (
     expect(stderr).toMatch(/schema/i);
   });
 
-  it('a ticket with no dangerous-surface mention prints only the source_tier advisory (TASK-251: the CLI has no source_tier flag) and exits 0', () => {
+  it('a ticket with no dangerous-surface mention prints only the source_tier advisory (TASK-251; names --source-tier since TASK-254) and exits 0', () => {
     const repoDir = makeTmpDir('af-ntcli-nowarn');
     makeRepoSkeleton(repoDir, {});
 
