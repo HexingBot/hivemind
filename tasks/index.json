@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T05:31:11.945Z",
+  "generated_at": "2026-12-10T05:38:00.419Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1330,7 +1330,7 @@
     {
       "key": "TASK-227",
       "title": "El costo de la suite e2e sigue creciendo 1:1 con los tickets y la politica de retiro no puede alcanzarlo",
-      "status": "in_progress",
+      "status": "in_review",
       "priority": "medium"
     },
     {
@@ -1510,7 +1510,7 @@
     {
       "key": "TASK-257",
       "title": "Finding markers: look-alike markers and stray quotes silently accepted then ignored (TASK-250 wargaming MEDIUM/LOW)",
-      "status": "in_progress",
+      "status": "in_review",
       "priority": "medium"
     },
     {
@@ -1535,6 +1535,12 @@
       "key": "TASK-261",
       "title": "Specs de symlink de TASK-236 fallan con EPERM en Windows sin privilegio de symlink (8 tests e2e)",
       "status": "done",
+      "priority": "medium"
+    },
+    {
+      "key": "TASK-262",
+      "title": "Bajo contención, appendComment concurrente falla con EPERM en vez del error tipado E_TASK_MUTATION_LOCK_TIMEOUT (Windows)",
+      "status": "todo",
       "priority": "medium"
     }
   ]

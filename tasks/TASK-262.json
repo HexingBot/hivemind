@@ -1,0 +1,35 @@
+{
+  "key": "TASK-262",
+  "title": "Bajo contención, appendComment concurrente falla con EPERM en vez del error tipado E_TASK_MUTATION_LOCK_TIMEOUT (Windows)",
+  "description": "Visto en TASK-227 (2026-12-10). Al correr la suite e2e en paralelo con 4 y 8 forks en Windows 11, tests/e2e/task-store-concurrent-writers.spec.js > same_ticket_concurrent_appendComment_never_loses_a_comment falla: un escritor concurrente sobre el mismo ticket recibe EPERM crudo, cuando el spec espera el error tipado E_TASK_MUTATION_LOCK_TIMEOUT. En serie pasa. En Windows, rename/unlink sobre un archivo que otro proceso tiene abierto da EPERM, y el código de lock o de escritura atómica del task-store no parece traducirlo, ni reintentarlo, cuando hay contención real. Si el producto deja escapar un EPERM crudo en una escritura concurrente legítima (dos agentes comentando el mismo ticket), el que llama no puede distinguir \"otro está escribiendo, reintentá\" de un error real de permisos, y la escritura puede perderse sin el error tipado. TASK-227 aisló el spec en un carril serial para no silenciarlo; este ticket investiga la causa en el producto.",
+  "acceptance_criteria": [
+    "CU1: se reproduce o se descarta con evidencia: corriendo el spec de escritores concurrentes con contención (paralelo o un loop de N procesos) en esta máquina, se mide cuántas veces aparece EPERM crudo y en qué llamada del task-store (lock, rename atómico o unlink).",
+    "CU2: si es un defecto del producto, una escritura concurrente legítima sobre el mismo ticket nunca deja escapar un EPERM crudo: o reintenta y gana, o falla con el error tipado E_TASK_MUTATION_LOCK_TIMEOUT; y ningún comentario se pierde.",
+    "CU3: un EPERM real que no viene de la contención (un archivo de solo lectura, por ejemplo) sigue fallando como error de permisos, sin quedar escondido detrás de reintentos infinitos.",
+    "CU4: si el spec de concurrencia puede volver al carril paralelo después del arreglo, se mueve y se mide; si no, queda en el serial con el motivo escrito."
+  ],
+  "status": "todo",
+  "priority": "medium",
+  "labels": [
+    "task-store",
+    "windows",
+    "concurrency"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T05:38:00.419Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde el hallazgo de TASK-227 del 2026-12-10).\n1. Objetivo: que una escritura concurrente legítima en el task-store nunca deje escapar un EPERM crudo en Windows.\n2. Actor: dos agentes o procesos que comentan o cierran el mismo ticket a la vez.\n3. Problema: bajo contención, appendComment devuelve EPERM en vez del error tipado E_TASK_MUTATION_LOCK_TIMEOUT, y el que llama no puede distinguirlo de un error real de permisos.\n4. Caminos: principal: hay contención, se reintenta y gana, o falla con el error tipado. Alternativo: el spec vuelve al carril paralelo. Fallo: un EPERM real que no viene de la contención sigue siendo un error de permisos.\n5. Hecho: ningún comentario se pierde y el spec pasa bajo contención.\n6. Fuera de alcance: rediseñar el lock.\nCASOS DE USO APROBADOS por el Orchestrator el 2026-12-10 por delegación explícita del humano: CU1..CU4 tal como están en acceptance_criteria."
+    }
+  ],
+  "created_at": "2026-12-10T05:37:44.451Z",
+  "updated_at": "2026-12-10T05:38:00.419Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": false,
+  "source_tier": "T1"
+}
