@@ -19,7 +19,9 @@ export const sharedTest = {
   testTimeout: 20_000,
   hookTimeout: 20_000,
   // Several e2e specs mock node:fs globally and churn tmp dirs; serial is calmer under
-  // Windows AV / OneDrive sync interaction. Parallel forks measured no net win here.
+  // Windows AV / OneDrive sync interaction. Parallel forks are NOT used by these configs (the fast tier is
+  // tiny); `npm run test:all` / `test:e2e` get them via scripts/test-all.mjs (TASK-227: e2e execution
+  // is ~95% of that tier, 4 forks cut it ~162s -> ~79s, with a serial lane for process-race specs).
   pool: 'forks',
   poolOptions: {
     forks: { singleFork: true },
