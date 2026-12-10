@@ -9349,18 +9349,21 @@ var FINDING_RESOLVED_RE = new RegExp(`\\[FINDING-RESOLVED:\\s*([^\\]]{1,${FINDIN
 var FINDING_DEGRADED_RE = new RegExp(`\\[FINDING-DEGRADED:\\s*([^\\]]{0,${FINDING_DEGRADED_SCAN_CAP}})\\]`, "gi");
 var DEGRADED_SEPARATOR_RE = /—|\s-\s/;
 var ID_SHAPE_WITH_SEPARATOR_RE = /^[A-Za-z0-9]+(?:[-._/][A-Za-z0-9]+)+$/;
-var ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
+var ID_SHAPE_WITH_DIGIT_RE = new RegExp("^[A-Za-z0-9\\p{Nd}]*\\p{Nd}[A-Za-z0-9\\p{Nd}]*$", "u");
 var ALPHABETIC_RE = new RegExp("^\\p{L}+$", "u");
-var FOLLOWING_SEPARATOR_RE = /^(?:\s*—|\s+-\s)/;
+var DASH_LIKE_RE = /[\u2010-\u2015\u2212\u2043\u207B\u208B\u02D7\u2796\uFE58\uFE63\uFF0D\u2E3A\u2E3B\u058A\u05BE\u1806]/;
+var DASH_CUT_RE = new RegExp(`[,:;]|${DASH_LIKE_RE.source}`);
+var FOLLOWING_SEPARATOR_RE = new RegExp(`^(?:\\s*${DASH_LIKE_RE.source}|\\s+-)`);
 function isLikelyMarkerAttempt(token, after = "") {
   const t = attemptId(token);
   if (ID_SHAPE_WITH_SEPARATOR_RE.test(t) || ID_SHAPE_WITH_DIGIT_RE.test(t) || token.length > FINDING_ID_MAX_LEN) return true;
-  if (token.includes("\u2014")) return ALPHABETIC_RE.test(t);
+  if (DASH_LIKE_RE.test(token)) return ALPHABETIC_RE.test(t);
   return ALPHABETIC_RE.test(t) && FOLLOWING_SEPARATOR_RE.test(after);
 }
-function attemptId(token) {
-  const cut = token.search(/[—,:;]/);
-  return (cut > 0 ? token.slice(0, cut) : token).replace(/[,:.;]+$/, "");
+function attemptId(rawToken) {
+  const token = String(rawToken).normalize("NFKC");
+  const cut = token.search(DASH_CUT_RE);
+  return (cut > 0 ? token.slice(0, cut) : token).replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{N}]+$/u, "");
 }
 var LONGFORM_ATTEMPT_RE = new RegExp("\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)", "gi");
 var DASH_LOOKALIKE_RE = /‑/g;
@@ -9377,7 +9380,7 @@ function truncatePreview(raw) {
 }
 var FENCED_CODE_BLOCK_RE = /```[\s\S]*?```/g;
 var BACKTICK_SPAN_RE = /`[^`\n]*`/g;
-var DOUBLE_QUOTED_SPAN_RE = /"[^"\n]*"/g;
+var DOUBLE_QUOTED_SPAN_RE = /(?<![\p{L}\p{N}])"[^"\n]*"/gu;
 function blankQuotedAndFencedSpans(text) {
   return text.replace(FENCED_CODE_BLOCK_RE, (m) => " ".repeat(m.length)).replace(BACKTICK_SPAN_RE, (m) => " ".repeat(m.length)).replace(DOUBLE_QUOTED_SPAN_RE, (m) => " ".repeat(m.length));
 }
@@ -9453,6 +9456,7 @@ function collectOne(allText) {
   for (const re of [FINDING_HIGH_RE, FINDING_RESOLVED_RE, FINDING_DEGRADED_RE]) {
     for (const m of allText.matchAll(re)) wellFormedStarts.add(m.index);
   }
+  for (const l of findLookalikeHeaders(allText)) addMalformed({ marker: l.marker, cause: "lookalike", preview: l.preview });
   for (const m of allText.matchAll(LONGFORM_ATTEMPT_RE)) {
     if (wellFormedStarts.has(m.index)) continue;
     const token = m[2];
@@ -9468,10 +9472,119 @@ function collectOne(allText) {
   }
   return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator, degradedEmptyJustification };
 }
+var CONFUSABLE_LETTERS = {
+  \u0410: "A",
+  \u0412: "B",
+  \u0421: "C",
+  \u0415: "E",
+  \u041D: "H",
+  \u0406: "I",
+  \u0408: "J",
+  \u041A: "K",
+  \u041C: "M",
+  \u041E: "O",
+  \u0420: "P",
+  \u0405: "S",
+  \u0422: "T",
+  \u0425: "X",
+  \u04AE: "Y",
+  "\u0500": "D",
+  "\u050C": "G",
+  \u0430: "a",
+  \u0441: "c",
+  \u0435: "e",
+  \u043E: "o",
+  \u0440: "p",
+  \u0445: "x",
+  \u0443: "y",
+  \u0456: "i",
+  \u0458: "j",
+  \u0455: "s",
+  "\u0501": "d",
+  \u04BB: "h",
+  \u0578: "n",
+  "\u050D": "g",
+  \u03BD: "v",
+  \u0391: "A",
+  \u0392: "B",
+  \u0395: "E",
+  \u0397: "H",
+  \u0399: "I",
+  \u039A: "K",
+  \u039C: "M",
+  \u039D: "N",
+  \u039F: "O",
+  \u03A1: "P",
+  \u03A4: "T",
+  \u03A7: "X",
+  \u03A5: "Y",
+  \u03BF: "o",
+  \u03B9: "i",
+  \u04C0: "I",
+  "\u04CF": "l",
+  \u0474: "V",
+  \u0475: "v",
+  \u03DC: "F",
+  \u0131: "i",
+  \u0261: "g",
+  "\u2236": ":",
+  "\uA789": ":",
+  "\u02D0": ":",
+  "\u0589": ":",
+  "\u05C3": ":",
+  "\u205A": ":",
+  "\u02F8": ":",
+  "\u0274": "n",
+  "\u029C": "h",
+  "\u0262": "g",
+  "\u1D05": "d",
+  "\u026A": "i"
+};
+var LOOSE_HEADER_RE = /\[[\s*_~]*FINDING[\s_-]*(HIGH|RESOLVED|DEGRADED)(?![A-Za-z])(?:[\s*_~]*:|[*_~]*\s+(?=[^\s\]]))/gi;
+var STRICT_HEADER_RE = /^\[FINDING-(?:HIGH|RESOLVED|DEGRADED):/i;
+var LOOKALIKE_PREVIEW_LEN = 40;
+function foldWithMap(text) {
+  let folded = "";
+  const start = [];
+  const end = [];
+  let i = 0;
+  for (const ch of text) {
+    const next = i + ch.length;
+    const base = ch.normalize("NFKD").replace(IGNORABLE_OR_BLANK_RE, "");
+    for (const f of base) {
+      const c = DASH_LIKE_RE.test(f) ? "-" : CONFUSABLE_LETTERS[f] || f;
+      for (let k = 0; k < c.length; k++) {
+        folded += c[k];
+        start.push(i);
+        end.push(next);
+      }
+    }
+    i = next;
+  }
+  return { folded, start, end };
+}
+function findLookalikeHeaders(text) {
+  const out = [];
+  const { folded, start, end } = foldWithMap(text);
+  for (const m of folded.matchAll(LOOSE_HEADER_RE)) {
+    const from = start[m.index];
+    const to = end[m.index + m[0].length - 1];
+    const raw = text.slice(from, to);
+    if (STRICT_HEADER_RE.test(raw)) continue;
+    out.push({
+      marker: `FINDING-${m[1].toUpperCase()}`,
+      preview: raw.trim().length > LOOKALIKE_PREVIEW_LEN ? `${raw.trim().slice(0, LOOKALIKE_PREVIEW_LEN)}...` : raw.trim()
+    });
+  }
+  return out;
+}
 function describeMalformed(d) {
   if (d.cause === "cap") {
     const room = d.marker === "FINDING-DEGRADED" ? ` \u2014 el tope cuenta id + separador + justificaci\xF3n: con este id la justificaci\xF3n admite como m\xE1ximo ~${Math.max(0, d.cap - d.idLen - 3)} caracteres` : ' \u2014 pon\xE9 el texto libre DESPU\xC9S del "]", no dentro del corchete';
     return `${d.marker}: "${d.preview}" (causa: el "]" de cierre cae m\xE1s all\xE1 del scan cap de ${d.cap} caracteres${room})`;
+  }
+  if (d.cause === "lookalike") {
+    return `${d.marker}: "${d.preview}" (causa: variante parecida de la palabra del marcador, o falta el ":" despues de la palabra, o hay markdown dentro del corchete \u2014 el guard de cierre no la lee; la forma correcta es [${d.marker}: <id>] escrita en ASCII, con guion normal y los dos puntos pegados a la palabra)`;
   }
   return `${d.marker}: "${d.preview}" (causa: id inv\xE1lido \u2014 sin espacios/saltos de l\xEDnea y de a lo sumo ${FINDING_ID_MAX_LEN} caracteres)`;
 }
