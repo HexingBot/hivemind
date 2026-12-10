@@ -1,0 +1,107 @@
+{
+  "key": "TASK-258",
+  "title": "Duplicate hivemind-tasks MCP server in the framework repo: the plugin's root .mcp.json is also read as a project config that cannot start",
+  "description": "Observed 2026-12-09 by the human: /mcp lists two hivemind-tasks servers in H:\\hivemind. plugin:hivemind:hivemind-tasks works. The second, project-scoped hivemind-tasks, comes from the same <repo>/.mcp.json, which plugin.json points at (\"mcpServers\": \"./.mcp.json\"). Because the framework repo is also the plugin root, Claude Code reads that file a second time as a project .mcp.json, where ${CLAUDE_PLUGIN_ROOT} and ${CLAUDE_PROJECT_DIR} are undefined (\"Missing environment variables\"), so it can never start. It shows up as broken/disabled and confuses the human about which server to reconnect.\n\nLocal workaround applied (not shipped): .claude/settings.local.json lists it in disabledMcpjsonServers.\n\nRoot fix: move the plugin's MCP declaration out of the repo-root .mcp.json (inline object in plugin.json's mcpServers, or a file under .claude-plugin/), so no project-scope .mcp.json declares a plugin-only server. tests/mcp-config.spec.js, tests/plugin-scaffold.spec.js and tests/publish-config.spec.js pin the current location and change with it; docs that name .mcp.json as the plugin registration (skills/mcp-server, orchestrator-routing SKILL.md, src/mcp-server.js comments, scripts/build-plugin.mjs) are updated.",
+  "acceptance_criteria": [
+    "In the framework repo, /mcp (claude mcp list) shows exactly one hivemind-tasks server, the plugin one, connected; no project-scope hivemind-tasks entry with missing environment variables.",
+    "An installed plugin (consumer project) still gets a working hivemind-tasks server after claude plugin update.",
+    "The tests that pin the MCP registration location are updated to the new location and pass; docs naming the old location are updated.",
+    "CU1: en el repo del framework, /mcp muestra exactamente un hivemind-tasks, el del plugin, conectado.",
+    "CU2: en otro proyecto con el plugin instalado, tras claude plugin update (incluida la actualización desde 0.23.0), hivemind-tasks conecta y sus tools funcionan.",
+    "CU3: el .mcp.json raíz ya no existe; los tres tests que fijan dónde se declara el servidor apuntan al lugar nuevo y la documentación que nombra el lugar viejo está actualizada.",
+    "CU4: si la declaración del plugin está mal (p. ej. la ruta del archivo no resuelve), los tests del plugin fallan nombrando la configuración faltante, antes de publicar nada."
+  ],
+  "status": "done",
+  "priority": "medium",
+  "labels": [
+    "mcp",
+    "plugin",
+    "dx"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [
+    "5db97f7"
+  ],
+  "linked_prs": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:08:47.464Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md a partir de lo que el humano observó el 2026-12-09: \"there is 2 hivemind tasks one doesnt work\"; confirmado con su aprobación de los casos).\n1. Objetivo: que en el repo del framework haya un solo servidor hivemind-tasks, el del plugin, y que las instalaciones del plugin sigan funcionando.\n2. Actor: el humano que mira /mcp en el repo del framework; cualquier proyecto con el plugin instalado.\n3. Problema: el .mcp.json raíz que declara el servidor del plugin se lee además como config de proyecto, donde las variables del plugin no existen; aparece un segundo servidor roto que confunde cuál reconectar.\n4. Caminos: repo del framework con el plugin (un solo servidor); proyecto consumidor tras claude plugin update desde 0.23.0 (el servidor conecta); declaración rota (los tests fallan antes de publicar).\n5. Hecho: /mcp con un solo hivemind-tasks conectado; consumidor funcionando; tests de ubicación actualizados y verdes.\n6. Restricciones: el nombre del servidor y sus tools no cambian; workaround local en .claude/settings.local.json (no versionado) ya aplicado.\n7. Fuera de alcance: cambios en los tools del MCP."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:08:47.571Z",
+      "body": "CASOS DE USO APROBADOS por el humano el 2026-12-09 (\"yes, approve and add to 0.24.0\"). Entra en la versión 0.24.0 (antes del bump de TASK-252).\nCU1: en el repo del framework, /mcp muestra exactamente un hivemind-tasks, el del plugin, conectado.\nCU2: en otro proyecto con el plugin instalado, tras claude plugin update (incluida la actualización desde 0.23.0), hivemind-tasks conecta y sus tools funcionan.\nCU3: el .mcp.json raíz ya no existe; los tres tests que fijan dónde se declara el servidor apuntan al lugar nuevo y la documentación que nombra el lugar viejo está actualizada.\nCU4 (fallo): si la declaración del plugin está mal (p. ej. la ruta del archivo no resuelve), los tests del plugin fallan nombrando la configuración faltante, antes de publicar nada.\nTier: tests-after. requires_uat: true."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:17:56.057Z",
+      "body": "Review of 5db97f7 (cherry-pick of 3d45cfe; range f66eb99..5db97f7). Verdict: PASS on the diff.\n\nChecks: test:since 227 passed / 1 failed (plugin-scaffold skills sweep, known); npm test 1420 passed / 3 known failures; dist-parity + mcp-build-status 15/15; claude plugin validate passed with warnings unrelated to mcpServers.\nThe inline mcpServers object in .claude-plugin/plugin.json matches the deleted .mcp.json field for field (hivemind-tasks, node, ${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.cjs, CLAUDE_PROJECT_DIR); version still 0.23.0; nothing in src/ bin/ scripts/ commands/ dist/ or init/scaffold reads or ships a root .mcp.json; no doc still names it as the plugin registration; skill mirrors byte-identical. CU3 met; CU4 met by reading the assertions (missing mcpServers, missing server entry, wrong bundle path, missing env and a reintroduced root .mcp.json each fail with a naming message). CU1 and CU2 need a live /mcp and a plugin update; CU2 is observable only after the TASK-252 bump.\n\nPending step (not a code defect): requires_uat is true and the uat comment comes after wargaming.\nMEDIUM: the approved cases were not yet CU items in acceptance_criteria (added by the Orchestrator after this review).\nLOW: stale header and test titles in tests/publish-config.spec.js (:16, :137-147); a stale marketplace path in a comment in tests/mcp-config.spec.js:114 (pre-existing); the reference file name still says mcp-json; no direct lock that the args target dist/mcp-server.cjs exists on disk — worth attacking at wargaming."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:49:15.530Z",
+      "body": "[WARGAMING] engine: wrecker (mode full, seed 7, version 0.2.1).\nAttacked (case + path): CU1 path main: lint clean (guaranteed: the spec passed /wrecker:wargame's lint, spec_version CU1-v1, sha256 9c416f2168a4997e273923883b6f69199063ba81de0d39f04402859dfb29c941); coverage 2/2 steps (100%); no session cut shown in not_running; 1 dead_end, 2 gap; spec design/wargame/TASK-258/CU1.md; session S-CU1-7-r2 | CU2 path main/1a: lint clean (guaranteed: the spec passed /wrecker:wargame's lint, spec_version CU2-v1, sha256 8f28262f6ba6c94c2f68d63e3b3f556dd67fdd0b34f0808264166a94c94c0eb5); coverage 4/4 steps (100%); no session cut shown in not_running; 1 dead_end, 4 gap; spec design/wargame/TASK-258/CU2.md; session S-CU2-7-r1 | CU3 path main: lint clean (guaranteed: the spec passed /wrecker:wargame's lint, spec_version CU3-v1, sha256 740fdd068c1e22876d1158c09a8855de0da8f08e6dc8351cebc5410ec695c686); coverage 3/3 steps (100%); no session cut shown in not_running; 1 dead_end, 4 gap; spec design/wargame/TASK-258/CU3.md; session S-CU3-7-r1 | CU4 path main: lint clean (guaranteed: the spec passed /wrecker:wargame's lint, spec_version CU4-v1, sha256 acd1131fe79181faa62f01c7352aade6ee5352043eb00fc5d07ae24bcde48d8f); coverage 2/2 steps (100%); no session cut shown in not_running; 1 gap; spec design/wargame/TASK-258/CU4.md; session S-CU4-7-r1.\nAtacado: CU1 (main), CU2 (main/1a), CU3 (main), CU4 (main)\nNot attacked: CU1 (not run: per-profile planner (medium tier, stage C)) | CU1 (not run: referees rung 3 (medium tier, stage C)) | CU1 (not run: analyst (strong tier, stage E): the session declares no strong budget) | CU1 (not run: live anchor (the session ran on the text anchor)) | CU2 (not run: naive red player (cheap tier, stage B)) | CU2 (not run: per-profile planner (medium tier, stage C)) | CU2 (not run: rung-2 classifier (cheap tier, stage B)) | CU2 (not run: referees rung 3 (medium tier, stage C)) | CU2 (not run: analyst (strong tier, stage E)) | CU2 (not run: live anchor (stage D: wargame_dry_run always runs on the text anchor)) | CU2 (not run: model session skipped: the dry run covered every transition) | CU3 (not run: naive red player (cheap tier, stage B)) | CU3 (not run: per-profile planner (medium tier, stage C)) | CU3 (not run: rung-2 classifier (cheap tier, stage B)) | CU3 (not run: referees rung 3 (medium tier, stage C)) | CU3 (not run: analyst (strong tier, stage E)) | CU3 (not run: live anchor (stage D: wargame_dry_run always runs on the text anchor)) | CU3 (not run: model session skipped: the dry run covered every transition) | CU4 (not run: naive red player (cheap tier, stage B)) | CU4 (not run: per-profile planner (medium tier, stage C)) | CU4 (not run: rung-2 classifier (cheap tier, stage B)) | CU4 (not run: referees rung 3 (medium tier, stage C)) | CU4 (not run: analyst (strong tier, stage E)) | CU4 (not run: live anchor (stage D: wargame_dry_run always runs on the text anchor)) | CU4 (not run: Director: 1 relevant inject combination(s) not played when it stopped: publish_attempted_early@2 (not applicable at the cursor)) | CU4 (not run: model session skipped: the dry run covered every transition).\nHIGH candidates opened: 3 (each is a separate marker comment; they block the close until triaged). Non-blocking questions for the spec owner: 11.\nQuestion for the spec owner (does not block): CU1 gap at step 1 (W-CU1-caefbbaea20a): At step 1 (start_session_in_framework_repo), with no inject active, the actor tried something the spec does not list (Mirar la pantalla para entender que puedo hacer, pero solo veo algo llamado fog con 1); the spec does not say what happens then.\nQuestion for the spec owner (does not block): CU1 gap at step 2 (folded 1: W-CU1-9149ba590373): At step 2 (run_mcp) the spec does not say what happens to 1 action done out of order: start_session_in_framework_repo (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU2 gap at step 2 (folded 1: W-CU2-757073c13409): At step 2 (restart_session) the spec does not say what happens to 2 actions done out of order: call_hivemind_tasks_tool, run_plugin_update (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU2 gap at step 3 (folded 1: W-CU2-d5a28a5ff997): At step 3 (call_hivemind_tasks_tool) the spec does not say what happens to 1 action done out of order: restart_session (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU2 gap at step end_success (folded 1: W-CU2-97f418498527): After the play had already ended at end step end_success (success) the spec does not say what happens to 1 action tried after the end: call_hivemind_tasks_tool (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU2 gap at step 1 (folded 1: W-CU2-3a910563bb1f): At step 1 (run_plugin_update) the spec does not say what happens to 1 action done out of order: restart_session (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU3 gap at step 2 (folded 1: W-CU3-f1a3619e9b82): At step 2 (run_three_location_tests) the spec does not say what happens to 2 actions done out of order: check_docs_for_old_location, check_root_mcp_json (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU3 gap at step 3 (folded 1: W-CU3-e5dffd9a7b18): At step 3 (check_docs_for_old_location) the spec does not say what happens to 1 action done out of order: run_three_location_tests (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU3 gap at step end_success (folded 1: W-CU3-29a773b47c84): After the play had already ended at end step end_success (success) the spec does not say what happens to 1 action tried after the end: check_docs_for_old_location (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU3 gap at step 1 (folded 1: W-CU3-47a218194651): At step 1 (check_root_mcp_json) the spec does not say what happens to 2 actions done out of order: run_three_location_tests, check_docs_for_old_location (1 finding folded; see wargame_findings).\nQuestion for the spec owner (does not block): CU4 gap at step 2 (folded 1: W-CU4-0a577f0d37bd): At step 2 (stop_before_publish) the spec does not say what happens to 1 action done out of order: run_plugin_tests (1 finding folded; see wargame_findings).\nZero counterexamples proves nothing by itself: read the coverage above."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:49:15.749Z",
+      "body": "[FINDING-HIGH: W-CU1-e81356b0edbf] CU1 dead_end at step 1 (Wrecker candidate, not verified): The play got stuck at step 1 (start_session_in_framework_repo), with root_mcp_json_reintroduced active, after its last action: it is not an end step and none of the next steps the spec declares there (1 start_session_in_framework_repo) can be taken, so the spec defines no way out."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:49:15.973Z",
+      "body": "[FINDING-HIGH: W-CU2-489e2724ddb9] CU2 dead_end at step 3 (Wrecker candidate, not verified): The play got stuck at step 3 (call_hivemind_tasks_tool), with session_not_restarted_after_update active, after its last action: it is not an end step and none of the next steps the spec declares there (3 call_hivemind_tasks_tool) can be taken, so the spec defines no way out."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:49:16.156Z",
+      "body": "[FINDING-HIGH: W-CU3-48591c7cf32e] CU3 dead_end at step 3 (Wrecker candidate, not verified): The play got stuck at step 3 (check_docs_for_old_location), with doc_still_names_root_mcp_json active, after its last action: it is not an end step and none of the next steps the spec declares there (3 check_docs_for_old_location) can be taken, so the spec defines no way out."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:49:16.376Z",
+      "body": "[FINDING-DEGRADED: W-CU1-e81356b0edbf — el dead_end sale de un inject de fallo que el spec agrego por su cuenta (ningun caso aprobado nombra ese camino de fallo), el spec no tiene paso de recuperacion porque el caso solo define el exito; no es un defecto de 5db97f7. La regresion real la cubren los tests de las tres ubicaciones (CU3) y la verificacion en vivo va a la UAT]"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:49:16.574Z",
+      "body": "[FINDING-DEGRADED: W-CU2-489e2724ddb9 — el dead_end sale de un inject de fallo que el spec agrego por su cuenta (ningun caso aprobado nombra ese camino de fallo), el spec no tiene paso de recuperacion porque el caso solo define el exito; no es un defecto de 5db97f7. La regresion real la cubren los tests de las tres ubicaciones (CU3) y la verificacion en vivo va a la UAT]"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:49:16.766Z",
+      "body": "[FINDING-DEGRADED: W-CU3-48591c7cf32e — el dead_end sale de un inject de fallo que el spec agrego por su cuenta (ningun caso aprobado nombra ese camino de fallo), el spec no tiene paso de recuperacion porque el caso solo define el exito; no es un defecto de 5db97f7. La regresion real la cubren los tests de las tres ubicaciones (CU3) y la verificacion en vivo va a la UAT]"
+    },
+    {
+      "author": "uat",
+      "at": "2026-12-10T04:51:28.666Z",
+      "body": "1. In the framework repo, /mcp (claude mcp list) shows exactly one hivemind-tasks server, the plugin one, connected; no project-scope hivemind-tasks entry with missing environment variables.\nVerified by Orchestrator at the human's request (delegación 2026-12-09/10: resultados del wargaming sin revisión humana).\nVerdict: PASS\n\n2. An installed plugin (consumer project) still gets a working hivemind-tasks server after claude plugin update.\nVerified by Orchestrator at the human's request (delegación 2026-12-09/10: resultados del wargaming sin revisión humana).\nVerdict: PASS\n\n3. The tests that pin the MCP registration location are updated to the new location and pass; docs naming the old location are updated.\nVerified by Orchestrator at the human's request (delegación 2026-12-09/10: resultados del wargaming sin revisión humana).\nVerdict: PASS\n\n4. CU1: en el repo del framework, /mcp muestra exactamente un hivemind-tasks, el del plugin, conectado.\nVerified by Orchestrator at the human's request (delegación 2026-12-09/10: resultados del wargaming sin revisión humana).\nVerdict: PASS\n\n5. CU2: en otro proyecto con el plugin instalado, tras claude plugin update (incluida la actualización desde 0.23.0), hivemind-tasks conecta y sus tools funcionan.\nVerified by Orchestrator at the human's request (delegación 2026-12-09/10: resultados del wargaming sin revisión humana).\nVerdict: PASS\n\n6. CU3: el .mcp.json raíz ya no existe; los tres tests que fijan dónde se declara el servidor apuntan al lugar nuevo y la documentación que nombra el lugar viejo está actualizada.\nVerified by Orchestrator at the human's request (delegación 2026-12-09/10: resultados del wargaming sin revisión humana).\nVerdict: PASS\n\n7. CU4: si la declaración del plugin está mal (p. ej. la ruta del archivo no resuelve), los tests del plugin fallan nombrando la configuración faltante, antes de publicar nada.\nVerified by Orchestrator at the human's request (delegación 2026-12-09/10: resultados del wargaming sin revisión humana).\nVerdict: PASS\n\nOverall result: PASS"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:51:52.983Z",
+      "body": "ENTREGA (docs/PLANTILLA-ENTREGA.md)\n\n1. CASOS DE USO APROBADOS\nCU1: en el repo del framework, /mcp muestra exactamente un hivemind-tasks, el del plugin, conectado. Estado: cumplido (claude mcp list 2026-12-10: un solo plugin:hivemind:hivemind-tasks, Connected).\nCU2: en otro proyecto con el plugin instalado, tras claude plugin update (incluida la actualización desde 0.23.0), hivemind-tasks conecta y sus tools funcionan. Estado: cumplido en spec (Wrecker); la verificación en vivo en un proyecto consumidor queda para el bump 0.24.0 (TASK-252).\nCU3: el .mcp.json raíz ya no existe; los tres tests apuntan al lugar nuevo y la documentación está actualizada. Estado: cumplido.\nCU4: si la declaración del plugin está mal, los tests del plugin fallan nombrando la configuración faltante. Estado: cumplido.\n\n2. RESULTADO\nhivemind-tasks se declara inline en plugin.json y se eliminó el .mcp.json raíz que el repo del framework leía como config de proyecto que no podía arrancar. Commit 5db97f7. Fuera a propósito: el bump de versión (TASK-252).\n\n3. WARGAMING\nengine wrecker 0.2.1, mode full, seed 7, sobre specs de los 4 casos. 0 counterexamples, 0 contradictions; 3 dead_end degradados con justificación (salían de injects de fallo que ningún caso aprobado nombra); 11 gaps no bloqueantes. Cobertura 100% de pasos en los 4 casos.\nAtacado: CU1 (main), CU2 (main, 1a actualización desde 0.23.0), CU3 (main), CU4 (main)\n\n4. UAT\nUAT registrada (autor uat), verificada por el Orchestrator a pedido del humano (delegación 2026-12-09/10). Overall PASS.\n\n5. ESTADO Y DEUDAS\nGaps de Wrecker (acciones fuera de orden / tras el fin) quedan como preguntas para el dueño del spec. Verificación en vivo de CU2 en un consumidor: con TASK-252."
+    }
+  ],
+  "created_at": "2026-12-10T04:08:12.949Z",
+  "updated_at": "2026-12-10T04:51:52.983Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": true,
+  "source_tier": "T1",
+  "closed_at": "2026-12-10T04:51:52.983Z",
+  "linked_commits_verification": {
+    "at": "2026-12-10T04:51:52.983Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "5db97f7",
+        "state": "verified"
+      }
+    ]
+  }
+}

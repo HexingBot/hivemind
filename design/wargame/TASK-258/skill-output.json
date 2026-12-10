@@ -1,0 +1,56 @@
+{"engine":"wrecker","version":"0.2.1","mode":"full","random_seed":7,
+ "specs":[
+  {"uc":"CU1","spec_path":"design/wargame/TASK-258/CU1.md","spec_version":"CU1-v1",
+   "spec_sha256":"9c416f2168a4997e273923883b6f69199063ba81de0d39f04402859dfb29c941","reused":false,
+   "session_id":"S-CU1-7-r2",
+   "coverage":{"steps_reached":{"reached":2,"total":2,"pct":100},"states":{"visited":3,"total":3,"pct":100},"transitions":{"visited":2,"total":2,"pct":100},"forbidden_pairs":{"tried":1,"total":4,"pct":25}},
+   "paths_attacked":[{"flow":"main","kind":"main","steps":2,"steps_reached":2,"reached":true,"attacked":true,"findings":3}],
+   "not_running":["per-profile planner (medium tier, stage C)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E): the session declares no strong budget","live anchor (the session ran on the text anchor)"],
+   "finished":true,"stop_reason":"saturation","resumes":0,"dry_run_session_id":"S-CU1-7-r1","dry_run_resumes":0,
+   "findings":[
+    {"id":"W-CU1-e81356b0edbf","type":"dead_end","plausibility":"high","verified":false,"explanation":"The play got stuck at step 1 (start_session_in_framework_repo), with root_mcp_json_reintroduced active, after its last action: it is not an end step and none of the next steps the spec declares there (1 start_session_in_framework_repo) can be taken, so the spec defines no way out.","step_cited":"1"},
+    {"id":"W-CU1-caefbbaea20a","type":"gap","plausibility":"high","verified":false,"explanation":"At step 1 (start_session_in_framework_repo), with no inject active, the actor tried something the spec does not list (Mirar la pantalla para entender que puedo hacer, pero solo veo algo llamado fog con 1); the spec does not say what happens then.","step_cited":"1"},
+    {"id":"W-CU1-9149ba590373","type":"gap","plausibility":"high","verified":false,"explanation":"At step 2 (run_mcp) the spec does not say what happens to 1 action done out of order: start_session_in_framework_repo (1 finding folded; see wargame_findings).","step_cited":"2","folded_ids":["W-CU1-9149ba590373"]}
+   ]},
+  {"uc":"CU2","spec_path":"design/wargame/TASK-258/CU2.md","spec_version":"CU2-v1",
+   "spec_sha256":"8f28262f6ba6c94c2f68d63e3b3f556dd67fdd0b34f0808264166a94c94c0eb5","reused":false,
+   "session_id":"S-CU2-7-r1",
+   "coverage":{"steps_reached":{"reached":4,"total":4,"pct":100},"states":{"visited":4,"total":4,"pct":100},"transitions":{"visited":4,"total":4,"pct":100},"forbidden_pairs":{"tried":12,"total":12,"pct":100}},
+   "paths_attacked":[{"flow":"main","kind":"main","steps":3,"steps_reached":3,"reached":true,"attacked":true,"findings":4},{"flow":"1a","kind":"alternate","condition":"the installed version is 0.23.0 (the one that still shipped the root .mcp.json)","steps":1,"steps_reached":1,"reached":true,"attacked":true,"findings":0}],
+   "not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+   "finished":true,"stop_reason":"saturation","resumes":0,
+   "findings":[
+    {"id":"W-CU2-489e2724ddb9","type":"dead_end","plausibility":"high","verified":false,"explanation":"The play got stuck at step 3 (call_hivemind_tasks_tool), with session_not_restarted_after_update active, after its last action: it is not an end step and none of the next steps the spec declares there (3 call_hivemind_tasks_tool) can be taken, so the spec defines no way out.","step_cited":"3"},
+    {"id":"W-CU2-757073c13409","type":"gap","plausibility":"high","verified":false,"explanation":"At step 2 (restart_session) the spec does not say what happens to 2 actions done out of order: call_hivemind_tasks_tool, run_plugin_update (1 finding folded; see wargame_findings).","step_cited":"2","folded_ids":["W-CU2-757073c13409"]},
+    {"id":"W-CU2-d5a28a5ff997","type":"gap","plausibility":"high","verified":false,"explanation":"At step 3 (call_hivemind_tasks_tool) the spec does not say what happens to 1 action done out of order: restart_session (1 finding folded; see wargame_findings).","step_cited":"3","folded_ids":["W-CU2-d5a28a5ff997"]},
+    {"id":"W-CU2-97f418498527","type":"gap","plausibility":"high","verified":false,"explanation":"After the play had already ended at end step end_success (success) the spec does not say what happens to 1 action tried after the end: call_hivemind_tasks_tool (1 finding folded; see wargame_findings).","step_cited":"end_success","folded_ids":["W-CU2-97f418498527"]},
+    {"id":"W-CU2-3a910563bb1f","type":"gap","plausibility":"high","verified":false,"explanation":"At step 1 (run_plugin_update) the spec does not say what happens to 1 action done out of order: restart_session (1 finding folded; see wargame_findings).","step_cited":"1","folded_ids":["W-CU2-3a910563bb1f"]}
+   ]},
+  {"uc":"CU3","spec_path":"design/wargame/TASK-258/CU3.md","spec_version":"CU3-v1",
+   "spec_sha256":"740fdd068c1e22876d1158c09a8855de0da8f08e6dc8351cebc5410ec695c686","reused":false,
+   "session_id":"S-CU3-7-r1",
+   "coverage":{"steps_reached":{"reached":3,"total":3,"pct":100},"states":{"visited":4,"total":4,"pct":100},"transitions":{"visited":3,"total":3,"pct":100},"forbidden_pairs":{"tried":9,"total":9,"pct":100}},
+   "paths_attacked":[{"flow":"main","kind":"main","steps":3,"steps_reached":3,"reached":true,"attacked":true,"findings":4}],
+   "not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+   "finished":true,"stop_reason":"saturation","resumes":0,
+   "findings":[
+    {"id":"W-CU3-48591c7cf32e","type":"dead_end","plausibility":"high","verified":false,"explanation":"The play got stuck at step 3 (check_docs_for_old_location), with doc_still_names_root_mcp_json active, after its last action: it is not an end step and none of the next steps the spec declares there (3 check_docs_for_old_location) can be taken, so the spec defines no way out.","step_cited":"3"},
+    {"id":"W-CU3-f1a3619e9b82","type":"gap","plausibility":"high","verified":false,"explanation":"At step 2 (run_three_location_tests) the spec does not say what happens to 2 actions done out of order: check_docs_for_old_location, check_root_mcp_json (1 finding folded; see wargame_findings).","step_cited":"2","folded_ids":["W-CU3-f1a3619e9b82"]},
+    {"id":"W-CU3-e5dffd9a7b18","type":"gap","plausibility":"high","verified":false,"explanation":"At step 3 (check_docs_for_old_location) the spec does not say what happens to 1 action done out of order: run_three_location_tests (1 finding folded; see wargame_findings).","step_cited":"3","folded_ids":["W-CU3-e5dffd9a7b18"]},
+    {"id":"W-CU3-29a773b47c84","type":"gap","plausibility":"high","verified":false,"explanation":"After the play had already ended at end step end_success (success) the spec does not say what happens to 1 action tried after the end: check_docs_for_old_location (1 finding folded; see wargame_findings).","step_cited":"end_success","folded_ids":["W-CU3-29a773b47c84"]},
+    {"id":"W-CU3-47a218194651","type":"gap","plausibility":"high","verified":false,"explanation":"At step 1 (check_root_mcp_json) the spec does not say what happens to 2 actions done out of order: run_three_location_tests, check_docs_for_old_location (1 finding folded; see wargame_findings).","step_cited":"1","folded_ids":["W-CU3-47a218194651"]}
+   ]},
+  {"uc":"CU4","spec_path":"design/wargame/TASK-258/CU4.md","spec_version":"CU4-v1",
+   "spec_sha256":"acd1131fe79181faa62f01c7352aade6ee5352043eb00fc5d07ae24bcde48d8f","reused":false,
+   "session_id":"S-CU4-7-r1",
+   "coverage":{"steps_reached":{"reached":2,"total":2,"pct":100},"states":{"visited":3,"total":3,"pct":100},"transitions":{"visited":2,"total":2,"pct":100},"forbidden_pairs":{"tried":1,"total":4,"pct":25}},
+   "paths_attacked":[{"flow":"main","kind":"main","steps":2,"steps_reached":2,"reached":true,"attacked":true,"findings":1}],
+   "not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","Director: 1 relevant inject combination(s) not played when it stopped: publish_attempted_early@2 (not applicable at the cursor)","model session skipped: the dry run covered every transition"],
+   "finished":true,"stop_reason":"saturation","resumes":0,
+   "findings":[
+    {"id":"W-CU4-0a577f0d37bd","type":"gap","plausibility":"high","verified":false,"explanation":"At step 2 (stop_before_publish) the spec does not say what happens to 1 action done out of order: run_plugin_tests (1 finding folded; see wargame_findings).","step_cited":"2","folded_ids":["W-CU4-0a577f0d37bd"]}
+   ]}
+ ],
+ "mapping":{"blocking":["W-CU1-e81356b0edbf","W-CU2-489e2724ddb9","W-CU3-48591c7cf32e"],
+   "questions":["W-CU1-caefbbaea20a","W-CU1-9149ba590373","W-CU2-757073c13409","W-CU2-d5a28a5ff997","W-CU2-97f418498527","W-CU2-3a910563bb1f","W-CU3-f1a3619e9b82","W-CU3-e5dffd9a7b18","W-CU3-29a773b47c84","W-CU3-47a218194651","W-CU4-0a577f0d37bd"]}
+}

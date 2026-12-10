@@ -5,7 +5,15 @@
   "acceptance_criteria": [
     "Each of M-1, M-2, L-1, L-2 has a recorded decision (reject, normalize, or documented residual) approved by the human.",
     "For each item decided as reject/normalize, append_comment's behavior matches the close guard's verdict on the same text (no accepted-then-ignored marker).",
-    "The real board's close verdicts do not change, measured before and after."
+    "The real board's close verdicts do not change, measured before and after.",
+    "CU1: una variante parecida de la palabra del marcador (espacio antes de los dos puntos, guion bajo, guion corto o signo menos, corchetes o dos puntos de ancho completo, letras cirílicas u otras parecidas, marcas combinantes) se rechaza al escribir con un mensaje que muestra la forma correcta, y el guard de cierre trata el mismo texto como malformado.",
+    "CU2: un id seguido de un carácter suelto (guion corto, guion sin espacio después, !, ?, ), id entre paréntesis, o dígitos no ASCII como H١ o Ｈ１) con el corchete faltante o fuera del límite se rechaza al escribir y se trata como malformado al cerrar.",
+    "CU3: una comilla doble suelta en el texto (p. ej. pulgadas) ya no convierte un marcador real posterior en mención: solo un par de comillas que abre y cierra en la misma línea cuenta como mención.",
+    "CU4: un cliente MCP cuyo comentario se rechaza recibe el código E_MALFORMED_FINDING_MARKER, no solo el mensaje.",
+    "CU5: al cerrar, un DEGRADED viejo sin separador antes de la justificación aparece nombrado en el error.",
+    "CU6: el hueco de test de TASK-250 queda cerrado: las filas DEGRADED de justificación larga usan texto con espacios y hay una fila RESOLVED con guion largo pegado.",
+    "CU7: en el tablero real ningún ticket cambia su veredicto de cierre y ningún comentario existente se rechazaría al escribir; si alguno cambia, se reporta antes de publicar.",
+    "CU8: la prosa ordinaria y el residual aceptado en TASK-250 siguen pasando como hoy."
   ],
   "status": "todo",
   "priority": "medium",
@@ -20,9 +28,25 @@
   ],
   "linked_commits": [],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:09:41.634Z",
+      "body": "Alcance ampliado por decisión humana (2026-12-09, en TASK-250): además de M-1, M-2, L-1 y L-2, este ticket sigue (a) los ids con dígito o separador interno seguidos de un carácter parecido o suelto — guion corto pegado, guion sin espacio después, ! ? ) o el id entre paréntesis — con corchete faltante o fuera del límite, que se aceptan al escribir y se ignoran al cerrar; y (b) el hueco de test de TASK-250: las filas DEGRADED de CU11 usan una justificación sin espacios (ya las rechazaba el código viejo por id largo) y falta una fila RESOLVED con guion largo pegado."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:20:07.055Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde la descripción, el alcance ampliado y los hallazgos del wargaming de TASK-250).\n1. Objetivo: que ningún marcador mal escrito se acepte al escribir y se ignore al cerrar.\n2. Actor: quien escribe comentarios por append_comment/close_task; el humano que lee el rechazo.\n3. Problema: variantes parecidas de la palabra del marcador, caracteres sueltos tras el id y comillas sueltas hacen que un hallazgo real se pierda en silencio.\n4. Caminos: variante parecida (rechazo con forma correcta); id con carácter suelto (rechazo); comilla suelta (el marcador sigue vivo); cliente MCP (recibe el código); DEGRADED viejo sin separador (nombrado al cerrar); prosa y residual de TASK-250 (pasan).\n5. Hecho: escribir y cerrar dan el mismo veredicto en todos esos textos; el tablero real no cambia.\n6. Restricciones: rechazar en vez de corregir en silencio; el tablero real se mide antes y después.\n7. Fuera de alcance: el residual aceptado en TASK-250 (id solo de letras + prosa sin separador ni corchete)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:20:30.823Z",
+      "body": "CASOS DE USO APROBADOS por el Orchestrator el 2026-12-09 por delegación explícita del humano (\"you approve all test cases, and we base on wrecker results without me checking until all tasks are done\"), con las recomendaciones presentadas adoptadas.\nCU1: una variante parecida de la palabra del marcador (espacio antes de los dos puntos, guion bajo, guion corto o signo menos, corchetes o dos puntos de ancho completo, letras cirílicas u otras parecidas, marcas combinantes) se rechaza al escribir con un mensaje que muestra la forma correcta, y el guard de cierre trata el mismo texto como malformado.\nCU2: un id seguido de un carácter suelto (guion corto, guion sin espacio después, !, ?, ), id entre paréntesis, o dígitos no ASCII como H١ o Ｈ１) con el corchete faltante o fuera del límite se rechaza al escribir y se trata como malformado al cerrar.\nCU3: una comilla doble suelta en el texto (p. ej. pulgadas) ya no convierte un marcador real posterior en mención: solo un par de comillas que abre y cierra en la misma línea cuenta como mención.\nCU4: un cliente MCP cuyo comentario se rechaza recibe el código E_MALFORMED_FINDING_MARKER, no solo el mensaje.\nCU5: al cerrar, un DEGRADED viejo sin separador antes de la justificación aparece nombrado en el error.\nCU6: el hueco de test de TASK-250 queda cerrado: las filas DEGRADED de justificación larga usan texto con espacios y hay una fila RESOLVED con guion largo pegado.\nCU7: en el tablero real ningún ticket cambia su veredicto de cierre y ningún comentario existente se rechazaría al escribir; si alguno cambia, se reporta antes de publicar.\nCU8: la prosa ordinaria y el residual aceptado en TASK-250 siguen pasando como hoy."
+    }
+  ],
   "created_at": "2026-12-10T03:31:18.941Z",
-  "updated_at": "2026-12-10T03:31:18.941Z",
+  "updated_at": "2026-12-10T04:20:30.823Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": false,

@@ -1,0 +1,45 @@
+{
+  "key": "TASK-259",
+  "title": "Wrecker es el motor de wargaming por defecto: sin wargame_engine en PROJECT.md se usa wrecker, no se pregunta",
+  "description": "Decisión humana 2026-12-10 (\"hivemind usa eso por defecto, arregla eso\", con el link https://wrecker-wargame.web.app/). Hoy src/wargame-engine.js devuelve status 'unset' cuando PROJECT.md no tiene wargame_engine y CLAUDE.md (TASK-240) obliga a PREGUNTAR \"Wrecker or default?\". El humano decidió que Wrecker sea el valor por defecto de hivemind. Además, la instalación de Wrecker (plugin público MIT, github.com/lordiwa/wrecker: `/plugin marketplace add lordiwa/wrecker` y `/plugin install wrecker@wrecker-marketplace`, verificar con /mcp: wrecker conectado con 8 tools) debe estar documentada donde el Orchestrator la encuentra cuando Wrecker no está conectado (CU5), y el intake de proyectos nuevos debe dejar wargame_engine: wrecker. El valor 'hivemind' sigue siendo elegible explícitamente. Ya hecho a mano en este repo: PROJECT.md wargame_engine: wrecker (--set-wargame-engine).",
+  "acceptance_criteria": [
+    "CU1: en un proyecto cuyo PROJECT.md no tiene la línea wargame_engine, --get-wargame-engine informa wrecker como motor a usar (marcado como valor por defecto, distinguible de uno fijado), y el Orchestrator no pregunta.",
+    "CU2: un proyecto con wargame_engine: hivemind sigue usando hivemind; uno con wargame_engine: wrecker usa wrecker; el cambio con --set-wargame-engine sigue funcionando igual.",
+    "CU3: un valor inválido a mano sigue dando status invalid y el Orchestrator pregunta; nunca se elige en silencio (ni siquiera el defecto).",
+    "CU4: el intake de un proyecto nuevo (bin/init.js / init-project) escribe wargame_engine: wrecker en PROJECT.md.",
+    "CU5: CLAUDE.md, la skill orchestrator-routing y su copia en plugin-root dicen que wrecker es el defecto y, en el procedimiento de Wrecker no conectado, dan los dos comandos de instalación y la verificación con /mcp; la opción de usar hivemind UNA VEZ sigue requiriendo que el humano la elija."
+  ],
+  "status": "in_review",
+  "priority": "high",
+  "labels": [
+    "wargaming",
+    "wrecker"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:38:09.831Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde el pedido del humano 2026-12-10: \"https://wrecker-wargame.web.app/ haz el wargaming con eso hivemind usa eso por defecto arregla eso\").\n1. Objetivo: que hivemind use Wrecker como motor de wargaming por defecto.\n2. Actor: el Orchestrator en el paso de wargaming; quien inicializa un proyecto nuevo.\n3. Problema: sin wargame_engine el Orchestrator pregunta y el valor sugerido es hivemind; el humano quiere Wrecker sin preguntar.\n4. Caminos: principal, proyecto sin la línea: se usa wrecker. Alternativos: línea hivemind o wrecker se respeta; cambio con --set-wargame-engine. Fallo: valor inválido, se pregunta; Wrecker no conectado, se dice y se dan los comandos de instalación.\n5. Hecho: --get-wargame-engine sin línea da wrecker como defecto; el intake escribe wrecker; los docs dan la instalación.\n6. Fuera de alcance: instalar el plugin automáticamente; cambiar el procedimiento de --wrecker-record."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:38:09.996Z",
+      "body": "CASOS DE USO APROBADOS por el Orchestrator el 2026-12-10 por delegación explícita del humano (\"todos los casos de uso los apruebas tu\", 2026-12-10). Son CU1-CU5 tal como figuran en acceptance_criteria: CU1 sin línea, wrecker por defecto sin preguntar y distinguible de fijado; CU2 valores fijados respetados y --set-wargame-engine igual; CU3 inválido sigue preguntando, nunca elige en silencio; CU4 intake escribe wrecker; CU5 docs (CLAUDE.md, skill orchestrator-routing y copia) dicen el defecto y dan los comandos de instalación y la verificación con /mcp, y usar hivemind UNA VEZ sigue siendo elección del humano."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:46:21.197Z",
+      "body": "Review of a1acb1a+d8a8a56 (c169c82..worktree-agent-a5eb90ac664770563). Verdict: BLOCK (two HIGH, small fixes).\nChecks: test:since 6/6 (blind to init via computed import); npm test 1436 passed / 3 known failures; 39 init/PROJECT.md/pack e2e run directly, all green except init-pack-hook (R-1); dist equals a clean build after stripping the worktree node_modules prefix; SKILL.md copies identical.\n[FINDING-HIGH: R-1] bin/init.js now always writes wargame_engine, breaking the exact-frontmatter-shape lock at tests/e2e/init-pack-hook.spec.js:175 (green on c169c82, red on the branch); lock not updated.\n[FINDING-HIGH: R-2] CU5 docs (CLAUDE.md:74,79; both orchestrator-routing SKILL.md:337,344) still call hivemind \"the default engine\", including the prescribed WARGAMING record text \"engine: hivemind (default)\"; contradicts the wrecker-is-default rule in the same paragraphs.\nMEDIUM: M-1 doc-lock spec not red-green planted; M-2 an invalid intake answer prints \"not saved\" then persists wargame_engine: wrecker as set; M-3 doc-lock does not cover the /mcp step, \"only if the human chooses it\", or stale default wording.\nLOW: L-1 stale comment bin/init.js:790-792 and stale test name; L-2 no lock for non-interactive CU4 path; L-3 \"wargame_engine:\" empty reads default while \"\" reads invalid; L-4 --force re-init rewrites an explicit hivemind to wrecker; L-5 weak harm line at wargame-engine.spec.js:48; L-6 doc-lock only in e2e tier."
+    }
+  ],
+  "created_at": "2026-12-10T04:37:58.314Z",
+  "updated_at": "2026-12-10T04:46:21.197Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": true,
+  "source_tier": "T1"
+}

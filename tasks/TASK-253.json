@@ -5,9 +5,13 @@
   "acceptance_criteria": [
     "check:calibration sobre el mismo ticket sin source_tier da BLOCKER en todas las formas de ruta listadas en la descripción",
     "La forma canónica sigue dando el mismo resultado que hoy y la exención de done se aplica igual con cualquier forma de ruta",
-    "La normalización vive en un solo lugar usado por isMandatedTierSurface e isExemptTierSurface"
+    "La normalización vive en un solo lugar usado por isMandatedTierSurface e isExemptTierSurface",
+    "CU1: check:calibration sobre un ticket sin source_tier da BLOCKER con cualquier forma de ruta: Tasks/…, TASKS/…, tasks/task-….json, ….JSON, tasks/./…, tasks//…, .\\tasks\\… o corriendo desde dentro de tasks/.",
+    "CU2: la forma canónica da el mismo resultado que hoy.",
+    "CU3: un ticket done sigue exento con cualquier forma de ruta.",
+    "CU4: una ruta que no es un archivo de ticket (tasks/index.json, tasks/schema.json, docs/TASK-1.json) sigue fuera del chequeo. Decisión: la ruta se normaliza en un solo lugar usado por los dos chequeos, y la comparación ignora mayúsculas."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "low",
   "labels": [
     "calibration",
@@ -15,14 +19,54 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "330dae4"
+  ],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:12:59.940Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde la descripción y los AC; confirmado por el humano al aprobar los casos 2026-12-09).\n1. Objetivo: que el mandato de source_tier de check:calibration no dependa de cómo se escribe la ruta.\n2. Actor: el Developer/Reviewer que corre check:calibration; el humano que lee el BLOCKER.\n3. Problema: rutas no canónicas (mayúsculas, ./, //, .JSON, separadores de Windows, cwd dentro de tasks/) saltean el mandato en un FS que ignora mayúsculas.\n4. Caminos: forma canónica (igual que hoy); formas no canónicas (BLOCKER); ticket done (exento siempre); archivos que no son ticket (fuera).\n5. Hecho: el mismo ticket da el mismo veredicto con cualquier forma de ruta.\n6. Restricciones: normalización en un solo lugar para los dos chequeos.\n7. Fuera de alcance: otros chequeos de calibration."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:13:17.436Z",
+      "body": "CASOS DE USO APROBADOS por el humano el 2026-12-09 (\"yes, approve them all with your recommendations\"), con la decisión recomendada adoptada.\nCU1: check:calibration sobre un ticket sin source_tier da BLOCKER con cualquier forma de ruta: Tasks/…, TASKS/…, tasks/task-….json, ….JSON, tasks/./…, tasks//…, .\\tasks\\… o corriendo desde dentro de tasks/.\nCU2: la forma canónica da el mismo resultado que hoy.\nCU3: un ticket done sigue exento con cualquier forma de ruta.\nCU4: una ruta que no es un archivo de ticket (tasks/index.json, tasks/schema.json, docs/TASK-1.json) sigue fuera del chequeo.\nDecisión: la ruta se normaliza en un solo lugar usado por los dos chequeos, y la comparación ignora mayúsculas."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:22:59.054Z",
+      "body": "Review of 330dae4 (range c023861..330dae4). Verdict: PASS. No HIGH or MEDIUM findings.\n\nChecks: test:since 421 passed / 1 failed (graph-freshness TASK-238, known); npm test 1435 passed / 3 known failures; e2e task-calibration 9/9; check:calibration on TASK-253 clean; dist n/a (calibration.js not bundled).\nCU1: a tierless ticket gives BLOCKER for every listed form (Tasks/, TASKS/, task-5.json, .JSON, tasks/./, tasks//, .\\tasks\\, bare TASK-5.json from inside tasks/); against the old code six of seven gave 0 blockers. CU2: canonical form unchanged. CU3: done ticket exempt under every form. CU4: tasks/index.json, tasks/schema.json, docs/TASK-1.json, mytasks/TASK-5.json, TASK-5.json.bak and bare TASK-5.json from the repo root stay out. One normalizer (src/calibration.js:163) used by both checks. A nested tasks/ directory elsewhere (docs/tasks/TASK-1.json) was already mandated before this change — not a regression.\n\nLOW: the BLOCKER label uses a case-sensitive .json check (src/calibration.js:220), so an upper-case .JSON ticket is labelled frontmatter; NTFS stream and 8.3 short-name aliases still skip the mandate (not in CU1's list); CU2/CU4 tests partly duplicate existing locks; unconditional lowercasing on a case-sensitive file system (per the approved decision); process.chdir in a fast-tier test."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:28:34.015Z",
+      "body": "[WARGAMING] engine: hivemind (default). Challenger sobre 330dae4 con el código real: node bin/check-calibration.js sobre fixtures en mkdtemp e import directo de src/calibration.js. Unas 4 rondas, hasta agotar el catálogo para esta superficie. Veredicto: PASS, sin HIGH.\nAtacado: CU1 (principal: 23 formas de mayúsculas, ./, //, barra invertida, barra final, absoluta, prefijo largo, cwd dentro de tasks/ y docs/; fallo: flujo NTFS, nombre 8.3, junction, punto/espacio final), CU2 (principal: ticket canónico con tier; replay del tablero en forma canónica viejo vs nuevo), CU3 (principal: done exento en 7 formas de ruta; alternativo: status \"Done\" con mayúscula falla cerrado), CU4 (principal: index, schema, docs/TASK-1; parecidos .bak, .tmp, TASK-, TASK-12a, mytasks, nombre suelto en la raíz, INDEX.JSON, Schema.JSON; fallo: nombre con signo Kelvin)\n\nResultado: CU1 pasa en las 23 formas (exit 1 cada una). CU2 sin diferencias. CU3 exento en todas las formas. CU4 fuera en todas las rutas listadas y parecidas.\nTablero (validateTiers c023861 vs 330dae4, 275 archivos x 6 formas): 0 diferencias en las formas canónica, barra invertida, ./ y absoluta; 1 diferencia en mayúsculas y // (TASK-239, done, pasa de 1 FLAG a 0 al reconocerse como done exento — mejora). Con el código nuevo las 6 formas dan el mismo veredicto en todos los archivos. check-calibration sobre todos los tickets y entradas: sin violaciones.\nTests: tests/e2e/task-calibration.spec.js + tests/calibration.spec.js 55/55.\nLOW: un nombre con signo Kelvin en lugar de K (archivo distinto en NTFS) pasa a estar alcanzado por el mandato (falla cerrado; nombre fabricado); alias que la normalización no ve (flujo NTFS, nombre 8.3, junction o symlink a tasks/) siguen fuera, ninguno en la lista de CU1; la etiqueta del BLOCKER usa .json sensible a mayúsculas."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:28:48.491Z",
+      "body": "ENTREGA (docs/PLANTILLA-ENTREGA.md)\n\n1. CASOS DE USO APROBADOS\nCU1: check:calibration sobre un ticket sin source_tier da BLOCKER con cualquier forma de ruta (Tasks/, TASKS/, task-….json, .JSON, tasks/./, tasks//, .\\tasks\\, o desde dentro de tasks/). Estado: cumplido.\nCU2: la forma canónica da el mismo resultado que hoy. Estado: cumplido.\nCU3: un ticket done sigue exento con cualquier forma de ruta. Estado: cumplido.\nCU4: una ruta que no es un archivo de ticket (tasks/index.json, tasks/schema.json, docs/TASK-1.json) sigue fuera. Estado: cumplido.\n\n2. RESULTADO\ncheck:calibration ya no se saltea el mandato de source_tier por cómo se escribe la ruta del ticket: una sola normalización (src/calibration.js normalizeSurfacePath) convierte barras invertidas, resuelve ./, // y .. contra el directorio actual e ignora mayúsculas, y la usan los dos chequeos (mandato y exención de done). Commit 330dae4. Fuera a propósito: alias que la normalización no puede ver (flujo NTFS ::$DATA, nombres 8.3, junctions/symlinks a tasks/).\n\n3. WARGAMING\nengine hivemind (default), Challenger con el CLI real sobre fixtures temporales. Veredicto PASS, sin HIGH.\nAtacado: CU1 (23 formas de ruta y cwd; fallo: flujo NTFS, 8.3, junction, punto/espacio final), CU2 (ticket canónico; replay canónico del tablero), CU3 (done exento en 7 formas; status Done falla cerrado), CU4 (rutas listadas y parecidas; nombre con signo Kelvin)\nTablero: 275 archivos x 6 formas, solo 1 diferencia (TASK-239 pasa de 1 FLAG a 0, mejora). e2e task-calibration + calibration.spec 55/55.\n\n4. UAT\nUAT no solicitado (requires_uat: false).\n\n5. ESTADO Y DEUDAS\nResiduales LOW registrados en el wargaming: signo Kelvin en el nombre alcanzado por el mandato (falla cerrado); alias NTFS/8.3/junction fuera; etiqueta del BLOCKER sensible a mayúsculas en la extensión."
+    }
+  ],
   "created_at": "2026-12-09T23:07:24.731Z",
-  "updated_at": "2026-12-09T23:07:24.731Z",
+  "updated_at": "2026-12-10T04:28:48.491Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": false,
   "marker": "[EXPLICIT]",
-  "source_tier": "T1"
+  "source_tier": "T1",
+  "closed_at": "2026-12-10T04:28:48.491Z",
+  "linked_commits_verification": {
+    "at": "2026-12-10T04:28:48.491Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "330dae4",
+        "state": "verified"
+      }
+    ]
+  }
 }

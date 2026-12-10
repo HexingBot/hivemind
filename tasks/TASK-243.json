@@ -14,7 +14,7 @@
     "CU7: CU¹, CU①, ＣＵ１, CU１, ＣU1, CU₁ o CU𝟏: rechazo; CU1, CU10, cu1, CU 1 y CU01 en ASCII siguen pasando.",
     "CU8: las mismas entradas de CU2 a CU7 dentro del bloque \"3. WARGAMING\" del cuerpo de cierre dan el mismo veredicto que en el comentario [WARGAMING]."
   ],
-  "status": "todo",
+  "status": "in_review",
   "priority": "medium",
   "labels": [
     "wargaming",
@@ -41,10 +41,15 @@
       "author": "orchestrator",
       "at": "2026-12-09T22:50:21.875Z",
       "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 por pre-aprobación explícita de los borradores (\"pre approve all your drafts\"). Lista combinada con TASK-244 (CU6 y CU7 son de TASK-244).\nCU1: registro con \"Atacado: CU1 (principal)\", \"- Atacado: …\", \"**Atacado:** …\", \"- **Atacado:** CU1 (…), CU2 (…)\", \"   - Atacado: …\" (3 espacios) o \"Attacked: CU1 (main)\": pasa, igual que hoy.\nCU2: registro que dice \"nada atacado\" con la línea solo en blockquote (\"> Atacado: CU1 (principal)\", \">>\", \"> - \"): rechazo missing.\nCU3: \"nada atacado\" con la línea como código indentado (4+ espacios o tab, tras línea en blanco o al inicio): rechazo missing.\nCU4: \"nada atacado\" con la línea dentro de un fence ~~~ (con o sin lenguaje) o de un <!-- … --> multilínea: rechazo missing.\nCU5: una línea válida más \"+ Atacado: ninguno\", \"### Atacado: ninguno\" o \"1. Atacado: ninguno\": rechazo por forma (shape).\nCU6 (TASK-244): \"Atacado: CU0 (x)\", \"CU00 (x)\" o \"CU1 (a), CU0 (b)\": rechazo.\nCU7 (TASK-244): CU¹, CU①, ＣＵ１, CU１, ＣU1, CU₁ o CU𝟏: rechazo; CU1, CU10, cu1, CU 1 y CU01 en ASCII siguen pasando.\nCU8: las mismas entradas de CU2 a CU7 dentro del bloque \"3. WARGAMING\" del cuerpo de cierre dan el mismo veredicto que en el comentario [WARGAMING].\nTier: tests-after. requires_uat: true (cambia el texto de CLAUDE.md, SKILL.md y PLANTILLA-ENTREGA por D3)."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:27:48.521Z",
+      "body": "Review of d687fe9 (TASK-243 + TASK-244). Verdict: REQUEST-CHANGES.\n\nChecks: npm test 1435 passed / 3 known failures; test:since 346/347 (graph-freshness, known); task-243-atacado-live-line, task-242-wargaming-atacado, e2e task-234-close-verification, wargame-wrecker, dist-parity all pass; skill mirrors byte-identical; CU2-CU7 inputs return ok on the pre-change module, so the tests fail for the right reason. Real board: 20 tickets with a [WARGAMING] comment, 0 latest verdicts changed; 55 comments mentioning Atacado, 0 changed. The --wrecker-record emitter line still passes. No interaction with dd0d0cb. CU1-CU8 hold as written; docs accurate.\n\n[FINDING-HIGH: TASK243-R1] A backtick-fenced Atacado line becomes live when a tilde-fence pair, an HTML comment or an indented line swallows the closing backtick fence: the new blanking (src/finding-markers.js:464, applied at :524) runs before blankQuotedAndFencedSpans and erases the closer. Three inputs that returned missing before d687fe9 now return ok. Suggested fix: union of the two blankings.\n\nPending step (not a code defect): requires_uat is true on TASK-243 and TASK-244; the uat comment comes after wargaming.\nMEDIUM M-1: an unclosed tilde fence or HTML comment stays live although a renderer hides everything after it; the code comment calls this fail-closed, which is only true for hiding invalid lines.\nMEDIUM M-2: the use-case list was approved through a blanket pre-approval (recorded honestly on the ticket).\nLOW: invisible glyphs inside the case id still pass (predates); the bad-prefix check covers only the three CU5 prefixes; a list naming CU1 and CU0 is rejected with a no-case message that reads slightly off; CU6/CU7 tests assert not-ok rather than a reason; a 4-space bullet after a blank line with no list parent now reads as code."
     }
   ],
   "created_at": "2026-12-09T20:59:33.286Z",
-  "updated_at": "2026-12-09T22:50:21.875Z",
+  "updated_at": "2026-12-10T04:27:48.521Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": true,

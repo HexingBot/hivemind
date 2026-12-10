@@ -1754,6 +1754,12 @@
       "label": "Close guard accepts a [WARGAMING] record that says nothing was attacked, or one written by hand"
     },
     {
+      "id": "task-245",
+      "type": "task",
+      "ref": "tasks/TASK-245.json",
+      "label": "Reviewer is still asked to check things that only happen after it runs (e2e at wargaming, uat comment) (WG-09)"
+    },
+    {
       "id": "task-246",
       "type": "task",
       "ref": "tasks/TASK-246.json",
@@ -1778,10 +1784,34 @@
       "label": "audit:uat prints \"actionable violations\" and exits 2 for what the doc now calls debt (WG247-02)"
     },
     {
+      "id": "task-250",
+      "type": "task",
+      "ref": "tasks/TASK-250.json",
+      "label": "append_comment acepta un FINDING-DEGRADED que el guard de cierre después rechaza por superar el scan cap"
+    },
+    {
       "id": "task-251",
       "type": "task",
       "ref": "tasks/TASK-251.json",
       "label": "check:calibration reporta \"source_tier missing\" en TASK-241, 243-246 y 248"
+    },
+    {
+      "id": "task-253",
+      "type": "task",
+      "ref": "tasks/TASK-253.json",
+      "label": "check:calibration: una forma de ruta no canónica (mayúsculas, ./, //, .JSON) saltea el mandato de source_tier"
+    },
+    {
+      "id": "task-255",
+      "type": "task",
+      "ref": "tasks/TASK-255.json",
+      "label": "audit-close-verification da verified cuando el último [WARGAMING] admite no haber atacado nada pero el bloque 3 del cierre trae una línea Atacado válida"
+    },
+    {
+      "id": "task-258",
+      "type": "task",
+      "ref": "tasks/TASK-258.json",
+      "label": "Duplicate hivemind-tasks MCP server in the framework repo: the plugin's root .mcp.json is also read as a project config that cannot start"
     }
   ],
   "edges": [

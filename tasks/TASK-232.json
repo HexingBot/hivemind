@@ -6,9 +6,15 @@
     "El intake persiste los caminos y acciones esperadas (bloque 4 del pedido) en PROJECT.md, con los caminos alternativos y de fallo, no solo el principal",
     "Una segunda sesion puede leer del repo los caminos recogidos en el intake sin volver a preguntarlos",
     "El campo nuevo no rompe el contrato existente de primary_use_cases ni la backlog seedeada; un PROJECT.md previo sin el campo sigue siendo valido (compatibilidad hacia atras verificada, no asumida)",
-    "commands/init-project.md y la plantilla quedan coherentes con lo que el intake realmente persiste, sin afirmaciones sin respaldo"
+    "commands/init-project.md y la plantilla quedan coherentes con lo que el intake realmente persiste, sin afirmaciones sin respaldo",
+    "CU1: el intake de un proyecto guarda en PROJECT.md el bloque de caminos esperados del pedido: el principal y los alternativos y de fallo.",
+    "CU2: una segunda sesión lee esos caminos de PROJECT.md sin volver a preguntarlos.",
+    "CU3: un PROJECT.md previo sin el campo sigue siendo válido; correr el intake sobre un proyecto existente no lo cambia.",
+    "CU4: la lista de primary_use_cases y la backlog sembrada no cambian.",
+    "CU5: si la persona salta el bloque, el intake guarda que se saltó, lo dice, y no inventa caminos.",
+    "CU6: commands/init-project.md y la plantilla del pedido describen solo lo que el intake realmente guarda."
   ],
-  "status": "todo",
+  "status": "in_review",
   "priority": "medium",
   "labels": [
     "proceso",
@@ -18,9 +24,22 @@
   "depends_on": [],
   "linked_commits": [],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:20:07.885Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde la descripción y los AC).\n1. Objetivo: que los caminos esperados del pedido sobrevivan a la sesión de intake.\n2. Actor: quien inicializa un proyecto nuevo; la sesión siguiente del Orchestrator.\n3. Problema: el bloque 4 del pedido queda solo en la conversación del intake; la segunda sesión vuelve a improvisarlo.\n4. Caminos: intake con caminos (se guardan en PROJECT.md); segunda sesión (los lee); PROJECT.md viejo sin campo (válido); intake sobre proyecto existente (sin cambio); bloque saltado (se registra que se saltó, sin inventar).\n5. Hecho: los caminos están en PROJECT.md y se leen sin preguntar.\n6. Restricciones: primary_use_cases y la backlog sembrada no cambian.\n7. Fuera de alcance: migrar PROJECT.md existentes."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:20:31.421Z",
+      "body": "CASOS DE USO APROBADOS por el Orchestrator el 2026-12-09 por delegación explícita del humano (\"you approve all test cases, and we base on wrecker results without me checking until all tasks are done\").\nCU1: el intake de un proyecto guarda en PROJECT.md el bloque de caminos esperados del pedido: el principal y los alternativos y de fallo.\nCU2: una segunda sesión lee esos caminos de PROJECT.md sin volver a preguntarlos.\nCU3: un PROJECT.md previo sin el campo sigue siendo válido; correr el intake sobre un proyecto existente no lo cambia.\nCU4: la lista de primary_use_cases y la backlog sembrada no cambian.\nCU5: si la persona salta el bloque, el intake guarda que se saltó, lo dice, y no inventa caminos.\nCU6: commands/init-project.md y la plantilla del pedido describen solo lo que el intake realmente guarda.\nTier: tests-after. requires_uat: true."
+    }
+  ],
   "created_at": "2026-09-16T17:02:41.661Z",
-  "updated_at": "2026-09-16T17:02:41.661Z",
+  "updated_at": "2026-12-10T04:49:26.555Z",
   "jira_key": null,
-  "source_tier": "T1"
+  "source_tier": "T1",
+  "verification_tier": "tests-after",
+  "requires_uat": true
 }

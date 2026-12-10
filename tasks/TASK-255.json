@@ -5,9 +5,13 @@
   "acceptance_criteria": [
     "El audit sobre un ticket done cuyo último [WARGAMING] no tiene línea Atacado válida no da verified aunque el bloque 3 del cierre la tenga, igual que el close guard",
     "Los tickets reales siguen dando 235 examinados / 12 verified / 223 unverifiable / 0 not-verified o se explica cada diferencia",
-    "El close guard no cambia"
+    "El close guard no cambia",
+    "CU1: un ticket done cuyo último [WARGAMING] no tiene línea Atacado válida, aunque el bloque 3 del cierre sí la tenga, ya no da verified: da not-verified con el motivo, igual que el close guard.",
+    "CU2: un último registro válido sigue dando verified, como hoy.",
+    "CU3: sobre el tablero real da los números de hoy (235 examinados / 12 verified / 223 unverifiable / 0 not-verified) o se explica cada diferencia.",
+    "CU4: el close guard no cambia."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "low",
   "labels": [
     "close-verification",
@@ -16,14 +20,64 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "84f8cb6",
+    "c169c82"
+  ],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:13:00.619Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde la descripción y los AC; confirmado por el humano al aprobar los casos 2026-12-09).\n1. Objetivo: que audit-close-verification no diga verified en un estado que el close guard rechaza.\n2. Actor: el humano que corre el audit.\n3. Problema: un último [WARGAMING] sin línea Atacado válida queda tapado por un bloque 3 válido en el audit, pero no en el guard.\n4. Caminos: último registro inválido + bloque 3 válido (not-verified con motivo); último registro válido (verified); tablero real (mismos números o diferencias explicadas).\n5. Hecho: audit y guard dan el mismo veredicto en ese estado.\n6. Restricciones: el close guard no cambia.\n7. Fuera de alcance: el residual de closed_at ausente (LOW)."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:13:17.815Z",
+      "body": "CASOS DE USO APROBADOS por el humano el 2026-12-09 (\"yes, approve them all with your recommendations\").\nCU1: un ticket done cuyo último [WARGAMING] no tiene línea Atacado válida, aunque el bloque 3 del cierre sí la tenga, ya no da verified: da not-verified con el motivo, igual que el close guard.\nCU2: un último registro válido sigue dando verified, como hoy.\nCU3: sobre el tablero real da los números de hoy (235 examinados / 12 verified / 223 unverifiable / 0 not-verified) o se explica cada diferencia.\nCU4: el close guard no cambia."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:23:24.370Z",
+      "body": "Review of 84f8cb6 (base 330dae4). Verdict: PASS. No HIGH findings.\n\nChecks: test:since 346/347 (graph-freshness TASK-238, known); npm test 1435 passed / 3 known failures; e2e task-234-close-verification 12, task-246-close-verification-tz 1, dist-parity pass; check:calibration clean.\nCU1: latestWargamingCommentProblem (src/task-store.js:1710-1717) uses the guard's own filter, latest pick, capture and checkAtacadoLine; probes give not-verified for an invalid latest comment with a valid block 3, verified when a valid comment follows an invalid one or there is no marker. CU2 unchanged. CU3: 253 on board / 239 examined / 16 verified / 223 unverifiable / 0 not-verified; the new branch fires on zero real tickets. CU4: the diff to task-store.js is a pure addition; the guard functions are byte-identical.\n\nMEDIUM M-1: the new branch reuses reason delivery-body-incomplete although the body is complete, contradicting its own message (src/close-verification.js:154); a distinct reason is suggested.\nMEDIUM M-2: for closes dated before ATACADO_REQUIRED_FROM the audit now applies the TASK-242 rule that a valid block 3 cannot rescue an invalid latest comment, which the guard of that time did not apply (against TASK-242 CU6, judge by the rule in force). No real ticket affected.\nLOW: an early return hides a simultaneously incomplete body; the helper duplicates guard lines (acceptable under CU4); the CU1 test does not pin the reason and the legacy branch has no lock."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:50:35.680Z",
+      "body": "Re-review of c169c82 (base 84f8cb6). Verdict: PASS. No HIGH, no MEDIUM.\nChecks: test:since 84f8cb6 355/356 (graph-freshness, known); npm test 1435 passed / 3 known failures (+ live-state from the session bundle at that moment, not this diff); e2e task-234-close-verification 12/12, dist-parity 2/2, task-246-close-verification-tz 1/1; check:calibration clean.\nPrior findings: M-1 fixed (own reason latest-wargaming-comment-invalid), M-2 fixed (legacy closes skip the check), L-1 fixed (body problems appended), L-3 fixed (reason pinned, legacy lock). CU1-CU4 met; real board 254/240 examined, 17 verified, 0 not-verified, new branch fires on zero real tickets.\nLOW: L-A dead legacyWargaming branch in latestWargamingCommentProblem (src/task-store.js:1714); L-B vacuous assertion tests/task-242-wargaming-atacado.spec.js:141."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:52:09.930Z",
+      "body": "[WARGAMING] engine: wrecker (mode full, seed 7, version 0.2.1).\nAttacked (case + path): CU1 path main: lint clean (guaranteed: the spec passed /wrecker:wargame's lint, spec_version CU1-v1, sha256 54529c4a5f9e9846ca3de128ae8d54f59118ec4c9e4055b5339cf37ef9af2611); coverage 2/2 steps (100%); no session cut shown in not_running; 0 findings; spec design/wargame/TASK-255/CU1.md; session S-CU1-7-r5 | CU2 path main: lint clean (guaranteed: the spec passed /wrecker:wargame's lint, spec_version CU2-v1, sha256 2ac083204b834f24a9116587d9430ac61a9ba2c66e8d4196d794bf820ff173ad); coverage 2/2 steps (100%); no session cut shown in not_running; 0 findings; spec design/wargame/TASK-255/CU2.md; session S-CU2-7-r4 | CU3 path main/2a: lint clean (guaranteed: the spec passed /wrecker:wargame's lint, spec_version CU3-v1, sha256 23aa4a9fbb2c03e4fbb5c5cb9d44b1fc38b871585adaa6a1d694a814ef1e7570); coverage 3/3 steps (100%); no session cut shown in not_running; 0 findings; spec design/wargame/TASK-255/CU3.md; session S-CU3-7-r4 | CU4 path main: lint clean (guaranteed: the spec passed /wrecker:wargame's lint, spec_version CU4-v1, sha256 5b67c18509ea58b3fe97dc5fa4cf3b5523fdee48bfa08b341969920a482de913); coverage 2/2 steps (100%); no session cut shown in not_running; 0 findings; spec design/wargame/TASK-255/CU4.md; session S-CU4-7-r4.\nAtacado: CU1 (main), CU2 (main), CU3 (main/2a), CU4 (main)\nNot attacked: CU1 (not run: naive red player (cheap tier, stage B)) | CU1 (not run: per-profile planner (medium tier, stage C)) | CU1 (not run: rung-2 classifier (cheap tier, stage B)) | CU1 (not run: referees rung 3 (medium tier, stage C)) | CU1 (not run: analyst (strong tier, stage E)) | CU1 (not run: live anchor (stage D: wargame_dry_run always runs on the text anchor)) | CU1 (not run: model session skipped: the dry run covered every transition) | CU2 (not run: naive red player (cheap tier, stage B)) | CU2 (not run: per-profile planner (medium tier, stage C)) | CU2 (not run: rung-2 classifier (cheap tier, stage B)) | CU2 (not run: referees rung 3 (medium tier, stage C)) | CU2 (not run: analyst (strong tier, stage E)) | CU2 (not run: live anchor (stage D: wargame_dry_run always runs on the text anchor)) | CU2 (not run: model session skipped: the dry run covered every transition) | CU3 (not run: naive red player (cheap tier, stage B)) | CU3 (not run: per-profile planner (medium tier, stage C)) | CU3 (not run: rung-2 classifier (cheap tier, stage B)) | CU3 (not run: referees rung 3 (medium tier, stage C)) | CU3 (not run: analyst (strong tier, stage E)) | CU3 (not run: live anchor (stage D: wargame_dry_run always runs on the text anchor)) | CU3 (not run: model session skipped: the dry run covered every transition) | CU4 (not run: naive red player (cheap tier, stage B)) | CU4 (not run: per-profile planner (medium tier, stage C)) | CU4 (not run: rung-2 classifier (cheap tier, stage B)) | CU4 (not run: referees rung 3 (medium tier, stage C)) | CU4 (not run: analyst (strong tier, stage E)) | CU4 (not run: live anchor (stage D: wargame_dry_run always runs on the text anchor)) | CU4 (not run: model session skipped: the dry run covered every transition).\nHIGH candidates opened: 0 (each is a separate marker comment; they block the close until triaged). Non-blocking questions for the spec owner: 0.\nZero counterexamples proves nothing by itself: read the coverage above."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:52:32.178Z",
+      "body": "ENTREGA (docs/PLANTILLA-ENTREGA.md)\n\n1. CASOS DE USO APROBADOS\nCU1: ticket done con último WARGAMING sin línea Atacado válida y bloque 3 válido da not-verified con razón latest-wargaming-comment-invalid. Estado: cumplido.\nCU2: último comentario válido, inválido seguido de válido, o sin marcador dan verified como antes. Estado: cumplido.\nCU3: el tablero real no cambia salvo lo explicado (254/240 examinados, 17 verified, 0 not-verified). Estado: cumplido.\nCU4: el guard de cierre no cambia. Estado: cumplido.\n\n2. RESULTADO\naudit-close-verification ya no da verified cuando el último WARGAMING admite no haber atacado nada aunque el bloque 3 traiga una línea válida; los cierres legacy no se re-juzgan. Commits 84f8cb6, c169c82.\n\n3. WARGAMING\nengine wrecker 0.2.1, mode full, seed 7: 0 hallazgos, 0 gaps; cobertura 100%.\nAtacado: CU1 (main), CU2 (main), CU3 (main, 2a diferencias explicadas), CU4 (main)\n\n4. UAT\nUAT no solicitado (requires_uat: false).\n\n5. ESTADO Y DEUDAS\nLOW: rama legacyWargaming muerta en latestWargamingCommentProblem; aserción vacía en task-242-wargaming-atacado.spec.js:141."
+    }
+  ],
   "created_at": "2026-12-09T23:08:24.012Z",
-  "updated_at": "2026-12-09T23:08:24.012Z",
+  "updated_at": "2026-12-10T04:52:32.178Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": false,
   "marker": "[EXPLICIT]",
-  "source_tier": "T1"
+  "source_tier": "T1",
+  "closed_at": "2026-12-10T04:52:32.178Z",
+  "linked_commits_verification": {
+    "at": "2026-12-10T04:52:32.178Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "84f8cb6",
+        "state": "verified"
+      },
+      {
+        "sha": "c169c82",
+        "state": "verified"
+      }
+    ]
+  }
 }

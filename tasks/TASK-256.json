@@ -5,9 +5,13 @@
   "acceptance_criteria": [
     "En modo texto, los tickets record-present-but-empty se listan por key con su motivo, distintos de los sin registro",
     "Un registro último sin captured_at válido no deja que un registro anterior decida el veredicto",
-    "Si el corte de 8 MiB cae en un borde de línea, la primera línea completa no se descarta"
+    "Si el corte de 8 MiB cae en un borde de línea, la primera línea completa no se descarta",
+    "CU1: en modo texto, los tickets con registro del reviewer presente pero vacío se listan por key con su motivo, separados de los que no tienen registro.",
+    "CU2: si el último registro no tiene captured_at válido, un registro anterior no decide el veredicto; el ticket queda unverifiable con ese motivo.",
+    "CU3: si el corte de los últimos 8 MiB cae justo en un fin de línea, la primera línea completa se conserva; si cae a mitad de línea, esa línea parcial se descarta como hoy.",
+    "CU4: un log ilegible da un motivo que distingue archivo vacío, directorio, línea mayor al tope y hand-off fuera de la ventana leída."
   ],
-  "status": "todo",
+  "status": "in_review",
   "priority": "low",
   "labels": [
     "subagent-log",
@@ -17,9 +21,25 @@
   "depends_on": [],
   "linked_commits": [],
   "linked_prs": [],
-  "comments": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:13:01.039Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde la descripción y los AC; confirmado por el humano al aprobar los casos 2026-12-09).\n1. Objetivo: que audit-reviewer-verdict en modo texto muestre todo lo que hoy solo se ve con --json, y que sus bordes no decidan mal.\n2. Actor: el humano que corre el audit en modo texto.\n3. Problema: \"registro presente pero vacío\" solo aparece como número; un registro sin captured_at deja decidir a uno anterior; el corte de 8 MiB descarta una línea completa en borde exacto; los motivos irrecuperables no se distinguen.\n4. Caminos: registro vacío (listado con motivo); último sin captured_at (unverifiable); corte en borde (línea conservada) y a mitad (descartada); log ilegible (motivo específico).\n5. Hecho: el modo texto basta para ver cada caso por key.\n6. Restricciones: va después de TASK-228 (mismos archivos).\n7. Fuera de alcance: reatribuir registros históricos."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T04:13:17.971Z",
+      "body": "CASOS DE USO APROBADOS por el humano el 2026-12-09 (\"yes, approve them all with your recommendations\"), con la decisión recomendada adoptada en CU2.\nCU1: en modo texto, los tickets con registro del reviewer presente pero vacío se listan por key con su motivo, separados de los que no tienen registro.\nCU2: si el último registro no tiene captured_at válido, un registro anterior no decide el veredicto; el ticket queda unverifiable con ese motivo.\nCU3: si el corte de los últimos 8 MiB cae justo en un fin de línea, la primera línea completa se conserva; si cae a mitad de línea, esa línea parcial se descarta como hoy.\nCU4: un log ilegible da un motivo que distingue archivo vacío, directorio, línea mayor al tope y hand-off fuera de la ventana leída."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:46:20.721Z",
+      "body": "Review of d51baf4+dd28b8d (c169c82..worktree-agent-abb40ec39b57ef79a). Verdict: BLOCK (two HIGH, small fixes).\nChecks: npm test 1438 passed / 3 known failures; test:since c169c82 47/47; persist-subagent-hook e2e 8/8; real board audit main vs branch identical counts (7/67/4), only new text lines for TASK-242/247/248. dist rebuild required after merge (dist/init.cjs embeds src/subagent-log.js).\n[FINDING-HIGH: R-1] CU4: a line over the 8 MiB cap that ends in a newline (normal JSONL) reports handoff-outside-read-window instead of transcript-line-exceeds-cap; the lock only covers a file with no trailing newline.\n[FINDING-HIGH: R-2] CU2: a single (or only-eligible) reviewer record without a valid captured_at still decides the verdict; CU2 says unverifiable. The length>1 carve-out is not in the approved case and no escalation is recorded.\nMEDIUM: M-1 the latest-record-no-captured-at reason is only a count in text mode (PEDIDO block 5 wants each case visible by key); M-2 state/README.md:93-95 lists the old reason set.\nLOW: L-1 handoff-outside-read-window over-claims for truncated files that never had a handback; L-2 stale DECISION doc comment on pickLatestRecordByCapturedAt; L-3 ~25 MiB temp files in fast-tier specs; L-4 no header on new text-mode lines.\nCU1 and CU3 met (boundary cases exact 8 MiB, +1, CRLF, mid-line all correct). Regla 2/3 fine."
+    }
+  ],
   "created_at": "2026-12-09T23:13:18.744Z",
-  "updated_at": "2026-12-09T23:13:18.744Z",
+  "updated_at": "2026-12-10T04:46:20.721Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": true,

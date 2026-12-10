@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T03:59:04.386Z",
+  "generated_at": "2026-12-10T04:53:09.171Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1336,7 +1336,7 @@
     {
       "key": "TASK-228",
       "title": "Atribuir el registro del hook al ticket en el momento del spawn, no leyendo active_task al final",
-      "status": "todo",
+      "status": "in_review",
       "priority": "medium"
     },
     {
@@ -1360,7 +1360,7 @@
     {
       "key": "TASK-232",
       "title": "Persistir el bloque 4 del pedido (caminos y acciones esperadas) en el intake del proyecto",
-      "status": "todo",
+      "status": "in_review",
       "priority": "medium"
     },
     {
@@ -1426,19 +1426,19 @@
     {
       "key": "TASK-243",
       "title": "Atacado line: blockquote, indented code, ~~~ fence and multi-line HTML comment count as a live line (WG-02)",
-      "status": "todo",
+      "status": "in_review",
       "priority": "medium"
     },
     {
       "key": "TASK-244",
       "title": "Atacado line accepts CU0 and non-ASCII digit/letter forms (CU¹, CU①, ＣＵ１) (WG-07)",
-      "status": "todo",
+      "status": "in_review",
       "priority": "low"
     },
     {
       "key": "TASK-245",
       "title": "Reviewer is still asked to check things that only happen after it runs (e2e at wargaming, uat comment) (WG-09)",
-      "status": "todo",
+      "status": "done",
       "priority": "medium"
     },
     {
@@ -1468,7 +1468,7 @@
     {
       "key": "TASK-250",
       "title": "append_comment acepta un FINDING-DEGRADED que el guard de cierre después rechaza por superar el scan cap",
-      "status": "in_review",
+      "status": "done",
       "priority": "medium"
     },
     {
@@ -1486,25 +1486,25 @@
     {
       "key": "TASK-253",
       "title": "check:calibration: una forma de ruta no canónica (mayúsculas, ./, //, .JSON) saltea el mandato de source_tier",
-      "status": "todo",
+      "status": "done",
       "priority": "low"
     },
     {
       "key": "TASK-254",
       "title": "Tickets nacen sin source_tier por el CLI new-task, el backlog seeder y el board, sin forma de fijarlo o sin aviso",
-      "status": "todo",
+      "status": "in_review",
       "priority": "low"
     },
     {
       "key": "TASK-255",
       "title": "audit-close-verification da verified cuando el último [WARGAMING] admite no haber atacado nada pero el bloque 3 del cierre trae una línea Atacado válida",
-      "status": "todo",
+      "status": "done",
       "priority": "low"
     },
     {
       "key": "TASK-256",
       "title": "audit-reviewer-verdict: el modo texto muestra \"registro presente pero vacío\" solo como un número; registros sin captured_at y corte en borde de línea",
-      "status": "todo",
+      "status": "in_review",
       "priority": "low"
     },
     {
@@ -1512,6 +1512,18 @@
       "title": "Finding markers: look-alike markers and stray quotes silently accepted then ignored (TASK-250 wargaming MEDIUM/LOW)",
       "status": "todo",
       "priority": "medium"
+    },
+    {
+      "key": "TASK-258",
+      "title": "Duplicate hivemind-tasks MCP server in the framework repo: the plugin's root .mcp.json is also read as a project config that cannot start",
+      "status": "done",
+      "priority": "medium"
+    },
+    {
+      "key": "TASK-259",
+      "title": "Wrecker es el motor de wargaming por defecto: sin wargame_engine en PROJECT.md se usa wrecker, no se pregunta",
+      "status": "in_review",
+      "priority": "high"
     }
   ]
 }
