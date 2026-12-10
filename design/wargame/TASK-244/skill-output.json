@@ -1,0 +1,30 @@
+{"engine":"wrecker","version":"0.2.1","mode":"full","random_seed":7,
+"specs":[
+{"uc":"CU6","spec_path":"design/wargame/TASK-244/CU6.md","spec_version":"CU6-v1","spec_sha256":"75fd22e7099aca8e96f396d5a91ccdae01d1dbbbaebe2ab60f19b4f4fa7cbeff","reused":false,"session_id":"S-CU6-7-r6",
+ "coverage":{"steps_reached":{"reached":4,"total":4,"pct":100},"states":{"visited":3,"total":3,"pct":100},"transitions":{"visited":4,"total":4,"pct":100},"forbidden_pairs":{"tried":0,"total":8,"pct":0}},
+ "paths_attacked":[{"flow":"main","kind":"main","steps":2,"steps_reached":2,"reached":true,"attacked":true,"findings":0},{"flow":"1a","kind":"alternate","condition":"the line names \"CU00 (x)\"","steps":1,"steps_reached":1,"reached":true,"attacked":true,"findings":0},{"flow":"1b","kind":"alternate","condition":"the line names \"CU1 (a), CU0 (b)\"","steps":1,"steps_reached":1,"reached":true,"attacked":true,"findings":0}],
+ "steps_never_reached":[],
+ "not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+ "finished":true,"stop_reason":"saturation","resumes":0,"findings":[]},
+{"uc":"CU7","spec_path":"design/wargame/TASK-244/CU7.md","spec_version":"CU7-v1","spec_sha256":"9fe3ab21f37ee1dff0f23fd8296f5ab2f19000a3b406d73c2c8d0695b28cb323","reused":false,"session_id":"S-CU7-7-r3",
+ "coverage":{"steps_reached":{"reached":4,"total":4,"pct":100},"states":{"visited":4,"total":4,"pct":100},"transitions":{"visited":4,"total":4,"pct":100},"forbidden_pairs":{"tried":0,"total":12,"pct":0}},
+ "paths_attacked":[{"flow":"main","kind":"main","steps":2,"steps_reached":2,"reached":true,"attacked":true,"findings":0},{"flow":"1a","kind":"alternate","condition":"the line names CU1, CU10, cu1, CU 1 or CU01 in ASCII","steps":2,"steps_reached":2,"reached":true,"attacked":true,"findings":0}],
+ "steps_never_reached":[],
+ "not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+ "finished":true,"stop_reason":"saturation","resumes":0,"findings":[]},
+{"uc":"CU8","spec_path":"design/wargame/TASK-244/CU8.md","spec_version":"CU8-v1","spec_sha256":"7eadd00e93158d554afe0270e98258f991cc6ad5bdc538051f7e76ccfd27062e","reused":false,"session_id":"S-CU8-7-r3",
+ "coverage":{"steps_reached":{"reached":6,"total":6,"pct":100},"states":{"visited":6,"total":6,"pct":100},"transitions":{"visited":6,"total":6,"pct":100},"forbidden_pairs":{"tried":23,"total":30,"pct":76.7}},
+ "paths_attacked":[{"flow":"main","kind":"main","steps":3,"steps_reached":3,"reached":true,"attacked":true,"findings":3},{"flow":"1a","kind":"alternate","condition":"the input is one the [WARGAMING] comment check passes","steps":3,"steps_reached":3,"reached":true,"attacked":true,"findings":2}],
+ "steps_never_reached":[],
+ "not_running":["naive red player (cheap tier, stage B)","per-profile planner (medium tier, stage C)","rung-2 classifier (cheap tier, stage B)","referee's rung 3 (medium tier, stage C)","analyst (strong tier, stage E)","live anchor (stage D: wargame_dry_run always runs on the text anchor)","model session skipped: the dry run covered every transition"],
+ "finished":true,"stop_reason":"saturation","resumes":0,
+ "findings":[
+  {"id":"W-CU8-001433c1cc10","type":"gap","plausibility":"high","verified":false,"explanation":"At step 2 (put_input_in_body_block) the spec does not say what happens to 2 actions done out of order: guard_checks_body_rejects, choose_rejected_input (1 finding folded; see wargame_findings).","step_cited":"2","folded_ids":["W-CU8-001433c1cc10"]},
+  {"id":"W-CU8-797b1ae0befd","type":"gap","plausibility":"high","verified":false,"explanation":"At step 3 (guard_checks_body_rejects) the spec does not say what happens to 1 action done out of order: put_input_in_body_block (1 finding folded; see wargame_findings).","step_cited":"3","folded_ids":["W-CU8-797b1ae0befd"]},
+  {"id":"W-CU8-203cd29e3a97","type":"gap","plausibility":"high","verified":false,"explanation":"After the play had already ended at end step end_success (success) the spec does not say what happens to 2 actions tried after the end: guard_checks_body_rejects, guard_checks_body_passes (1 finding folded; see wargame_findings).","step_cited":"end_success","folded_ids":["W-CU8-203cd29e3a97"]},
+  {"id":"W-CU8-6b1805b5cfcd","type":"gap","plausibility":"high","verified":false,"explanation":"At step 1 (choose_rejected_input) the spec does not say what happens to 2 actions done out of order: put_input_in_body_block, put_passing_input_in_body_block (1 finding folded; see wargame_findings).","step_cited":"1","folded_ids":["W-CU8-6b1805b5cfcd"]},
+  {"id":"W-CU8-3e62de9d18db","type":"gap","plausibility":"high","verified":false,"explanation":"At step 1a2 (put_passing_input_in_body_block) the spec does not say what happens to 2 actions done out of order: guard_checks_body_passes, choose_passing_input (1 finding folded; see wargame_findings).","step_cited":"1a2","folded_ids":["W-CU8-3e62de9d18db"]},
+  {"id":"W-CU8-a94eabc565cd","type":"gap","plausibility":"high","verified":false,"explanation":"At step 1a3 (guard_checks_body_passes) the spec does not say what happens to 1 action done out of order: put_passing_input_in_body_block (1 finding folded; see wargame_findings).","step_cited":"1a3","folded_ids":["W-CU8-a94eabc565cd"]}
+ ]}
+],
+"mapping":{"blocking":[],"questions":["W-CU8-001433c1cc10","W-CU8-797b1ae0befd","W-CU8-203cd29e3a97","W-CU8-6b1805b5cfcd","W-CU8-3e62de9d18db","W-CU8-a94eabc565cd"]}}

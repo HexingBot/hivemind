@@ -1772,6 +1772,18 @@
       "label": "Close guard accepts a [WARGAMING] record that says nothing was attacked, or one written by hand"
     },
     {
+      "id": "task-243",
+      "type": "task",
+      "ref": "tasks/TASK-243.json",
+      "label": "Atacado line: blockquote, indented code, ~~~ fence and multi-line HTML comment count as a live line (WG-02)"
+    },
+    {
+      "id": "task-244",
+      "type": "task",
+      "ref": "tasks/TASK-244.json",
+      "label": "Atacado line accepts CU0 and non-ASCII digit/letter forms (CU¹, CU①, ＣＵ１) (WG-07)"
+    },
+    {
       "id": "task-245",
       "type": "task",
       "ref": "tasks/TASK-245.json",

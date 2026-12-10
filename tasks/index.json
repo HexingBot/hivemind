@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T05:25:17.135Z",
+  "generated_at": "2026-12-10T05:31:11.945Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1426,13 +1426,13 @@
     {
       "key": "TASK-243",
       "title": "Atacado line: blockquote, indented code, ~~~ fence and multi-line HTML comment count as a live line (WG-02)",
-      "status": "in_review",
+      "status": "done",
       "priority": "medium"
     },
     {
       "key": "TASK-244",
       "title": "Atacado line accepts CU0 and non-ASCII digit/letter forms (CU¹, CU①, ＣＵ１) (WG-07)",
-      "status": "in_review",
+      "status": "done",
       "priority": "low"
     },
     {
