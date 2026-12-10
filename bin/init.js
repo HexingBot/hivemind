@@ -792,7 +792,7 @@ async function runWizardAndWriteProjectMd({
     // and the orchestrator asks again at the first wargaming step.
     if (answers.wargame_engine === undefined) {
       const raw = await prompter({
-        prompt: 'Wargaming engine: Wrecker or default (hivemind)? [wrecker/hivemind, Enter to skip]',
+        prompt: 'Wargaming engine: wrecker or hivemind? [Enter = wrecker, the default]',
         type: 'string',
       });
       const engine = normalizeWargameEngine(raw);
@@ -800,7 +800,7 @@ async function runWizardAndWriteProjectMd({
         answers = { ...answers, wargame_engine: engine };
       } else if (typeof raw === 'string' && raw.trim() !== '') {
         // eslint-disable-next-line no-console
-        console.warn(`wargame_engine: "${raw.trim()}" is not wrecker|hivemind — not saved; you will be asked again at the first wargaming step.`);
+        console.warn(`wargame_engine: "${raw.trim()}" is not wrecker|hivemind — not saved; wrecker (the default) will be used.`);
       }
     }
   } else {
@@ -819,6 +819,10 @@ async function runWizardAndWriteProjectMd({
       // eslint-disable-next-line no-console
       console.warn(buildScopeOverlapWarning(answers, scopeOverlapConflicts));
     }
+  }
+  // TASK-259 — a new project always gets wargame_engine: wrecker unless one was chosen.
+  if (answers.wargame_engine === undefined || answers.wargame_engine === null || answers.wargame_engine === '') {
+    answers = { ...answers, wargame_engine: 'wrecker' };
   }
   // TASK-128 — seam 2: merge active-pack PROJECT.md contributions
   // (src/pack-hooks.js#applyProjectMdContributions) before the write. Zero

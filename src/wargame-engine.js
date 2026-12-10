@@ -5,12 +5,14 @@
 //   hivemind = today's hive-adversarial-improve[-current-project] wargaming.
 //   wrecker  = Wrecker's /wrecker:wargame (lives in Wrecker's plugin, not here).
 //
-// Empty-result contract (CLAUDE.md): readWargameEngine NEVER collapses "unset"
-// into a chosen engine. Its `status` is one of:
+// Empty-result contract (CLAUDE.md): readWargameEngine NEVER reports an absent
+// key as a plain 'set' (the default is labelled) and never turns an invalid value into one. Its `status` is one of:
 //   'set'             — `engine` is a valid value; use it, do not ask.
-//   'unset'           — key absent; the caller must ASK the human, never pick.
-//   'invalid'         — key present with a bad value (`raw`); treated as unset
-//                       for asking purposes, never as a choice.
+//   'default'         — key absent (TASK-259, human decision 2026-12-10): `engine` is
+//                       'wrecker', the project default. Distinguishable from 'set' so a
+//                       caller can tell a chosen engine from the fallback; do not ask.
+//   'invalid'         — key present with a bad value (`raw`); the caller must ASK the
+//                       human, never pick — not even the default.
 //   'no-project-md'   — project not initialized; nothing to read.
 //
 // saveWargameEngine does a surgical frontmatter edit (every other byte of
@@ -24,6 +26,8 @@ import { atomicWriteFile } from './atomic-write.js';
 import { readProjectMd, WARGAME_ENGINES, normalizeWargameEngine } from './project-md.js';
 
 export { WARGAME_ENGINES, normalizeWargameEngine };
+
+export const DEFAULT_WARGAME_ENGINE = 'wrecker';
 
 export async function readWargameEngine({ repoRoot }) {
   if (!existsSync(join(repoRoot, 'PROJECT.md'))) return { status: 'no-project-md' };
@@ -39,7 +43,7 @@ export async function readWargameEngine({ repoRoot }) {
   if (vals.length > 1 && new Set(vals).size > 1) return { status: 'invalid', raw: 'duplicate wargame_engine lines disagree' };
   const { frontmatter } = await readProjectMd({ repoRoot });
   const raw = frontmatter.wargame_engine;
-  if (raw === undefined || raw === null || raw === '') return { status: 'unset' };
+  if (raw === undefined || raw === null || raw === '') return { status: 'default', engine: DEFAULT_WARGAME_ENGINE };
   // Hand edits in natural YAML form work: strip matching surrounding quotes and
   // lowercase before validating (TASK-240 LOW-3). Genuinely bad values stay invalid.
   const unquoted = String(raw).trim().replace(/^(["'])(.*)\1$/, '$2');

@@ -31,21 +31,21 @@ describe('TASK-240 CU1 — wargame_engine', () => {
     expect(readFileSync(p, 'utf8')).toBe(FM.replace('schema_version: 1\n', 'schema_version: 1\nwargame_engine: hivemind\n'));
   });
 
-  // Harm: collapsing "unset" into a default engine would make the orchestrator skip the question.
-  it('read_distinguishes_unset_invalid_set_and_no_project', async () => {
+  // Harm: an absent key reported as a plain 'set' hides that it is the fallback; an invalid value turned into a pick is a silent choice.
+  it('read_distinguishes_default_invalid_set_and_no_project', async () => {
     const { readWargameEngine } = await mod();
     const dir = makeTmpDir('wge-read');
     expect(await readWargameEngine({ repoRoot: dir })).toEqual({ status: 'no-project-md' });
     const p = join(dir, 'PROJECT.md');
     writeFileSync(p, FM);
-    expect(await readWargameEngine({ repoRoot: dir })).toEqual({ status: 'unset' });
+    expect(await readWargameEngine({ repoRoot: dir })).toEqual({ status: 'default', engine: 'wrecker' });
     writeFileSync(p, FM.replace('schema_version: 1\n', 'schema_version: 1\nwargame_engine: bogus\n'));
     expect(await readWargameEngine({ repoRoot: dir })).toEqual({ status: 'invalid', raw: 'bogus' });
     writeFileSync(p, FM.replace('schema_version: 1\n', 'schema_version: 1\nwargame_engine: hivemind\n'));
     expect(await readWargameEngine({ repoRoot: dir })).toEqual({ status: 'set', engine: 'hivemind' });
   });
 
-  // Harm: init saving a skipped/invalid answer (or dropping a valid one) leaves the project with a wrong or silent engine.
+  // Harm: a new project with no engine line (or a dropped valid answer) leaves the engine implicit instead of wrecker.
   it('init_saves_a_valid_answer_and_saves_nothing_when_skipped_or_invalid', async () => {
     const { runInit } = await import(PROD.init);
     const { readWargameEngine } = await mod();
@@ -59,8 +59,8 @@ describe('TASK-240 CU1 — wargame_engine', () => {
     };
     expect(await run('wrecker')).toEqual({ status: 'set', engine: 'wrecker' });
     expect(await run('hivemind')).toEqual({ status: 'set', engine: 'hivemind' });
-    expect(await run('')).toEqual({ status: 'unset' });
-    expect(await run('nope')).toEqual({ status: 'unset' });
+    expect(await run('')).toEqual({ status: 'set', engine: 'wrecker' }); // TASK-259 CU4: intake writes wrecker
+    expect(await run('nope')).toEqual({ status: 'set', engine: 'wrecker' });
   });
 
   // Harm: a natural hand edit (quoted/capitalised) read as invalid makes the orchestrator re-ask a setting the human already chose;
@@ -106,5 +106,30 @@ describe('TASK-240 CU1 — wargame_engine', () => {
     // Harm: get+set together would silently pick one and report it as the other (the engine the human asked for is not the one saved).
     await expect(runInit({ argv: ['--get-wargame-engine', '--set-wargame-engine', 'hivemind'], repoRoot: dir, prompter: () => { throw new Error('asked'); } }))
       .rejects.toThrow(/cannot be combined/);
+  });
+
+  // TASK-259 CU1/CU3. Harm: the CLI reporting an absent key as plain 'set' (indistinguishable from a choice), or an invalid value as the default (a silent pick), skips or hides the question.
+  it('cli_get_reports_default_for_absent_key_and_invalid_stays_invalid', async () => {
+    const { runInit } = await import(PROD.init);
+    const dir = makeTmpDir('wge-cli');
+    const p = join(dir, 'PROJECT.md');
+    writeFileSync(p, FM);
+    const out = await runInit({ argv: ['--get-wargame-engine'], repoRoot: dir, prompter: () => { throw new Error('asked'); } });
+    expect(out.result).toEqual({ status: 'default', engine: 'wrecker' });
+    writeFileSync(p, FM.replace('schema_version: 1\n', 'schema_version: 1\nwargame_engine: bogus\n'));
+    const bad = await runInit({ argv: ['--get-wargame-engine'], repoRoot: dir, prompter: () => { throw new Error('asked'); } });
+    expect(bad.result).toEqual({ status: 'invalid', raw: 'bogus' });
+  });
+
+  // TASK-259 CU5. Harm: an Orchestrator facing a disconnected Wrecker finds no install steps, or reads a stale "ask when unset" rule.
+  it('docs_state_wrecker_default_and_install_commands', () => {
+    const root = join(import.meta.dirname, '..', '..');
+    for (const f of ['CLAUDE.md', 'skills/orchestrator-routing/SKILL.md', '.claude/skills/orchestrator-routing/SKILL.md']) {
+      const s = readFileSync(join(root, f), 'utf8');
+      expect(s, f).toContain('/plugin marketplace add lordiwa/wrecker');
+      expect(s, f).toContain('/plugin install wrecker@wrecker-marketplace');
+      expect(s, f).toContain('status: default');
+      expect(s, f).not.toContain('status: unset');
+    }
   });
 });
