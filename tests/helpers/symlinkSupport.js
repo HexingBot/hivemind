@@ -27,7 +27,7 @@ export function probeSymlinkSupport(parentDir = tmpdir(), symlink = symlinkSync)
       throw err;
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 }
 
@@ -35,14 +35,14 @@ const PROBE = probeSymlinkSupport();
 export const CAN_SYMLINK = PROBE.ok;
 
 export function skipReason(code = PROBE.code) {
-  return `the environment does not allow creating symlinks (${code}; on Windows enable Developer Mode)`;
+  return `the environment does not allow creating symlinks (${code || 'unknown'}; on Windows enable Developer Mode)`;
 }
 
 /** Call first in a symlink test: `it('...', async (ctx) => { skipUnlessSymlinks(ctx); ... })`. */
-export function skipUnlessSymlinks(ctx, can = CAN_SYMLINK) {
+export function skipUnlessSymlinks(ctx, can = CAN_SYMLINK, require = process.env.REQUIRE_SYMLINKS === '1') {
   if (can) return;
   const reason = skipReason();
-  if (process.env.REQUIRE_SYMLINKS === '1') {
+  if (require) {
     throw new Error(`REQUIRE_SYMLINKS=1 but ${reason}`);
   }
   process.stderr.write(`SKIPPED (${ctx.task?.name ?? 'symlink test'}): ${reason}\n`);

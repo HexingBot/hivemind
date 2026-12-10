@@ -25,10 +25,12 @@ describe('symlink capability probe', () => {
   it('skipUnlessSymlinks skips only when symlinks are unavailable', () => {
     const calls = [];
     const ctx = { task: { name: 't' }, skip: (r) => calls.push(r) };
-    skipUnlessSymlinks(ctx, true);
+    skipUnlessSymlinks(ctx, true, false);
     expect(calls).toEqual([]);
-    skipUnlessSymlinks(ctx, false);
+    skipUnlessSymlinks(ctx, false, false);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatch(/does not allow creating symlinks/);
+    expect(() => skipUnlessSymlinks(ctx, false, true)).toThrow(/REQUIRE_SYMLINKS=1/);
+    expect(calls).toHaveLength(1);
   });
 });
