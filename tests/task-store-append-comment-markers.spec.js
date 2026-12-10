@@ -7,8 +7,8 @@ import { join } from 'node:path';
 
 import { makeRepoSkeleton } from './helpers/fixtures.js';
 import { makeTmpDir, cleanupAll } from './helpers/tmpRepo.js';
-import { wargamingComment } from './helpers/deliveryBody.js';
-import { appendComment, transitionStatus, MalformedFindingMarkerError } from '../src/task-store.js';
+import { wargamingComment, deliveryBody } from './helpers/deliveryBody.js';
+import { appendComment, closeTask, transitionStatus, MalformedFindingMarkerError } from '../src/task-store.js';
 
 afterAll(cleanupAll);
 
@@ -125,6 +125,41 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
     const dir = makeRepo('t250-cu9-ok');
     await append(dir, '[FINDING-DEGRADED: WG-1 — falso positivo medido]');
     expect(JSON.parse(readFileSync(fileOf(dir), 'utf8')).comments).toHaveLength(1);
+  });
+
+  it('CU10 — two comments that are each fine never combine into a broken marker: the ticket stays closable', async () => {
+    // HARM: a regex crossing the comment join left a ticket uncloseable (or opened a phantom HIGH) although every comment was accepted.
+    const bodyA = '[FINDING-HIGH: aparece en prosa sin cerrar';
+    const bodyB = 'ver detalle en [nota]';
+    const dir = makeRepo('t250-cu10');
+    await append(dir, bodyA);
+    await append(dir, bodyB);
+    const dir2 = makeRepo('t250-cu10-close', [
+      { author: 'reviewer', at: '2026-09-17T00:00:00Z', body: 'APPROVE.' },
+      wargamingComment(),
+      { author: 'orchestrator', at: '2026-09-17T00:01:00Z', body: bodyA },
+      { author: 'orchestrator', at: '2026-09-17T00:02:00Z', body: bodyB },
+    ]);
+    await expect(transitionStatus({ repoRoot: dir2, key: KEY, status: 'done' })).resolves.not.toThrow();
+  });
+
+  it('CU11 — an id without internal separator (H1) whose "]" is missing is rejected at write and malformed at close', async () => {
+    // HARM: an unclosed `H1` marker was accepted, ignored at close, and its HIGH never opened — a real blocking finding silently lost.
+    const body = '[FINDING-HIGH: H1 bug real sin cerrar el corchete';
+    await rejected(makeRepo('t250-cu11'), body);
+    expect(await closeVerdict(body)).toBeInstanceOf(MalformedFindingMarkerError);
+  });
+
+  it('CU12 — close_task rejects a malformed marker in the closing body and writes nothing', async () => {
+    // HARM: the closing body bypassed the marker check, so a marker the guard cannot parse landed on a done ticket.
+    const dir = makeRepo('t250-cu12', [{ author: 'reviewer', at: '2026-09-17T00:00:00Z', body: 'APPROVE.' }, wargamingComment()]);
+    const before = readFileSync(fileOf(dir), 'utf8');
+    await expect(closeTask({
+      repoRoot: dir, key: KEY, linked_commits: ['abc1234'],
+      comment: { author: 'orchestrator', body: `${deliveryBody({ ticket: KEY })}\n[FINDING-HIGH: ${'a'.repeat(250)}]` },
+      commitVerifier: (_r, shas) => ({ checked: true, reason: null, commits: shas.map((sha) => ({ sha, state: 'verified', reason: null })) }),
+    })).rejects.toBeInstanceOf(MalformedFindingMarkerError);
+    expect(readFileSync(fileOf(dir), 'utf8')).toBe(before);
   });
 
   it('CU8 — close_task names the cap, not an invalid id, for a cap-overflow marker', async () => {

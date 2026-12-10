@@ -151,8 +151,12 @@ const DEGRADED_SEPARATOR_RE = /—|\s-\s/;
 // the live board changes classification.
 const ID_SHAPE_WITH_SEPARATOR_RE = /^[A-Za-z0-9]+(?:[-._/][A-Za-z0-9]+)+$/;
 
+// TASK-250 CU11 — an alphanumeric id with NO internal separator (`H1`, `WG250H1`) is a real attempt too. It is told
+// apart from ordinary prose (CU2's "aparece" / "APARECE", all letters) by carrying at least one digit.
+const ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
+
 function isLikelyMarkerAttempt(token) {
-  return ID_SHAPE_WITH_SEPARATOR_RE.test(token) || token.length > FINDING_ID_MAX_LEN;
+  return ID_SHAPE_WITH_SEPARATOR_RE.test(token) || ID_SHAPE_WITH_DIGIT_RE.test(token) || token.length > FINDING_ID_MAX_LEN;
 }
 
 const LONGFORM_ATTEMPT_RE = new RegExp('\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)', 'gi');
@@ -265,10 +269,21 @@ function blankQuotedAndFencedSpans(text) {
  * Returns { opened, closed, resolved, degraded, malformed }: `closed` = resolved OR degraded.
  */
 export function collectFindingMarkerState(comments) {
-  const allText = comments
-    .map((c) => blankQuotedAndFencedSpans(String((c && c.body) || '')).replace(DASH_LOOKALIKE_RE, '-'))
-    .join('\n');
+  // TASK-250 CU10 — each comment is parsed on its own and the per-comment state is merged, so two comments that are
+  // each fine can never combine into a broken marker or a phantom HIGH (a regex used to cross the join between them).
+  const merged = {
+    opened: new Set(), closed: new Set(), resolved: new Set(), degraded: new Set(), malformed: [],
+    malformedDetails: [], degradedWithoutSeparator: [], degradedEmptyJustification: [],
+  };
+  for (const c of comments) {
+    const st = collectOne(blankQuotedAndFencedSpans(String((c && c.body) || '')).replace(DASH_LOOKALIKE_RE, '-'));
+    for (const k of ['opened', 'closed', 'resolved', 'degraded']) for (const id of st[k]) merged[k].add(id);
+    for (const k of ['malformed', 'malformedDetails', 'degradedWithoutSeparator', 'degradedEmptyJustification']) merged[k].push(...st[k]);
+  }
+  return merged;
+}
 
+function collectOne(allText) {
   const opened = new Set();
   const closed = new Set();
   const resolved = new Set(); // closed by a live RESOLVED marker

@@ -9283,8 +9283,9 @@ var FINDING_RESOLVED_RE = new RegExp(`\\[FINDING-RESOLVED:\\s*([^\\]]{1,${FINDIN
 var FINDING_DEGRADED_RE = new RegExp(`\\[FINDING-DEGRADED:\\s*([^\\]]{0,${FINDING_DEGRADED_SCAN_CAP}})\\]`, "gi");
 var DEGRADED_SEPARATOR_RE = /—|\s-\s/;
 var ID_SHAPE_WITH_SEPARATOR_RE = /^[A-Za-z0-9]+(?:[-._/][A-Za-z0-9]+)+$/;
+var ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
 function isLikelyMarkerAttempt(token) {
-  return ID_SHAPE_WITH_SEPARATOR_RE.test(token) || token.length > FINDING_ID_MAX_LEN;
+  return ID_SHAPE_WITH_SEPARATOR_RE.test(token) || ID_SHAPE_WITH_DIGIT_RE.test(token) || token.length > FINDING_ID_MAX_LEN;
 }
 var LONGFORM_ATTEMPT_RE = new RegExp("\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)", "gi");
 var DASH_LOOKALIKE_RE = /‑/g;
@@ -9306,7 +9307,24 @@ function blankQuotedAndFencedSpans(text) {
   return text.replace(FENCED_CODE_BLOCK_RE, (m) => " ".repeat(m.length)).replace(BACKTICK_SPAN_RE, (m) => " ".repeat(m.length)).replace(DOUBLE_QUOTED_SPAN_RE, (m) => " ".repeat(m.length));
 }
 function collectFindingMarkerState(comments) {
-  const allText = comments.map((c) => blankQuotedAndFencedSpans(String(c && c.body || "")).replace(DASH_LOOKALIKE_RE, "-")).join("\n");
+  const merged = {
+    opened: /* @__PURE__ */ new Set(),
+    closed: /* @__PURE__ */ new Set(),
+    resolved: /* @__PURE__ */ new Set(),
+    degraded: /* @__PURE__ */ new Set(),
+    malformed: [],
+    malformedDetails: [],
+    degradedWithoutSeparator: [],
+    degradedEmptyJustification: []
+  };
+  for (const c of comments) {
+    const st = collectOne(blankQuotedAndFencedSpans(String(c && c.body || "")).replace(DASH_LOOKALIKE_RE, "-"));
+    for (const k of ["opened", "closed", "resolved", "degraded"]) for (const id of st[k]) merged[k].add(id);
+    for (const k of ["malformed", "malformedDetails", "degradedWithoutSeparator", "degradedEmptyJustification"]) merged[k].push(...st[k]);
+  }
+  return merged;
+}
+function collectOne(allText) {
   const opened = /* @__PURE__ */ new Set();
   const closed = /* @__PURE__ */ new Set();
   const resolved = /* @__PURE__ */ new Set();
@@ -11121,6 +11139,14 @@ function checkSourceTierMissing({ source_tier }) {
     "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Advisory only: the ticket was created."
   ];
 }
+function assertCommentMarkersWellFormed(sanitizedBody, prefix) {
+  const { malformed: badMarkers, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState([{ body: sanitizedBody }]);
+  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0 || degradedEmptyJustification.length > 0) {
+    throw new MalformedFindingMarkerError(
+      `${prefix}: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator), ...degradedEmptyJustification.map(describeDegradedEmptyJustification)].join("; ")} \u2014 the close guard would reject or ignore this marker (TASK-250). Fix it and append again; to merely MENTION a marker, wrap it in backticks or double quotes (mentions are not judged).`
+    );
+  }
+}
 async function appendComment({
   repoRoot,
   key,
@@ -11134,12 +11160,7 @@ async function appendComment({
     );
   }
   const sanitizedBody = sanitizeCommentBody(body);
-  const { malformed: badMarkers, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState([{ body: sanitizedBody }]);
-  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0 || degradedEmptyJustification.length > 0) {
-    throw new MalformedFindingMarkerError(
-      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator), ...degradedEmptyJustification.map(describeDegradedEmptyJustification)].join("; ")} \u2014 the close guard would reject or ignore this marker (TASK-250). Fix it and append again; to merely MENTION a marker, wrap it in backticks or double quotes (mentions are not judged).`
-    );
-  }
+  assertCommentMarkersWellFormed(sanitizedBody, "comment rejected, nothing written");
   await withTasksLock(repoRoot, async () => {
     const allTasks = await readAllTasks(repoRoot);
     const task = allTasks.find((t) => t.key === key);

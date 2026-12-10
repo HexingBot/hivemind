@@ -2689,6 +2689,17 @@ export async function transitionStatus({
   });
 }
 
+// TASK-250 CU11/CU12 — the one write-time marker check, shared by appendComment and closeTask (the closing body).
+function assertCommentMarkersWellFormed(sanitizedBody, prefix) {
+  const { malformed: badMarkers, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState([{ body: sanitizedBody }]);
+  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0 || degradedEmptyJustification.length > 0) {
+    throw new MalformedFindingMarkerError(
+      `${prefix}: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator), ...degradedEmptyJustification.map(describeDegradedEmptyJustification)].join('; ')} `
+      + '— the close guard would reject or ignore this marker (TASK-250). Fix it and append again; to merely MENTION a marker, wrap it in backticks or double quotes (mentions are not judged).',
+    );
+  }
+}
+
 /**
  * AC2 (single-writer) — append a {author, at, body} comment to a task, bump
  * updated_at, regenerate the index. Existing comments are preserved verbatim
@@ -2722,13 +2733,7 @@ export async function appendComment({
   // persist a marker the close guard will later reject or silently ignore (TASK-248 became
   // uncloseable without a hand edit after a 732-char DEGRADED was accepted here). Nothing is written.
   const sanitizedBody = sanitizeCommentBody(body);
-  const { malformed: badMarkers, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState([{ body: sanitizedBody }]);
-  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0 || degradedEmptyJustification.length > 0) {
-    throw new MalformedFindingMarkerError(
-      `comment rejected, nothing written: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator), ...degradedEmptyJustification.map(describeDegradedEmptyJustification)].join('; ')} `
-      + '— the close guard would reject or ignore this marker (TASK-250). Fix it and append again; to merely MENTION a marker, wrap it in backticks or double quotes (mentions are not judged).',
-    );
-  }
+  assertCommentMarkersWellFormed(sanitizedBody, 'comment rejected, nothing written');
   await withTasksLock(repoRoot, async () => {
     const allTasks = await readAllTasks(repoRoot);
     const task = allTasks.find((t) => t.key === key);
@@ -2885,6 +2890,8 @@ export async function closeTask({
     // design is now "sanitize once, validate and persist the same value",
     // never "validate raw, then store a different, sanitized value".
     const sanitizedBody = sanitizeCommentBody(comment.body);
+    // TASK-250 CU12: the closing body gets the same marker check as append_comment, before anything is written.
+    assertCommentMarkersWellFormed(sanitizedBody, `close rejected, nothing written (task ${key})`);
     // TASK-242 WG-01(a): an invalid LATEST [WARGAMING] comment rejects the close on this path too, never skipped
     // in favour of a valid block 3 (transitionStatus already rejected it; the two paths must agree).
     assertLatestWargamingCommentValid(task, resolvedException);
