@@ -7752,8 +7752,14 @@ var FINDING_DEGRADED_RE = new RegExp(`\\[FINDING-DEGRADED:\\s*([^\\]]{0,${FINDIN
 var DEGRADED_SEPARATOR_RE = /—|\s-\s/;
 var ID_SHAPE_WITH_SEPARATOR_RE = /^[A-Za-z0-9]+(?:[-._/][A-Za-z0-9]+)+$/;
 var ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
-function isLikelyMarkerAttempt(token) {
-  return ID_SHAPE_WITH_SEPARATOR_RE.test(token) || ID_SHAPE_WITH_DIGIT_RE.test(token) || token.length > FINDING_ID_MAX_LEN;
+var ALPHABETIC_RE = new RegExp("^\\p{L}+$", "u");
+var FOLLOWING_SEPARATOR_RE = /^(?:\s*—|\s+-\s)/;
+function isLikelyMarkerAttempt(token, after = "") {
+  const t = token.replace(/[,:.;]+$/, "");
+  if (ID_SHAPE_WITH_SEPARATOR_RE.test(t) || ID_SHAPE_WITH_DIGIT_RE.test(t) || token.length > FINDING_ID_MAX_LEN) return true;
+  const dash = t.indexOf("\u2014");
+  if (dash > 0) return ALPHABETIC_RE.test(t.slice(0, dash));
+  return ALPHABETIC_RE.test(t) && FOLLOWING_SEPARATOR_RE.test(after);
 }
 var LONGFORM_ATTEMPT_RE = new RegExp("\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)", "gi");
 var DASH_LOOKALIKE_RE = /‑/g;
@@ -7849,7 +7855,7 @@ function collectOne(allText) {
   for (const m of allText.matchAll(LONGFORM_ATTEMPT_RE)) {
     if (wellFormedStarts.has(m.index)) continue;
     const token = m[2];
-    if (!isLikelyMarkerAttempt(token)) continue;
+    if (!isLikelyMarkerAttempt(token, allText.slice(m.index + m[0].length))) continue;
     const marker = `FINDING-${m[1].toUpperCase()}`;
     addMalformed(token.length > FINDING_ID_MAX_LEN ? { marker, cause: "id", preview: truncatePreview(token) } : {
       marker,
@@ -7867,6 +7873,12 @@ function describeMalformed(d) {
     return `${d.marker}: "${d.preview}" (causa: el "]" de cierre cae m\xE1s all\xE1 del scan cap de ${d.cap} caracteres${room})`;
   }
   return `${d.marker}: "${d.preview}" (causa: id inv\xE1lido \u2014 sin espacios/saltos de l\xEDnea y de a lo sumo ${FINDING_ID_MAX_LEN} caracteres)`;
+}
+function describeDegradedWithoutSeparator(preview) {
+  return `FINDING-DEGRADED: "${preview}" (causa: falta el separador \u2014 us\xE1 [FINDING-DEGRADED: <id> \u2014 <justificaci\xF3n>] con em-dash o " - ")`;
+}
+function describeDegradedEmptyJustification(preview) {
+  return `FINDING-DEGRADED: "${preview}" (causa: justificaci\xF3n vac\xEDa \u2014 el separador no alcanza, hace falta texto visible despu\xE9s de \xE9l; el close guard ignora este marcador)`;
 }
 var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
 var ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, "i");
@@ -8749,6 +8761,7 @@ function resolveCloseException(exception) {
       `invalid exception.author ${JSON.stringify(author)} \u2014 must be one of ${EXCEPTION_AUTHORS.join(", ")} ('reviewer'/'uat' are excluded: the exception marker is never a substitute for an actual review or UAT verdict)`
     );
   }
+  assertCommentMarkersWellFormed(sanitizeCommentBody(`${CLOSE_EXCEPTION_MARKER} ${reason.trim()}`), "close exception rejected, nothing written");
   return { reason: reason.trim(), author };
 }
 function checkDonePredecessorState(task, resolvedException) {
@@ -8975,6 +8988,14 @@ async function transitionStatus({
       { target: indexFilePath(repoRoot), bytes: buildIndexBytes(allTasks, stamp) }
     ]);
   });
+}
+function assertCommentMarkersWellFormed(sanitizedBody, prefix) {
+  const { malformed: badMarkers, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState([{ body: sanitizedBody }]);
+  if (badMarkers.length > 0 || degradedWithoutSeparator.length > 0 || degradedEmptyJustification.length > 0) {
+    throw new MalformedFindingMarkerError(
+      `${prefix}: ${[...badMarkers, ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator), ...degradedEmptyJustification.map(describeDegradedEmptyJustification)].join("; ")} \u2014 the close guard would reject or ignore this marker (TASK-250). Fix it and append again; to merely MENTION a marker, wrap it in backticks or double quotes (mentions are not judged).`
+    );
+  }
 }
 async function deriveNextKey(repoRoot) {
   const dir = tasksDir(repoRoot);

@@ -1427,6 +1427,8 @@ function resolveCloseException(exception) {
       + 'or UAT verdict)',
     );
   }
+  // TASK-250 M-1: the reason is persisted as a comment too ([CLOSE-EXCEPTION] <reason>) — judge it like any other comment, before any write.
+  assertCommentMarkersWellFormed(sanitizeCommentBody(`${CLOSE_EXCEPTION_MARKER} ${reason.trim()}`), 'close exception rejected, nothing written');
   return { reason: reason.trim(), author };
 }
 

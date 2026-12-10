@@ -7731,6 +7731,7 @@ var FINDING_DEGRADED_SCAN_CAP = 500;
 var FINDING_HIGH_RE = new RegExp(`\\[FINDING-HIGH:\\s*([^\\]]{1,${FINDING_MARKER_SCAN_CAP}})\\]`, "gi");
 var FINDING_RESOLVED_RE = new RegExp(`\\[FINDING-RESOLVED:\\s*([^\\]]{1,${FINDING_MARKER_SCAN_CAP}})\\]`, "gi");
 var FINDING_DEGRADED_RE = new RegExp(`\\[FINDING-DEGRADED:\\s*([^\\]]{0,${FINDING_DEGRADED_SCAN_CAP}})\\]`, "gi");
+var ALPHABETIC_RE = new RegExp("^\\p{L}+$", "u");
 var LONGFORM_ATTEMPT_RE = new RegExp("\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)", "gi");
 var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
 var ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, "i");

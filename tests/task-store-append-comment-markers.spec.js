@@ -141,6 +141,18 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
       { author: 'orchestrator', at: '2026-09-17T00:02:00Z', body: bodyB },
     ]);
     await expect(transitionStatus({ repoRoot: dir2, key: KEY, status: 'done' })).resolves.not.toThrow();
+    // R-2: a HIGH split across two comments whose join would read `id con espacios` (a phantom malformed/HIGH), and a RESOLVED split the same way.
+    const split = async (a, b, extra = []) => {
+      const d = makeRepo('t250-cu10-split', [
+        { author: 'reviewer', at: '2026-09-17T00:00:00Z', body: 'APPROVE.' }, wargamingComment(), ...extra,
+        { author: 'orchestrator', at: '2026-09-17T00:01:00Z', body: a }, { author: 'orchestrator', at: '2026-09-17T00:02:00Z', body: b },
+      ]);
+      try { await transitionStatus({ repoRoot: d, key: KEY, status: 'done' }); return null; } catch (e) { return e; }
+    };
+    expect(await split('[FINDING-HIGH: aparece en prosa', 'fin del texto] y más')).toBeNull();
+    const still = await split('[FINDING-RESOLVED: aparece en prosa', 'WG-1] y más', [{ author: 'reviewer', at: '2026-09-17T00:00:30Z', body: '[FINDING-HIGH: WG-1] real' }]);
+    expect(still, 'a split RESOLVED must not close the real HIGH').not.toBeNull();
+    expect(still).not.toBeInstanceOf(MalformedFindingMarkerError);
   });
 
   it('CU11 — an id without internal separator (H1) whose "]" is missing is rejected at write and malformed at close', async () => {
@@ -148,6 +160,17 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
     const body = '[FINDING-HIGH: H1 bug real sin cerrar el corchete';
     await rejected(makeRepo('t250-cu11'), body);
     expect(await closeVerdict(body)).toBeInstanceOf(MalformedFindingMarkerError);
+    // R-2 (HARM: the same lost HIGH through the neighbouring shapes): id past the cap, DEGRADED variant, trailing punctuation, all-letters id + separator.
+    const long = 'x'.repeat(300);
+    for (const b of [
+      `[FINDING-HIGH: H1 ${long}]`, `[FINDING-DEGRADED: H1 — ${long}${long}]`, `[FINDING-HIGH: H1, bug real sin cerrar`, '[FINDING-HIGH: H1: bug real sin cerrar',
+      `[FINDING-HIGH: ABC — ${long}]`, '[FINDING-HIGH: ABC — texto sin cerrar el corchete', `[FINDING-DEGRADED: ABC - ${long}${long}]`,
+    ]) {
+      await rejected(makeRepo('t250-cu11b'), b);
+      expect(await closeVerdict(b), b.slice(0, 40)).toBeInstanceOf(MalformedFindingMarkerError);
+    }
+    // the approved silent-prose case (TASK-238 CU2) stays silent: an all-letters word with plain prose and no separator
+    await append(makeRepo('t250-cu11c'), '[FINDING-HIGH: aparece en prosa y nada más');
   });
 
   it('CU12 — close_task rejects a malformed marker in the closing body and writes nothing', async () => {
@@ -159,6 +182,19 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
       comment: { author: 'orchestrator', body: `${deliveryBody({ ticket: KEY })}\n[FINDING-HIGH: ${'a'.repeat(250)}]` },
       commitVerifier: (_r, shas) => ({ checked: true, reason: null, commits: shas.map((sha) => ({ sha, state: 'verified', reason: null })) }),
     })).rejects.toBeInstanceOf(MalformedFindingMarkerError);
+    expect(readFileSync(fileOf(dir), 'utf8')).toBe(before);
+  });
+
+  it('CU12b — a malformed marker in the close-exception reason is rejected before any write (close_task and transition_status)', async () => {
+    // HARM: the [CLOSE-EXCEPTION] comment is persisted from free text and bypassed the marker check, landing an unparseable marker on a done ticket.
+    const dir = makeRepo('t250-cu12b', [{ author: 'reviewer', at: '2026-09-17T00:00:00Z', body: 'APPROVE.' }, wargamingComment()]);
+    const before = readFileSync(fileOf(dir), 'utf8');
+    const exception = { reason: `excepción [FINDING-HIGH: ${'a'.repeat(250)}]` };
+    await expect(closeTask({
+      repoRoot: dir, key: KEY, linked_commits: ['abc1234'], exception,
+      comment: { author: 'orchestrator', body: deliveryBody({ ticket: KEY }) },
+    })).rejects.toBeInstanceOf(MalformedFindingMarkerError);
+    await expect(transitionStatus({ repoRoot: dir, key: KEY, status: 'done', exception })).rejects.toBeInstanceOf(MalformedFindingMarkerError);
     expect(readFileSync(fileOf(dir), 'utf8')).toBe(before);
   });
 

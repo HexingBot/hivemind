@@ -155,8 +155,24 @@ const ID_SHAPE_WITH_SEPARATOR_RE = /^[A-Za-z0-9]+(?:[-._/][A-Za-z0-9]+)+$/;
 // apart from ordinary prose (CU2's "aparece" / "APARECE", all letters) by carrying at least one digit.
 const ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
 
-function isLikelyMarkerAttempt(token) {
-  return ID_SHAPE_WITH_SEPARATOR_RE.test(token) || ID_SHAPE_WITH_DIGIT_RE.test(token) || token.length > FINDING_ID_MAX_LEN;
+// TASK-250 R-2 — an all-letters token (an id like `ABC`, no digit, no internal separator) is told apart from CU2's prose
+// ("aparece", "APARECE") ONLY by being followed by the documented DEGRADED separator (DEGRADED_SEPARATOR_RE's own
+// vocabulary: an em-dash, or a spaced hyphen) — `ABC — texto largo`. An alphabetic token followed by plain prose, with no
+// separator, stays silent on purpose (named, open residual: a real all-letters id with prose and no separator is not caught).
+const ALPHABETIC_RE = /^\p{L}+$/u;
+const FOLLOWING_SEPARATOR_RE = /^(?:\s*—|\s+-\s)/;
+
+/**
+ * @param {string} token the first non-space token after the marker keyword
+ * @param {string} [after] the text right after `token` (decides the all-letters case, see above)
+ */
+function isLikelyMarkerAttempt(token, after = '') {
+  // `H1,` / `H1:` / `H1.` / `H1;` — trailing punctuation does not change what the writer meant as the id.
+  const t = token.replace(/[,:.;]+$/, '');
+  if (ID_SHAPE_WITH_SEPARATOR_RE.test(t) || ID_SHAPE_WITH_DIGIT_RE.test(t) || token.length > FINDING_ID_MAX_LEN) return true;
+  const dash = t.indexOf('—'); // `ABC—texto`: the em-dash is attached to the token itself
+  if (dash > 0) return ALPHABETIC_RE.test(t.slice(0, dash));
+  return ALPHABETIC_RE.test(t) && FOLLOWING_SEPARATOR_RE.test(after);
 }
 
 const LONGFORM_ATTEMPT_RE = new RegExp('\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)', 'gi');
@@ -266,7 +282,10 @@ function blankQuotedAndFencedSpans(text) {
  * marker the close guard counts (live prose, U+2011-normalized keyword, invisible-glyph-normalized
  * id, DEGRADED only with a visible justification) is counted identically by the record builder,
  * and a quoted/fenced mention counts for neither. Ids are normalized (normalizeFindingId).
- * Returns { opened, closed, resolved, degraded, malformed }: `closed` = resolved OR degraded.
+ * Each comment is parsed ON ITS OWN (TASK-250 CU10) and the per-comment state is merged, so no marker can span two
+ * comments. Returns { opened, closed, resolved, degraded } (Sets of normalized ids; `closed` = resolved OR degraded) plus
+ * the arrays `malformed` (rendered messages), `malformedDetails` ({ marker, cause: 'id'|'cap', preview, ... }),
+ * `degradedWithoutSeparator` and `degradedEmptyJustification` (previews of DEGRADED markers the close guard ignores).
  */
 export function collectFindingMarkerState(comments) {
   // TASK-250 CU10 — each comment is parsed on its own and the per-comment state is merged, so two comments that are
@@ -361,7 +380,7 @@ function collectOne(allText) {
   for (const m of allText.matchAll(LONGFORM_ATTEMPT_RE)) {
     if (wellFormedStarts.has(m.index)) continue;
     const token = m[2];
-    if (!isLikelyMarkerAttempt(token)) continue; // ordinary prose (CU2) — stays silent, by design
+    if (!isLikelyMarkerAttempt(token, allText.slice(m.index + m[0].length))) continue; // ordinary prose (CU2) — stays silent, by design
     const marker = `FINDING-${m[1].toUpperCase()}`;
     // A first token over the id cap is an invalid id; a valid-length id whose "]" lies past the scan cap is a cap overflow.
     addMalformed(token.length > FINDING_ID_MAX_LEN
