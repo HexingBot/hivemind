@@ -1826,6 +1826,12 @@
       "label": "check:calibration reporta \"source_tier missing\" en TASK-241, 243-246 y 248"
     },
     {
+      "id": "task-252",
+      "type": "task",
+      "ref": "tasks/TASK-252.json",
+      "label": "Bump de versión de plugin.json: la 0.23.0 cacheada no conoce closed_at"
+    },
+    {
       "id": "task-253",
       "type": "task",
       "ref": "tasks/TASK-253.json",

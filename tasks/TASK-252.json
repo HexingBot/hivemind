@@ -11,7 +11,7 @@
     "CU3: npm run test:all pasa salvo las fallas conocidas registradas.",
     "CU4: si test:all muestra fallas nuevas, no se publica y se escala al humano."
   ],
-  "status": "todo",
+  "status": "done",
   "priority": "medium",
   "labels": [
     "release",
@@ -19,7 +19,9 @@
   ],
   "assignee": null,
   "depends_on": [],
-  "linked_commits": [],
+  "linked_commits": [
+    "a8dd0bb"
+  ],
   "linked_prs": [],
   "comments": [
     {
@@ -31,13 +33,40 @@
       "author": "orchestrator",
       "at": "2026-12-09T22:50:22.407Z",
       "body": "CASOS DE USO APROBADOS por el humano (Mato) el 2026-12-09 por pre-aprobación explícita de los borradores (\"pre approve all your drafts\").\nCU1: .claude-plugin/plugin.json pasa a 0.24.0 y CHANGELOG.md gana una entrada [0.24.0] que resume lo cerrado desde 0.23.0; docs/index.html y tests/publish-config.spec.js se actualizan como en el bump anterior.\nCU2: tras claude plugin update, el MCP instalado escribe closed_at al cerrar y acepta un comentario sobre un ticket done con closed_at.\nCU3: npm run test:all pasa salvo las fallas conocidas registradas.\nCU4: si test:all muestra fallas nuevas, no se publica y se escala al humano.\nTier: uat-only. requires_uat: true."
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T15:53:23.637Z",
+      "body": "[WARGAMING] engine: wrecker (mode full, seed 252, version 0.2.1).\nAttacked (case + path): CU1 path main (spec_version CU1-v1, 4/4 steps, 100% transitions, 5 gap, session S-CU1-252-r1) | CU2 path main (CU2-v2, 3/3, 100%, 4 gap, S-CU2-252-r2) | CU3 path main/2a (CU3-v1, 3/3, 100%, 0 findings, S-CU3-252-r1) | CU4 path main (CU4-v1, 3/3, 100%, 4 gap, S-CU4-252-r1). All specs linted clean; all dry runs finished (saturation); specs and raw output in design/wargame/TASK-252/ (skill-output.json, record.json).\nAtacado: CU1 (main), CU2 (main), CU3 (main/2a), CU4 (main)\nNot attacked: model session, red player, planner, classifier, referee rung 3, analyst and live anchor did not run for any case (the dry run covered every transition; live anchor = text only). CU2-v1 had an exception flow (stale cached MCP) that the approved case does not name; it was removed in v2 instead of being kept as an unreachable path.\nHIGH candidates opened: 0. Non-blocking questions for the spec owner: 13 gaps, all of one kind (an out-of-order or after-end action on a linear flow; ids W-CU1-*, W-CU2-*, W-CU4-* in record.json). None calls for a code change.\nCode-level evidence beyond Wrecker (which does not execute code): CU2 was exercised against the INSTALLED bundle ~/.claude/plugins/cache/hivemind-marketplace/hivemind/0.24.0/dist/mcp-server.cjs over stdio in a scratch repo: close_task returned ok and wrote closed_at=2026-12-10T15:51:20.681Z; append_comment on that done ticket returned ok. Control: the same script against the 0.23.0 cache bundle wrote no closed_at (old guard rejected the close). CU3: test:all at a8dd0bb, 233 files, 2634 tests, 0 failed (recorded in the bump commit). CU4: path not triggered (no new failures).\nZero counterexamples proves nothing by itself: read the coverage above."
+    },
+    {
+      "author": "uat",
+      "at": "2026-12-10T15:53:23.786Z",
+      "body": "1. plugin.json has a new version: .claude-plugin/plugin.json reads 0.24.0 (commit a8dd0bb). Verdict: PASS\n2. After plugin update the installed MCP writes closed_at and accepts a comment on a done ticket with closed_at: installed 0.24.0 bundle run over stdio in a scratch repo, closed_at written, comment accepted. Verdict: PASS\n3. npm run test:all passes except known failures: 233 files, 2634 tests, 0 failed at a8dd0bb. Verdict: PASS\n4. CU1: plugin.json 0.24.0, CHANGELOG [0.24.0] entry, docs/index.html and tests/publish-config.spec.js updated in a8dd0bb, as in the previous bump. Verdict: PASS\n5. CU2: same evidence as step 2; control against the 0.23.0 bundle wrote no closed_at. Verdict: PASS\n6. CU3: same evidence as step 3. Verdict: PASS\n7. CU4: no new failures appeared, so publishing was not blocked; nothing was pushed. Verdict: PASS\nVerified by Orchestrator at the human's request (standing delegation of 2026-12-09, reaffirmed 2026-12-10).\nOverall result: PASS"
+    },
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T15:53:31.775Z",
+      "body": "1. CASOS DE USO APROBADOS\nCU1: .claude-plugin/plugin.json pasa a 0.24.0 y CHANGELOG.md gana una entrada [0.24.0] que resume lo cerrado desde 0.23.0; docs/index.html y tests/publish-config.spec.js se actualizan como en el bump anterior. Estado: cumplido.\nCU2: tras claude plugin update, el MCP instalado escribe closed_at al cerrar y acepta un comentario sobre un ticket done con closed_at. Estado: cumplido.\nCU3: npm run test:all pasa salvo las fallas conocidas registradas. Estado: cumplido.\nCU4: si test:all muestra fallas nuevas, no se publica y se escala al humano. Estado: cumplido (camino no disparado: sin fallas nuevas).\n2. RESULTADO\nVersion 0.24.0 committed in a8dd0bb (plugin.json, CHANGELOG.md, docs/index.html, tests/publish-config.spec.js). claude plugin update moved the local install from 0.23.0 to 0.24.0. The installed 0.24.0 MCP bundle writes closed_at and accepts comments on done tickets; the 0.23.0 bundle does not. Not pushed (left out on purpose, no explicit request).\n3. WARGAMING\nWrecker 0.2.1, mode full, seed 252, dry run only. Every spec linted clean, 100% transition coverage, 0 counterexample/contradiction/dead_end, 13 non-blocking gaps (spec questions about out-of-order actions). Camino principal attacked for each case, plus the fallo path of CU3.\nAtacado: CU1 (main), CU2 (main), CU3 (main/2a), CU4 (main)\nCode was not executed by Wrecker; CU2 was executed directly against the installed bundle, see the [WARGAMING] comment. Veredicto: sin hallazgos HIGH.\n4. UAT\nUAT recorded (author uat): 7 steps, all PASS, verified by Orchestrator under the human's standing delegation. Overall result: PASS."
     }
   ],
   "created_at": "2026-12-09T22:42:34.285Z",
-  "updated_at": "2026-12-09T22:50:22.407Z",
+  "updated_at": "2026-12-10T15:53:31.775Z",
   "jira_key": null,
   "verification_tier": "uat-only",
   "requires_uat": true,
   "marker": "[EXPLICIT]",
-  "source_tier": "T1"
+  "source_tier": "T1",
+  "closed_at": "2026-12-10T15:53:31.775Z",
+  "linked_commits_verification": {
+    "at": "2026-12-10T15:53:31.775Z",
+    "checked": true,
+    "reason": null,
+    "commits": [
+      {
+        "sha": "a8dd0bb",
+        "state": "verified"
+      }
+    ]
+  }
 }

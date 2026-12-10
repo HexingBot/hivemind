@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T15:39:42.597Z",
+  "generated_at": "2026-12-10T15:53:31.775Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1480,7 +1480,7 @@
     {
       "key": "TASK-252",
       "title": "Bump de versión de plugin.json: la 0.23.0 cacheada no conoce closed_at",
-      "status": "todo",
+      "status": "done",
       "priority": "medium"
     },
     {
