@@ -9287,11 +9287,14 @@ var ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
 var ALPHABETIC_RE = new RegExp("^\\p{L}+$", "u");
 var FOLLOWING_SEPARATOR_RE = /^(?:\s*—|\s+-\s)/;
 function isLikelyMarkerAttempt(token, after = "") {
-  const t = token.replace(/[,:.;]+$/, "");
+  const t = attemptId(token);
   if (ID_SHAPE_WITH_SEPARATOR_RE.test(t) || ID_SHAPE_WITH_DIGIT_RE.test(t) || token.length > FINDING_ID_MAX_LEN) return true;
-  const dash = t.indexOf("\u2014");
-  if (dash > 0) return ALPHABETIC_RE.test(t.slice(0, dash));
+  if (token.includes("\u2014")) return ALPHABETIC_RE.test(t);
   return ALPHABETIC_RE.test(t) && FOLLOWING_SEPARATOR_RE.test(after);
+}
+function attemptId(token) {
+  const dash = token.indexOf("\u2014");
+  return (dash > 0 ? token.slice(0, dash) : token).replace(/[,:.;]+$/, "");
 }
 var LONGFORM_ATTEMPT_RE = new RegExp("\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)", "gi");
 var DASH_LOOKALIKE_RE = /‑/g;
@@ -9389,11 +9392,11 @@ function collectOne(allText) {
     const token = m[2];
     if (!isLikelyMarkerAttempt(token, allText.slice(m.index + m[0].length))) continue;
     const marker = `FINDING-${m[1].toUpperCase()}`;
-    addMalformed(token.length > FINDING_ID_MAX_LEN ? { marker, cause: "id", preview: truncatePreview(token) } : {
+    addMalformed(attemptId(token).length > FINDING_ID_MAX_LEN ? { marker, cause: "id", preview: truncatePreview(token) } : {
       marker,
       cause: "cap",
-      preview: truncatePreview(token),
-      idLen: token.length,
+      preview: truncatePreview(attemptId(token)),
+      idLen: attemptId(token).length,
       cap: marker === "FINDING-DEGRADED" ? FINDING_DEGRADED_SCAN_CAP : FINDING_MARKER_SCAN_CAP
     });
   }

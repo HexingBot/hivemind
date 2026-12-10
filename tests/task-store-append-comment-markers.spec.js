@@ -165,10 +165,18 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
     for (const b of [
       `[FINDING-HIGH: H1 ${long}]`, `[FINDING-DEGRADED: H1 — ${long}${long}]`, `[FINDING-HIGH: H1, bug real sin cerrar`, '[FINDING-HIGH: H1: bug real sin cerrar',
       `[FINDING-HIGH: ABC — ${long}]`, '[FINDING-HIGH: ABC — texto sin cerrar el corchete', `[FINDING-DEGRADED: ABC - ${long}${long}]`,
+      // R-3 (HARM: an em-dash attached to the id hid a real unclosed HIGH / over-cap DEGRADED from write and close alike): every id shape, plus H1. / H1; and RESOLVED
+      '[FINDING-HIGH: H2—texto largo sin cerrar el corchete', '[FINDING-HIGH: WG-1—texto sin cerrar', '[FINDING-HIGH: ABC—texto sin cerrar',
+      `[FINDING-DEGRADED: H1—${long}${long}]`, `[FINDING-DEGRADED: WG-1—${long}${long}]`, `[FINDING-DEGRADED: H1,—${long}${long}]`,
+      '[FINDING-HIGH: H1. bug real sin cerrar', '[FINDING-HIGH: H1; bug real sin cerrar', '[FINDING-RESOLVED: H1 sin cerrar el corchete',
     ]) {
       await rejected(makeRepo('t250-cu11b'), b);
       expect(await closeVerdict(b), b.slice(0, 40)).toBeInstanceOf(MalformedFindingMarkerError);
     }
+    // L-2: the cap message previews the id without the attached dash/punctuation
+    const capErr = await closeVerdict(`[FINDING-DEGRADED: H1,—${long}${long}]`);
+    expect(capErr.message).toContain('"H1"');
+    await append(makeRepo('t250-cu11d'), '[FINDING-HIGH: APARECE en prosa y nada más');
     // the approved silent-prose case (TASK-238 CU2) stays silent: an all-letters word with plain prose and no separator
     await append(makeRepo('t250-cu11c'), '[FINDING-HIGH: aparece en prosa y nada más');
   });

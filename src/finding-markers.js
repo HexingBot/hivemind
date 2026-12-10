@@ -167,12 +167,20 @@ const FOLLOWING_SEPARATOR_RE = /^(?:\s*—|\s+-\s)/;
  * @param {string} [after] the text right after `token` (decides the all-letters case, see above)
  */
 function isLikelyMarkerAttempt(token, after = '') {
-  // `H1,` / `H1:` / `H1.` / `H1;` — trailing punctuation does not change what the writer meant as the id.
-  const t = token.replace(/[,:.;]+$/, '');
+  const t = attemptId(token);
   if (ID_SHAPE_WITH_SEPARATOR_RE.test(t) || ID_SHAPE_WITH_DIGIT_RE.test(t) || token.length > FINDING_ID_MAX_LEN) return true;
-  const dash = t.indexOf('—'); // `ABC—texto`: the em-dash is attached to the token itself
-  if (dash > 0) return ALPHABETIC_RE.test(t.slice(0, dash));
+  // `ABC—texto`: an em-dash attached to the token already is the separator, so an all-letters id is an attempt here.
+  if (token.includes('—')) return ALPHABETIC_RE.test(t);
   return ALPHABETIC_RE.test(t) && FOLLOWING_SEPARATOR_RE.test(after);
+}
+
+/**
+ * TASK-250 R-3/L-2 — the id the writer meant: the part before an attached em-dash (`H2—texto`), without trailing
+ * `, : . ;` (`H1,—`, `H1.`). Used both to classify the attempt and for the malformed preview/idLen.
+ */
+function attemptId(token) {
+  const dash = token.indexOf('—');
+  return (dash > 0 ? token.slice(0, dash) : token).replace(/[,:.;]+$/, '');
 }
 
 const LONGFORM_ATTEMPT_RE = new RegExp('\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)', 'gi');
@@ -383,10 +391,10 @@ function collectOne(allText) {
     if (!isLikelyMarkerAttempt(token, allText.slice(m.index + m[0].length))) continue; // ordinary prose (CU2) — stays silent, by design
     const marker = `FINDING-${m[1].toUpperCase()}`;
     // A first token over the id cap is an invalid id; a valid-length id whose "]" lies past the scan cap is a cap overflow.
-    addMalformed(token.length > FINDING_ID_MAX_LEN
+    addMalformed(attemptId(token).length > FINDING_ID_MAX_LEN
       ? { marker, cause: 'id', preview: truncatePreview(token) }
       : {
-        marker, cause: 'cap', preview: truncatePreview(token), idLen: token.length,
+        marker, cause: 'cap', preview: truncatePreview(attemptId(token)), idLen: attemptId(token).length,
         cap: marker === 'FINDING-DEGRADED' ? FINDING_DEGRADED_SCAN_CAP : FINDING_MARKER_SCAN_CAP,
       });
   }
