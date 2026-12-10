@@ -535,7 +535,7 @@ const ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${AT
 
 // R4 (TASK-243): FAIL-CLOSED ENCLOSURE. A candidate line is non-live, whatever pairing a renderer would pick, if (a) a
 // fence-run line of one character (``` or ~~~, any indentation, optional list prefix) lies before it and a bare fence-run
-// line of that same character lies after it, or (b) a `<!--` outside an inline backtick span lies before it and any `-->`
+// line of that same character lies after it, or (b) a `<!--` (even inside a backtick span: R5) lies before it and any `-->`
 // lies after it. When in doubt this hides (a false "missing"), never shows.
 const FENCE_OPEN_LINE_RE = /^[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)*(`{3,}|~{3,})/m;
 const FENCE_BARE_LINE_RE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/m;
@@ -547,7 +547,7 @@ function isEnclosed(norm, from, to) {
     const c = new RegExp(FENCE_BARE_LINE_RE.source.replace('(`{3,}|~{3,})', ch === '`' ? '`{3,}' : '~{3,}'), 'm');
     if (o.test(before) && c.test(after)) return true;
   }
-  return /<!--/.test(before.replace(BACKTICK_SPAN_RE, (m) => ' '.repeat(m.length))) && /-->/.test(after);
+  return /<!--/.test(before) && /-->/.test(after);
 }
 
 /**

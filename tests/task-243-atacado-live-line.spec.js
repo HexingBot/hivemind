@@ -29,6 +29,8 @@ const CU4 = ['~~~\nAtacado: CU1 (principal)\n~~~', '~~~md\nAtacado: CU1 (princip
   '- ~~~\n~~~\nAtacado: CU1 (principal)\n~~~', 'x <!--\nAtacado: CU1 (principal)\n`-->`', 'x <!--\nAtacado: CU1 (principal)\n"-->"',
   'x <!--\nAtacado: CU1 (principal)\ny ``` --> ```', 'x <!--\n~~~\n-->\n~~~\nAtacado: CU1 (principal)\n~~~', 'x <!--\n```\n-->\n```\nAtacado: CU1 (principal)\n```',
   '```\n      ```\nAtacado: CU1 (principal)\n```', 'texto\n        ```\n```\nAtacado: CU1 (principal)\n```', '- ```\n```\nAtacado: CU1 (principal)\n```',
+  // R5: a backtick before <!-- must not exempt it from the enclosure test
+  '` <!-- \nAtacado: CU1 (principal)\n-->', '`` ` <!-- `\nAtacado: CU1 (principal)\n-->',
   // M-6: an unclosed ``` fence at line start hides the rest
   '```\nAtacado: CU1 (principal)'];
 const CU5 = ['+ Atacado: ninguno', '### Atacado: ninguno', '1. Atacado: ninguno'].map((x) => 'Atacado: CU1 (x)\n' + x);
