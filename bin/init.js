@@ -629,8 +629,10 @@ function buildDefinitionSummary(answers) {
     lines.push('  Expected paths: skipped (recorded as skipped in PROJECT.md; none invented)');
   } else if (ep && typeof ep === 'object') {
     add('Expected path (main)', ep.main);
-    add('Expected paths (alternatives)', ep.alternatives);
-    add('Expected paths (failures)', ep.failures);
+    // '; ' (the input separator), not ', ': an item may itself contain a comma (L-8).
+    for (const [label, list] of [['Expected paths (alternatives)', ep.alternatives], ['Expected paths (failures)', ep.failures]]) {
+      if (Array.isArray(list) && list.length > 0) lines.push(`  ${label}: ${list.join('; ')}`);
+    }
   }
   // Compact stack summary: any key not in the well-known set
   const KNOWN_SUMMARY_IDS = new Set([
@@ -793,8 +795,9 @@ async function runWizardAndWriteProjectMd({
     // paths survive the session. Enter on all three records "skipped".
     answers = { ...answers, expected_paths: await askExpectedPaths(prompter) };
     if (answers.expected_paths === 'skipped') {
+      // Future tense: the confirm gate may still abort (TASK-232 review L-7).
       // eslint-disable-next-line no-console
-      console.log('expected_paths: skipped — recorded as skipped in PROJECT.md; no paths were invented.');
+      console.log('expected_paths: skipped — will be recorded as skipped in PROJECT.md; no paths were invented.');
     }
   }
   // TASK-036 — the wizard's agent_models answer arrives as a pair-syntax
