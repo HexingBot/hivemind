@@ -232,6 +232,22 @@ describe('TASK-026 — MCP task-store server (in-memory round-trip)', () => {
     expect(last.body).toBe('a round-trip comment');
   });
 
+  it('append_comment_rejects_a_malformed_finding_marker_and_the_MCP_caller_gets_the_error_code', async () => {
+    // TASK-257 CU4. HARM: the typed error's code never reached MCP callers (only the message), so a client could not tell a malformed-marker rejection from any other failure.
+    const created = parse(await client.callTool({
+      name: 'create_task',
+      arguments: { title: 'Marker code', description: 'd', acceptance_criteria: ['x'], priority: 'low' },
+    }));
+    const res = await client.callTool({
+      name: 'append_comment',
+      arguments: { key: created.key, author: 'developer', body: '[FINDING-HIGH : A-1] x' },
+    });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain('E_MALFORMED_FINDING_MARKER');
+    const task = parse(await client.callTool({ name: 'get_task', arguments: { key: created.key } }));
+    expect(task.comments ?? []).toHaveLength(0);
+  });
+
   // ---------------------------------------------------------------------------
   // AC3 (negative path) — bad input surfaces an error (isError / throw) rather
   // than silently corrupting state. The SDK converts a thrown handler error into

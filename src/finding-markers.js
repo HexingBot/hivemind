@@ -153,14 +153,16 @@ const ID_SHAPE_WITH_SEPARATOR_RE = /^[A-Za-z0-9]+(?:[-._/][A-Za-z0-9]+)+$/;
 
 // TASK-250 CU11 — an alphanumeric id with NO internal separator (`H1`, `WG250H1`) is a real attempt too. It is told
 // apart from ordinary prose (CU2's "aparece" / "APARECE", all letters) by carrying at least one digit.
-const ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
+// TASK-257 CU2: `\p{Nd}` so a non-ASCII digit (`H١`; `Ｈ１` is NFKC-folded first, see attemptId) still counts as the digit.
+const ID_SHAPE_WITH_DIGIT_RE = /^[A-Za-z0-9\p{Nd}]*\p{Nd}[A-Za-z0-9\p{Nd}]*$/u;
 
 // TASK-250 R-2 — an all-letters token (an id like `ABC`, no digit, no internal separator) is told apart from CU2's prose
 // ("aparece", "APARECE") ONLY by being followed by the documented DEGRADED separator (DEGRADED_SEPARATOR_RE's own
 // vocabulary: an em-dash, or a spaced hyphen) — `ABC — texto largo`. An alphabetic token followed by plain prose, with no
 // separator, stays silent on purpose (named, open residual: a real all-letters id with prose and no separator is not caught).
 const ALPHABETIC_RE = /^\p{L}+$/u;
-const FOLLOWING_SEPARATOR_RE = /^(?:\s*—|\s+-\s)/;
+// TASK-257 CU2: a spaced hyphen with NO space after it (`ABC -texto`) and an en dash / minus sign are separators too.
+const FOLLOWING_SEPARATOR_RE = /^(?:\s*[—–−]|\s+-)/;
 
 /**
  * @param {string} token the first non-space token after the marker keyword
@@ -170,7 +172,7 @@ function isLikelyMarkerAttempt(token, after = '') {
   const t = attemptId(token);
   if (ID_SHAPE_WITH_SEPARATOR_RE.test(t) || ID_SHAPE_WITH_DIGIT_RE.test(t) || token.length > FINDING_ID_MAX_LEN) return true;
   // `ABC—texto`: an em-dash attached to the token already is the separator, so an all-letters id is an attempt here.
-  if (token.includes('—')) return ALPHABETIC_RE.test(t);
+  if (/[—–−]/.test(token)) return ALPHABETIC_RE.test(t);
   return ALPHABETIC_RE.test(t) && FOLLOWING_SEPARATOR_RE.test(after);
 }
 
@@ -178,11 +180,14 @@ function isLikelyMarkerAttempt(token, after = '') {
  * TASK-250 R-3/L-2 — the id the writer meant: the part before an attached em-dash (`H2—texto`), without trailing
  * `, : . ;` (`H1,—`, `H1.`). Used both to classify the attempt and for the malformed preview/idLen.
  */
-function attemptId(token) {
+function attemptId(rawToken) {
+  // TASK-257 CU2: judge the token NFKC-folded (`Ｈ１` -> `H1`), without a wrapping `(` and without trailing loose characters
+  // (`H1)`, `H1!`, `H1?`, `H1-`, a fullwidth `］`): a loose character after an id never hides an attempt.
+  const token = String(rawToken).normalize('NFKC');
   // WG250-R2-H1: cut at the first attached `—` / `,` / `:` / `;` (so `H1,bug`, `WG-1;x` classify as `H1` / `WG-1`); an
   // internal `.` is NOT a cut (`H1.2` is a valid id) — only a trailing run of punctuation is stripped.
-  const cut = token.search(/[—,:;]/);
-  return (cut > 0 ? token.slice(0, cut) : token).replace(/[,:.;]+$/, '');
+  const cut = token.search(/[—–−,:;]/);
+  return (cut > 0 ? token.slice(0, cut) : token).replace(/^\(+/, '').replace(/[,:.;!?)(\]\-–−]+$/, '');
 }
 
 const LONGFORM_ATTEMPT_RE = new RegExp('\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)', 'gi');
@@ -277,7 +282,11 @@ function truncatePreview(raw) {
 // quote losing the block-until-resolved protection, never the reverse.
 const FENCED_CODE_BLOCK_RE = /```[\s\S]*?```/g;
 const BACKTICK_SPAN_RE = /`[^`\n]*`/g;
-const DOUBLE_QUOTED_SPAN_RE = /"[^"\n]*"/g;
+// TASK-257 CU3 (M-2): a quote span opens only at a quote NOT glued to a preceding letter/digit (`5"`, inches; `pulg"`), and
+// never crosses a line. HARM closed: a stray inch mark earlier on the line paired with a later quote and turned the real live
+// marker between them into a "mention" that neither opened nor closed a finding. A lone stray quote with a space before it
+// is still indistinguishable from an opener: named residual (it pairs with the next quote on the same line, as before).
+const DOUBLE_QUOTED_SPAN_RE = /(?<![\p{L}\p{N}])"[^"\n]*"/gu;
 
 function blankQuotedAndFencedSpans(text) {
   return text
@@ -387,6 +396,7 @@ function collectOne(allText) {
   for (const re of [FINDING_HIGH_RE, FINDING_RESOLVED_RE, FINDING_DEGRADED_RE]) {
     for (const m of allText.matchAll(re)) wellFormedStarts.add(m.index);
   }
+  for (const l of findLookalikeHeaders(allText)) addMalformed({ marker: l.marker, cause: 'lookalike', preview: l.preview });
   for (const m of allText.matchAll(LONGFORM_ATTEMPT_RE)) {
     if (wellFormedStarts.has(m.index)) continue;
     const token = m[2];
@@ -404,6 +414,55 @@ function collectOne(allText) {
   return { opened, closed, resolved, degraded, malformed, malformedDetails, degradedWithoutSeparator, degradedEmptyJustification };
 }
 
+// TASK-257 CU1 (M-1) — a LOOK-ALIKE of the marker header (space before the colon, underscore / en dash / minus sign / any
+// dash for the hyphen, fullwidth brackets / colon / letters, Cyrillic or Greek letters in FINDING, combining marks or
+// invisible characters inside it) is rejected, not ignored: the writer believes it opened or closed a finding and the strict
+// parser sees nothing. The text is folded char by char (NFKD, combining/invisible dropped, confusables and dashes mapped), the
+// loose header is searched in the fold, and every hit whose ORIGINAL span is not the strict ASCII header is malformed.
+const CONFUSABLE_LETTERS = {
+  А: 'A', В: 'B', С: 'C', Е: 'E', Н: 'H', І: 'I', Ј: 'J', К: 'K', М: 'M', О: 'O', Р: 'P', Ѕ: 'S', Т: 'T', Х: 'X', Ү: 'Y', Ԁ: 'D', Ԍ: 'G',
+  а: 'a', с: 'c', е: 'e', о: 'o', р: 'p', х: 'x', у: 'y', і: 'i', ј: 'j', ѕ: 's', ԁ: 'd', һ: 'h', ո: 'n', ԍ: 'g', ν: 'v',
+  Α: 'A', Β: 'B', Ε: 'E', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Χ: 'X', Υ: 'Y', ο: 'o', ι: 'i',
+  '∶': ':', '꞉': ':', 'ː': ':', 'ɴ': 'n', 'ʜ': 'h', 'ɢ': 'g', 'ᴅ': 'd', 'ɪ': 'i',
+};
+const DASH_LIKE_RE = /[\u2010-\u2015\u2212\u2043\uFE58\uFE63\uFF0D\u2E3A\u2E3B\u058A\u05BE\u1806]/;
+const LOOSE_HEADER_RE = /\[\s*FINDING[\s_-]*(HIGH|RESOLVED|DEGRADED)\s*:/gi;
+const STRICT_HEADER_RE = /^\[FINDING-(?:HIGH|RESOLVED|DEGRADED):/i;
+const LOOKALIKE_PREVIEW_LEN = 40;
+
+function foldWithMap(text) {
+  let folded = '';
+  const start = []; // folded index -> original index
+  const end = []; // folded index -> original end index
+  let i = 0;
+  for (const ch of text) {
+    const next = i + ch.length;
+    const base = DASH_LIKE_RE.test(ch) ? '-' : ch.normalize('NFKD').replace(IGNORABLE_OR_BLANK_RE, '');
+    for (const f of base) {
+      const c = CONFUSABLE_LETTERS[f] || f;
+      for (let k = 0; k < c.length; k++) { folded += c[k]; start.push(i); end.push(next); }
+    }
+    i = next;
+  }
+  return { folded, start, end };
+}
+
+function findLookalikeHeaders(text) {
+  const out = [];
+  const { folded, start, end } = foldWithMap(text);
+  for (const m of folded.matchAll(LOOSE_HEADER_RE)) {
+    const from = start[m.index];
+    const to = end[m.index + m[0].length - 1];
+    const raw = text.slice(from, to);
+    if (STRICT_HEADER_RE.test(raw)) continue;
+    out.push({
+      marker: `FINDING-${m[1].toUpperCase()}`,
+      preview: raw.length > LOOKALIKE_PREVIEW_LEN ? `${raw.slice(0, LOOKALIKE_PREVIEW_LEN)}...` : raw,
+    });
+  }
+  return out;
+}
+
 /**
  * TASK-250 — one human-readable line per malformed marker, naming the REAL cause. The close guard
  * and append_comment both render through this, so the two never disagree on why a marker failed.
@@ -414,6 +473,9 @@ function describeMalformed(d) {
       ? ` — el tope cuenta id + separador + justificación: con este id la justificación admite como máximo ~${Math.max(0, d.cap - d.idLen - 3)} caracteres`
       : ' — poné el texto libre DESPUÉS del "]", no dentro del corchete';
     return `${d.marker}: "${d.preview}" (causa: el "]" de cierre cae más allá del scan cap de ${d.cap} caracteres${room})`;
+  }
+  if (d.cause === 'lookalike') {
+    return `${d.marker}: "${d.preview}" (causa: variante parecida de la palabra del marcador, el guard de cierre no la lee — la forma correcta es [${d.marker}: <id>] escrita en ASCII, con guion normal y los dos puntos pegados a la palabra)`;
   }
   return `${d.marker}: "${d.preview}" (causa: id inválido — sin espacios/saltos de línea y de a lo sumo ${FINDING_ID_MAX_LEN} caracteres)`;
 }

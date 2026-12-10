@@ -1830,7 +1830,7 @@ function checkNoOpenHighFindings(task, resolvedException) {
   // "FINDING-HIGH" every regex below hard-codes. Same length, 1-char-for-
   // 1-char, so no match index shifts for the fenced/quoted blanking already
   // applied above.
-  const { opened, closed, malformed } = collectFindingMarkerState(comments);
+  const { opened, closed, malformed, degradedWithoutSeparator, degradedEmptyJustification } = collectFindingMarkerState(comments);
 
   if (malformed.length > 0) {
     throw new MalformedFindingMarkerError(
@@ -1844,9 +1844,18 @@ function checkNoOpenHighFindings(task, resolvedException) {
 
   const open = [...opened].filter((id) => !closed.has(id));
   if (open.length > 0) {
+    // TASK-257 CU5 (L-2): a DEGRADED the guard ignores (no separator, or an empty justification) is the usual reason a HIGH
+    // the writer believes downgraded is still open: name it, so the fixer is not left guessing.
+    const ignored = [
+      ...degradedWithoutSeparator.map(describeDegradedWithoutSeparator),
+      ...degradedEmptyJustification.map(describeDegradedEmptyJustification),
+    ];
+    const ignoredDegradedNote = ignored.length > 0
+      ? ` (ignored DEGRADED marker(s) that did NOT close anything: ${ignored.join('; ')})`
+      : '';
     throw new OpenHighFindingError(
       `task ${task.key} has ${open.length} open HIGH-severity finding(s) with no recorded resolution: `
-      + `${open.join(', ')} — a HIGH finding (from review or wargaming) blocks close exactly like a HIGH `
+      + `${open.join(', ')}${ignoredDegradedNote} — a HIGH finding (from review or wargaming) blocks close exactly like a HIGH `
       + 'review finding already blocks Workflow step 6 (WG-H-004). Resolve it (`[FINDING-RESOLVED: <id>]`) '
       + 'or record a justified downgrade (`[FINDING-DEGRADED: <id> — <reason>]`, WG-H-005 — a bare marker '
       + 'with no justification text does not count) before closing — or use the documented '

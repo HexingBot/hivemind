@@ -131,6 +131,24 @@ const GRAPH_DIRECTION = z.enum(['out', 'in']);
 // read touches disk.
 const KEY_RE = /^TASK-\d{3,}$/;
 
+/**
+ * TASK-257 CU4 (L-1): the SDK turns a thrown error into { isError: true } carrying only its message, so a typed error's
+ * `.code` never reached the MCP caller. Re-throw MalformedFindingMarkerError with its code as a message prefix (the
+ * `[E_...]` convention kb_graph_query already uses), keeping the same `.code`.
+ */
+async function withMarkerErrorCode(fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err && err.code === 'E_MALFORMED_FINDING_MARKER' && !String(err.message).startsWith('[E_MALFORMED_FINDING_MARKER]')) {
+      const coded = new Error(`[E_MALFORMED_FINDING_MARKER] ${err.message}`);
+      coded.code = err.code;
+      throw coded;
+    }
+    throw err;
+  }
+}
+
 /** Wrap any tool result value in the MCP text-content envelope. */
 function ok(value) {
   return { content: [{ type: 'text', text: JSON.stringify(value) }] };
@@ -622,9 +640,9 @@ export function createServer({
       // *permits* the close when status === 'done' AND loop mode is active
       // AND authorized — see src/operating-mode.js's getMode doc comment for
       // the full case table.
-      await transitionStatus({
+      await withMarkerErrorCode(() => transitionStatus({
         repoRoot, key, status, closeGuard: loopModeCloseGuard, exception,
-      });
+      }));
       return ok({ ok: true });
     },
   );
@@ -646,7 +664,9 @@ export function createServer({
         + 'RESOLVED; 500 for DEGRADED counting id + separator + justification), '
         + 'a DEGRADED with no separator, or a DEGRADED whose justification '
         + 'after the separator is empty or only invisible characters '
-        + '(justificación vacía; CU9). To merely mention a marker, wrap it '
+        + '(justificación vacía; CU9), or (TASK-257) a look-alike of the marker header (space before the colon, underscore, '
+        + 'en dash, fullwidth or Cyrillic letters) or an id followed by a loose character with the "]" missing. The MCP error message starts with '
+        + 'the code `[E_MALFORMED_FINDING_MARKER]`. To merely mention a marker, wrap it '
         + 'in backticks, double quotes or a fenced block: mentions are not judged. See close_task\'s '
         + 'description and agents/reviewer.md for what reads each marker.',
       inputSchema: {
@@ -665,7 +685,7 @@ export function createServer({
       // active session and only bites when author === 'uat' AND loop mode
       // is active AND unauthorized.
       await loopModeUatCommentGuard({ repoRoot, author });
-      await appendComment({ repoRoot, key, author, body });
+      await withMarkerErrorCode(() => appendComment({ repoRoot, key, author, body }));
       return ok({ ok: true });
     },
   );
@@ -742,7 +762,7 @@ export function createServer({
       // in harness mode / with no active session and only bites when
       // comment.author === 'uat' AND loop mode is active AND unauthorized.
       await loopModeUatCommentGuard({ repoRoot, author: comment.author });
-      await closeTask({
+      await withMarkerErrorCode(() => closeTask({
         repoRoot,
         key,
         comment,
@@ -750,7 +770,7 @@ export function createServer({
         linked_prs: linked_prs ?? [],
         closeGuard: loopModeCloseGuard,
         exception,
-      });
+      }));
       // TASK-188 AC6 — best-effort-AFTER, same ordering rationale as
       // graph_node below: closeTask() has already committed atomically, so a
       // verification failure here (or git being unavailable) never reaches

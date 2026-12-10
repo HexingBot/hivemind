@@ -162,19 +162,22 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
     expect(await closeVerdict(body)).toBeInstanceOf(MalformedFindingMarkerError);
     // R-2 (HARM: the same lost HIGH through the neighbouring shapes): id past the cap, DEGRADED variant, trailing punctuation, all-letters id + separator.
     const long = 'x'.repeat(300);
+    // TASK-257 CU6: DEGRADED rows use a justification WITH spaces (an unbroken 600-char run was already rejected by the old code as an over-long id).
+    const spaced = 'palabra '.repeat(80);
     for (const b of [
-      `[FINDING-HIGH: H1 ${long}]`, `[FINDING-DEGRADED: H1 — ${long}${long}]`, `[FINDING-HIGH: H1, bug real sin cerrar`, '[FINDING-HIGH: H1: bug real sin cerrar',
-      `[FINDING-HIGH: ABC — ${long}]`, '[FINDING-HIGH: ABC — texto sin cerrar el corchete', `[FINDING-DEGRADED: ABC - ${long}${long}]`,
+      `[FINDING-HIGH: H1 ${long}]`, `[FINDING-DEGRADED: H1 — ${spaced}${spaced}]`, `[FINDING-HIGH: H1, bug real sin cerrar`, '[FINDING-HIGH: H1: bug real sin cerrar',
+      `[FINDING-HIGH: ABC — ${long}]`, '[FINDING-HIGH: ABC — texto sin cerrar el corchete', `[FINDING-DEGRADED: ABC - ${spaced}${spaced}]`,
       // R-3 (HARM: an em-dash attached to the id hid a real unclosed HIGH / over-cap DEGRADED from write and close alike): every id shape, plus H1. / H1; and RESOLVED
       '[FINDING-HIGH: H2—texto largo sin cerrar el corchete', '[FINDING-HIGH: WG-1—texto sin cerrar', '[FINDING-HIGH: ABC—texto sin cerrar',
-      `[FINDING-DEGRADED: H1—${long}${long}]`, `[FINDING-DEGRADED: WG-1—${long}${long}]`, `[FINDING-DEGRADED: H1,—${long}${long}]`,
+      `[FINDING-DEGRADED: H1—${spaced}${spaced}]`, `[FINDING-DEGRADED: WG-1—${spaced}${spaced}]`, `[FINDING-DEGRADED: H1,—${spaced}${spaced}]`,
+      // TASK-257 CU6 (HARM: a RESOLVED with a glued em-dash and no "]" was accepted, so the finding it meant to close stayed open): RESOLVED rows with attached dash
+      '[FINDING-RESOLVED: H2—texto sin cerrar el corchete', '[FINDING-RESOLVED: WG-1—texto sin cerrar',
       '[FINDING-HIGH: H1. bug real sin cerrar', '[FINDING-HIGH: H1; bug real sin cerrar', '[FINDING-RESOLVED: H1 sin cerrar el corchete',
     ]) {
       await rejected(makeRepo('t250-cu11b'), b);
       expect(await closeVerdict(b), b.slice(0, 40)).toBeInstanceOf(MalformedFindingMarkerError);
     }
     // WG250-R2-H1 (HARM: an attached `,` `:` `;` tail kept the token whole, so a real unclosed / over-cap HIGH, RESOLVED or DEGRADED was accepted and silently lost): every id shape x every tail
-    const spaced = 'palabra '.repeat(80);
     for (const id of ['H1', 'h1', '1', 'WG-1', 'WG250-H1', 'R-2', 'WG_1', 'H1.2']) {
       for (const tail of [',x', ':x', ';x']) {
         for (const b of [
@@ -197,11 +200,43 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
     await append(makeRepo('t250-cu11h'), '[FINDING-HIGH: aparece, en prosa');
     await append(makeRepo('t250-cu11i'), '[FINDING-HIGH: APARECE: en prosa');
     // L-2: the cap message previews the id without the attached dash/punctuation
-    const capErr = await closeVerdict(`[FINDING-DEGRADED: H1,—${long}${long}]`);
+    const capErr = await closeVerdict(`[FINDING-DEGRADED: H1,—${spaced}${spaced}]`);
     expect(capErr.message).toContain('"H1"');
     await append(makeRepo('t250-cu11d'), '[FINDING-HIGH: APARECE en prosa y nada más');
     // the approved silent-prose case (TASK-238 CU2) stays silent: an all-letters word with plain prose and no separator
     await append(makeRepo('t250-cu11c'), '[FINDING-HIGH: aparece en prosa y nada más');
+  });
+
+  it('TASK-257 CU1/CU2/CU8 — look-alike headers and ids with a loose character are rejected at write and malformed at close; plain prose stays silent', async () => {
+    // HARM: a marker the writer believes opened or closed a finding was accepted at write and ignored at close, so a real HIGH was silently lost.
+    const bad = [
+      '[FINDING-HIGH : A-1] x', '[FINDING_HIGH: A-1] x', '[FINDING–HIGH: A-1] x', '[FINDING−HIGH: A-1] x', '［FINDING-HIGH: A-1］ x', '[FINDING-HIGH： A-1] x',
+      '[FINDING-RESOLVED :A-1]', '[FINDING-DEGRADED : A-1 — falso positivo]', '[F\u0406NDING-HIGH: A-1] x', '[\uFF26\uFF29NDING-HIGH: A-1] x', '[FINDING-HIGH: A-1] x\n[FINDING-RESOLVED\u0301: A-1]',
+      '[FINDING-HIGH: H1) bug sin cerrar', '[FINDING-HIGH: H1! bug sin cerrar', '[FINDING-HIGH: H1? bug sin cerrar', '[FINDING-HIGH: (WG-1) bug sin cerrar',
+      '[FINDING-HIGH: WG-1- bug sin cerrar', '[FINDING-HIGH: WG-1 -bug sin cerrar', '[FINDING-HIGH: H\u0661 bug sin cerrar', '[FINDING-HIGH: \uFF28\uFF11 bug sin cerrar',
+      '[FINDING-HIGH: H1\u2013texto sin cerrar', '[FINDING-RESOLVED: H1) sin cerrar',
+    ];
+    for (const b of bad) {
+      const err = await rejected(makeRepo('t257-cu1'), b);
+      expect(err.message, b).toMatch(/variante parecida|scan cap/);
+      expect(await closeVerdict(b), b).toBeInstanceOf(MalformedFindingMarkerError);
+    }
+    // the message shows the correct form
+    expect((await rejected(makeRepo('t257-cu1m'), '[FINDING-HIGH : A-1] x')).message).toContain('[FINDING-HIGH: <id>]');
+    // CU8: ordinary prose and the TASK-250 accepted residual pass as before
+    for (const ok of ['El hallazgo (finding) high se ve en 5" pantallas', '[FINDING-HIGH: aparece en prosa', '[FINDING-HIGH: ABC! prosa', '[Finding-High: A-1] x']) {
+      await append(makeRepo('t257-cu8'), ok);
+    }
+  });
+
+  it('TASK-257 CU3/CU5 — an inch mark no longer hides a live marker; at close an ignored separator-less DEGRADED is named', async () => {
+    // HARM: a stray inch quote turned a real HIGH into a "mention" (it never blocked the close); and an unnamed ignored DEGRADED left the fixer guessing why the HIGH stayed open.
+    const inch = await closeVerdict('pantalla de 5" mala [FINDING-HIGH: A-1] x y 6" otra');
+    expect(inch?.name, 'the HIGH must be live and block the close').toBe('OpenHighFindingError');
+    expect(await closeVerdict('dijo "[FINDING-HIGH: A-1]" como ejemplo'), 'a real quoted pair is still a mention').toBeNull();
+    const old = await closeVerdict('[FINDING-HIGH: A-1] x\n[FINDING-DEGRADED: A-1 falso positivo]');
+    expect(old?.name).toBe('OpenHighFindingError');
+    expect(old.message).toContain('falta el separador');
   });
 
   it('CU12 — close_task rejects a malformed marker in the closing body and writes nothing', async () => {
