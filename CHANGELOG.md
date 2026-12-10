@@ -8,6 +8,54 @@ The single source of version truth is `.claude-plugin/plugin.json`. Because the
 plugin installs from this repository's `main` branch via the marketplace, a
 release is the `main` HEAD at the tagged version.
 
+## [0.24.0] — 2026-12-10
+
+Wrecker becomes the default wargaming engine, the close guard stops accepting
+records and markers it would later ignore, and the task store survives real
+write contention on Windows. Twenty-six tickets closed since 0.23.0
+(TASK-227 to TASK-262).
+
+### Changed
+- **Wrecker is the default wargaming engine** (TASK-259). With no
+  `wargame_engine:` line in `PROJECT.md` the orchestrator uses Wrecker without
+  asking; `--wrecker-record --ticket` turns its output into the `[WARGAMING]`
+  record and `[FINDING-HIGH]` markers.
+- **Test policy revised for Wrecker** (TASK-260). New specs per ticket are capped
+  at `min(acceptance criteria, 3)`; a test that executes no code of its own is
+  unnecessary. CLAUDE.md records what Wrecker verifies here (the cases) and what
+  it does not (the code).
+- **`npm run test:all` / `test:e2e` run in two lanes** (TASK-227): a 4-fork
+  parallel lane plus a serial lane for five process-race specs, with a summed
+  TOTAL / OVERALL line and a `TEST_ALL_ZERO_SELECTION` failure. The e2e tier went
+  from about 200 s to about 113 s on the same machine, same 1184 tests.
+- The intake persists block 4 of the request (paths and expected actions) in
+  `PROJECT.md` (TASK-232).
+- Hook records are attributed to the ticket at spawn time
+  (`--record-spawn`, TASK-228).
+
+### Fixed
+- **Close guard**: a `[WARGAMING]` record must carry a well-formed
+  `Atacado: CU<n> (...)` line (TASK-231, TASK-242); quoted, blockquoted,
+  indented, `~~~`-fenced and HTML-commented lines do not count (TASK-243);
+  `CU0` and non-ASCII forms are rejected (TASK-244).
+- **Finding markers**: a marker the close guard would reject or ignore is now
+  rejected at write with `E_MALFORMED_FINDING_MARKER` — scan-cap overruns
+  (TASK-250), look-alike letters, dashes and colons, a missing colon, wrapping
+  emphasis, loose ids, and inch quotes that hid a live marker (TASK-257).
+- **Task store under contention on Windows**: a transient EPERM on the lock no
+  longer leaks to the caller, and a real permission error fails in bounded time
+  instead of spinning forever (TASK-262).
+- Mode state fails closed when a state file is corrupt (TASK-236); the symlink
+  specs skip with a reason on Windows without symlink privilege (TASK-261).
+- UAT and calibration audits: close dates use `closed_at` (TASK-248), the
+  legacy cutoff and debt reporting are correct (TASK-246, 247, 249),
+  `source_tier` is enforced on non-canonical paths and set by every ticket
+  creator (TASK-251, 253, 254); audit-close-verification and
+  audit-reviewer-verdict report honestly (TASK-255, 256).
+- The subagent log keeps the final message of a SubagentHandback (TASK-241); the
+  reviewer is no longer asked to check things that happen after it runs
+  (TASK-245); the plugin declares `hivemind-tasks` once, inline (TASK-258).
+
 ## [0.23.0] — 2026-09-17
 
 TDD is eliminated — not narrowed, not re-tiered. v0.22.0 still shipped
