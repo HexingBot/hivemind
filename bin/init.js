@@ -802,7 +802,7 @@ async function runWizardAndWriteProjectMd({
         answers = { ...answers, wargame_engine: engine };
       } else if (typeof raw === 'string' && raw.trim() !== '') {
         // eslint-disable-next-line no-console
-        console.warn(`wargame_engine: "${raw.trim()}" is not a valid engine; using ${fallback.replace('keep ', 'keeping ')}.`);
+        console.warn(`wargame_engine: "${raw.trim()}" is not a valid engine; ${fallback.startsWith('keep ') ? fallback.replace('keep ', 'keeping ') : 'using ' + fallback}.`);
       }
     }
   } else {
