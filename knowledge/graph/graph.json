@@ -1848,6 +1848,18 @@
       "type": "task",
       "ref": "tasks/TASK-259.json",
       "label": "Wrecker es el motor de wargaming por defecto: sin wargame_engine en PROJECT.md se usa wrecker, no se pregunta"
+    },
+    {
+      "id": "task-260",
+      "type": "task",
+      "ref": "tasks/TASK-260.json",
+      "label": "Revisar la política de pruebas: no crear pruebas innecesarias ahora que Wrecker es el motor de wargaming"
+    },
+    {
+      "id": "task-261",
+      "type": "task",
+      "ref": "tasks/TASK-261.json",
+      "label": "Specs de symlink de TASK-236 fallan con EPERM en Windows sin privilegio de symlink (8 tests e2e)"
     }
   ],
   "edges": [

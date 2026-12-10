@@ -66,10 +66,15 @@
       "author": "reviewer",
       "at": "2026-12-10T05:20:08.636Z",
       "body": "Re-review round 4 (943b97f, range fc85abf..943b97f): REQUEST-CHANGES.\n[FINDING-RESOLVED: TASK243-R4] all nine R4 inputs, the three backtick variants and the M-6 unclosed-backtick inputs return missing; no earlier input regressed (R1, R2, R3, M-3, M-4, M-5, CU1-CU8). 81 board comments give the same verdict at 943b97f, c169c82 and pre-ticket. 145-input probe set: all 120 fixed expectations match.\n[FINDING-HIGH: TASK243-R5] isEnclosed exempts a <!-- inside a textual single-backtick span; when the backtick runs are mis-paired for a renderer, a multi-line comment opened mid-line still hides nothing from the guard (2 inputs missing at c169c82 are ok). One-line fix: drop the backtick exemption.\nMEDIUM M-9 (predates the ticket, outside CU4): a stray ``` earlier makes an unclosed line-start backtick fence count as a closer; recommended as a documented residual. M-7, M-8 stand as accepted.\nLOW: the missing reason text is now also shown for a real line skipped by the enclosure test.\nnpm test: 3 known failures only; direct specs 14/14; e2e 14/14."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T05:24:06.946Z",
+      "body": "Final check of 0ede76f (range 943b97f..0ede76f): PASS.\n[FINDING-RESOLVED: TASK243-R5] both R5 inputs return missing, as do a quoted opener, a backticked opener with backticked closer, and fullwidth or zero-width-split openers.\n[FINDING-RESOLVED: TASK243-R1] the R1 inputs (union of maskers) still return missing at 0ede76f; R2, R3, R4, M-3, M-4, M-5, M-6 all hold; CU1-CU8 hold.\nReal board: 81 Atacado comments, verdicts identical at 0ede76f, c169c82 and pre-ticket. 133-input probe set: all 129 fixed expectations match. npm test 3 known failures only; direct specs 14/14; e2e 14/14.\nResiduals (MEDIUM, accepted, predate the ticket or fail closed): M-9 stray ``` earlier makes an unclosed backtick fence a closer; M-7 hide verdict can hide an invalid line beside a valid one; M-8 false missing after a list item mentioning an opener; side effect of R5: a record mentioning <!-- before and --> after the line reads missing (no board comment has this shape). Plus the out-of-scope residuals agreed in round 3."
     }
   ],
   "created_at": "2026-12-09T20:59:33.286Z",
-  "updated_at": "2026-12-10T05:20:08.636Z",
+  "updated_at": "2026-12-10T05:24:06.946Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": true,

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T05:21:11.376Z",
+  "generated_at": "2026-12-10T05:25:17.135Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1510,7 +1510,7 @@
     {
       "key": "TASK-257",
       "title": "Finding markers: look-alike markers and stray quotes silently accepted then ignored (TASK-250 wargaming MEDIUM/LOW)",
-      "status": "todo",
+      "status": "in_progress",
       "priority": "medium"
     },
     {
@@ -1528,13 +1528,13 @@
     {
       "key": "TASK-260",
       "title": "Revisar la política de pruebas: no crear pruebas innecesarias ahora que Wrecker es el motor de wargaming",
-      "status": "in_review",
+      "status": "done",
       "priority": "medium"
     },
     {
       "key": "TASK-261",
       "title": "Specs de symlink de TASK-236 fallan con EPERM en Windows sin privilegio de symlink (8 tests e2e)",
-      "status": "in_review",
+      "status": "done",
       "priority": "medium"
     }
   ]
