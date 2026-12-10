@@ -7899,64 +7899,101 @@ var blankKeepingBreaks = (m) => m.replace(/[^\n\r\u2028\u2029]/g, " ");
 var INDENT_CODE_RE = /^(?: {4}| {1,3}\t|\t)/;
 var LIST_ITEM_RE = /^ {0,3}(?:[-*+•]|\d+[.)])(?:[ \t]|$)/;
 function blankNonLiveAtacadoBlocks(text) {
-  const src = text.replace(/<!--[\s\S]*?-->/g, blankKeepingBreaks);
-  const parts = src.split(/(\r\n|[\n\r\u2028\u2029])/);
+  const lineRe = /[^\n\r\u2028\u2029]*(\r\n|[\n\r\u2028\u2029]|$)/g;
   const lines = [];
-  for (let i = 0; i < parts.length; i += 2) lines.push(parts[i]);
-  const blank = new Array(lines.length).fill(false);
+  for (const m of text.matchAll(lineRe)) {
+    if (m[0] === "" && m.index >= text.length) break;
+    lines.push({ start: m.index, end: m.index + m[0].length - m[1].length });
+  }
+  const out = text.split("");
+  const blankRange = (from, to) => {
+    for (let k = from; k < to; k++) if (!/[\n\r\u2028\u2029]/.test(out[k])) out[k] = " ";
+  };
+  const txt = (l) => text.slice(l.start, l.end);
   let prevBlank = true;
   let inList = false;
   let inCode = false;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^ {0,3}~{3,}/.test(line)) {
-      const open = /^ {0,3}(~{3,})/.exec(line)[1].length;
-      let close = -1;
-      for (let j = i + 1; j < lines.length; j++) {
-        const c = /^ {0,3}(~{3,})[ \t]*$/.exec(lines[j]);
-        if (c && c[1].length >= open) {
-          close = j;
-          break;
-        }
-      }
-      if (close !== -1) {
-        for (let j = i; j <= close; j++) blank[j] = true;
-        i = close;
-        prevBlank = false;
-        inCode = false;
-        continue;
-      }
-    }
+    const line = txt(lines[i]);
     if (line.trim() === "") {
       prevBlank = true;
       continue;
     }
     if (INDENT_CODE_RE.test(line) && (inCode || prevBlank && !inList)) {
-      blank[i] = true;
+      blankRange(lines[i].start, lines[i].end);
       inCode = true;
       prevBlank = false;
+      continue;
+    }
+    const fence = /^[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)*(?:(~{3,})|(`{3,})(?!.*`))/.exec(line);
+    if (fence) fence[1] = fence[1] || fence[2];
+    if (fence) {
+      const ch = fence[1][0];
+      let close = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        const c = /^[ \t]*(~{3,}|`{3,})[ \t]*$/.exec(txt(lines[j]));
+        if (c && c[1][0] === ch && c[1].length >= fence[1].length) {
+          close = j + 1;
+          break;
+        }
+      }
+      if (close === -1) {
+        const priorRuns = (out.slice(0, lines[i].start).join("").match(/`{3,}/g) || []).length;
+        if (ch === "`" && priorRuns % 2 === 1) {
+          prevBlank = false;
+          continue;
+        }
+        close = lines.length;
+      }
+      blankRange(lines[i].start, lines[close - 1].end);
+      i = close - 1;
+      prevBlank = false;
+      inCode = false;
+      inList = false;
+      continue;
+    }
+    if (/^[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)*<!--/.test(line)) {
+      const open = lines[i].start + line.indexOf("<!--");
+      const closeAt = text.indexOf("-->", open + 4);
+      const endPos = closeAt === -1 ? text.length : closeAt + 3;
+      blankRange(open, endPos);
+      let j = i;
+      while (j + 1 < lines.length && lines[j].end < endPos) j++;
+      i = j;
+      prevBlank = false;
+      inCode = false;
+      inList = false;
       continue;
     }
     inCode = false;
     inList = LIST_ITEM_RE.test(line) ? true : INDENT_CODE_RE.test(line) ? inList : false;
     prevBlank = false;
   }
-  let out = "";
-  for (let i = 0; i < parts.length; i++) {
-    out += i % 2 === 0 && blank[i / 2] ? parts[i].replace(/[^\r]/g, " ") : parts[i];
-  }
-  return out;
+  return out.join("");
 }
 var ATACADO_NOTHING_RE = /^[\s(]*(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
 var ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
 var ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
 var ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, "i");
+var FENCE_OPEN_LINE_RE = /^[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)*(`{3,}|~{3,})/m;
+var FENCE_BARE_LINE_RE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/m;
+function isEnclosed(norm, from, to) {
+  const before = norm.slice(0, from);
+  const after = norm.slice(to);
+  for (const ch of ["`", "~"]) {
+    const o = new RegExp(FENCE_OPEN_LINE_RE.source.replace("(`{3,}|~{3,})", ch === "`" ? "`{3,}" : "~{3,}"), "m");
+    const c = new RegExp(FENCE_BARE_LINE_RE.source.replace("(`{3,}|~{3,})", ch === "`" ? "`{3,}" : "~{3,}"), "m");
+    if (o.test(before) && c.test(after)) return true;
+  }
+  return /<!--/.test(before) && /-->/.test(after);
+}
 function checkAtacadoLine(text) {
   const norm = foldNonAsciiAlnumToPlaceholder(String(text || "")).normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, "");
-  const live = blankQuotedAndFencedSpans(blankNonLiveAtacadoBlocks(norm));
+  const live = blankQuotedAndFencedSpans(blankNonLiveAtacadoBlocks(norm)).replace(/<!--[\s\S]*?-->/g, blankKeepingBreaks);
   if (ATACADO_BAD_PREFIX_RE.test(live)) return { ok: false, reason: "shape" };
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
+    if (isEnclosed(norm, m.index, m.index + m[0].length)) continue;
     found++;
     const orig = norm.slice(m.index, m.index + m[0].length);
     const om = /[\n\r\u2028\u2029\u0085\u000B\u000C]/.test(orig) ? null : ATACADO_ORIG_RE.exec(orig);
@@ -7966,7 +8003,7 @@ function checkAtacadoLine(text) {
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: "nothing" };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: "no-case" };
     if (!ATACADO_VALUE_RE.test(value)) return { ok: false, reason: "shape" };
-    for (const idm of value.matchAll(ATACADO_ITEM_ID_RE)) if (Number(idm[1]) === 0) return { ok: false, reason: "no-case" };
+    for (const idm of value.matchAll(ATACADO_ITEM_ID_RE)) if (Number(idm[1]) === 0) return { ok: false, reason: "bad-id" };
   }
   return found === 0 ? { ok: false, reason: "missing" } : { ok: true };
 }
@@ -7975,6 +8012,7 @@ var ATACADO_REASON_TEXT = {
   empty: 'has an empty "Atacado:" line',
   nothing: 'has an "Atacado:" line that says nothing was attacked ("ninguno")',
   "no-case": 'has an "Atacado:" line naming no approved case (CU<n>)',
+  "bad-id": 'has an "Atacado:" line with an invalid case id (CU0 is not an approved case id; ids start at CU1)',
   shape: 'has an "Atacado:" line that is not exactly a comma-separated list of `CU<n> (what was attacked)` items \u2014 e.g. `Atacado: CU1 (principal, fallo), CU3 (alternativo)`; nothing may sit outside the items, and nested parentheses are not allowed'
 };
 
