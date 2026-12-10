@@ -48,6 +48,7 @@ import {
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
+import { skipUnlessSymlinks } from '../helpers/symlinkSupport.js';
 
 import { makeTmpDir, cleanupAll } from '../helpers/tmpRepo.js';
 import { makeRepoSkeleton } from '../helpers/fixtures.js';
@@ -338,7 +339,8 @@ describe('AC2 — transitionStatus composed with loopModeCloseGuard', () => {
   // CU1 proves is denied on a healthy bundle would have gone through
   // UNGUARDED here, authorized entirely by a file outside the repo.
   // ---------------------------------------------------------------------------
-  it('TASK-236 WG-3 — the SAME close stays denied when state/sessions is a symlink to an external directory granting auto_close_on_green_review', async () => {
+  it('TASK-236 WG-3 — the SAME close stays denied when state/sessions is a symlink to an external directory granting auto_close_on_green_review', async (ctx) => {
+    skipUnlessSymlinks(ctx);
     const { transitionStatus } = await import(TASK_STORE_URL);
     const { loopModeCloseGuard } = await import(CLOSE_GUARD_URL);
     const { ModeStateError } = await import(pathToFileURL(join(__srcDir, 'operating-mode.js')).href);
@@ -394,7 +396,8 @@ describe('AC2 — transitionStatus composed with loopModeCloseGuard', () => {
   // including a forged auto_close_on_green_review: true — as if it were this
   // repo's own.
   // ---------------------------------------------------------------------------
-  it('TASK-236 WG-3 — readLoopAuth itself denies (returns {}) when state/sessions is a symlink, independent of getMode', async () => {
+  it('TASK-236 WG-3 — readLoopAuth itself denies (returns {}) when state/sessions is a symlink, independent of getMode', async (ctx) => {
+    skipUnlessSymlinks(ctx);
     const { readLoopAuth } = await import(CLOSE_GUARD_URL);
 
     const sessionId = '20260917T020202Z-beefcafe';
@@ -438,7 +441,8 @@ describe('AC2 — transitionStatus composed with loopModeCloseGuard', () => {
   // the shared helper, so every caller gets the same check. These two tests
   // prove readLoopAuth now DENIES both shapes end-to-end.
   // ---------------------------------------------------------------------------
-  it('TASK-236 WG-4 — readLoopAuth denies when session.json itself is a symlink to an external authed file', async () => {
+  it('TASK-236 WG-4 — readLoopAuth denies when session.json itself is a symlink to an external authed file', async (ctx) => {
+    skipUnlessSymlinks(ctx);
     const { readLoopAuth } = await import(CLOSE_GUARD_URL);
 
     const sessionId = '20260917T030303Z-deadbeef';

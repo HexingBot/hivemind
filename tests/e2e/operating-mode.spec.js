@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
+import { skipUnlessSymlinks } from '../helpers/symlinkSupport.js';
 
 import { makeTmpDir, cleanupAll } from '../helpers/tmpRepo.js';
 
@@ -390,7 +391,8 @@ describe('TASK-236 WG-1 — getMode validates container SHAPE, not just the mode
     expect(caughtErr.code).toBe('E_MODE_POINTER_INVALID');
   });
 
-  it('getMode_throws_when_state_session_json_is_a_dangling_symlink', async () => {
+  it('getMode_throws_when_state_session_json_is_a_dangling_symlink', async (ctx) => {
+    skipUnlessSymlinks(ctx);
     // Harm prevented: existsSync (used by src/pointer.js's readPointer)
     // FOLLOWS symlinks and reports `false` for a broken one, so a dangling
     // symlink at state/session.json read back identically to "no pointer
@@ -519,7 +521,8 @@ describe('TASK-236 WG-1 — getMode validates container SHAPE, not just the mode
 // silently reading and honoring an external file's declared mode.
 // ---------------------------------------------------------------------------
 describe('TASK-236 WG-3 — getMode denies when the CONTAINER (not the value) is a symlink escaping the repo', () => {
-  it('getMode_throws_when_state_sessions_itself_is_a_symlink_to_an_external_directory', async () => {
+  it('getMode_throws_when_state_sessions_itself_is_a_symlink_to_an_external_directory', async (ctx) => {
+    skipUnlessSymlinks(ctx);
     // Harm prevented: symlinking only state/sessions/ (leaving state/ and
     // state/session.json real, local files) used to be enough to make
     // getMode read and return an EXTERNAL file's declared `mode` — here
@@ -564,7 +567,8 @@ describe('TASK-236 WG-3 — getMode denies when the CONTAINER (not the value) is
     expect(caughtErr.code).toBe('E_MODE_BUNDLE_CORRUPT');
   });
 
-  it('getMode_throws_when_state_itself_is_a_symlink_to_an_external_directory', async () => {
+  it('getMode_throws_when_state_itself_is_a_symlink_to_an_external_directory', async (ctx) => {
+    skipUnlessSymlinks(ctx);
     // Harm prevented: symlinking state/ ENTIRE (pointer and bundle both then
     // resolve through it) used to make getMode return whatever the external
     // location declared — here 'harness' — silently, exactly the same as a

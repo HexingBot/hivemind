@@ -32,6 +32,7 @@ import { execFileSync } from 'node:child_process';
 
 import { makeTmpDir, cleanupAll } from '../helpers/tmpRepo.js';
 import { REPO_ROOT } from '../helpers/repoRoot.js';
+import { skipUnlessSymlinks } from '../helpers/symlinkSupport.js';
 
 afterAll(cleanupAll);
 
@@ -148,14 +149,16 @@ describe('WG4-236-001 — the Gate 1 push hook is fail-open only for legitimate 
     expect(runHook(root)).toBe(2);
   });
 
-  it('BLOCKS when state/sessions/ is a symlink to an external dir carrying the grant', () => {
+  it('BLOCKS when state/sessions/ is a symlink to an external dir carrying the grant', (ctx) => {
+    skipUnlessSymlinks(ctx);
     const external = join(makeTmpDir('af-pgh-ext'), 'sessions');
     const root = makeSandbox({ sessionsDirSymlink: external });
     // The external bundle grants the push; the symlinked container must still block it.
     expect(runHook(root)).toBe(2);
   });
 
-  it('BLOCKS when the bundle file itself is a symlink to an external authed file', () => {
+  it('BLOCKS when the bundle file itself is a symlink to an external authed file', (ctx) => {
+    skipUnlessSymlinks(ctx);
     const external = join(makeTmpDir('af-pgh-extfile'), 'external-authed.json');
     const root = makeSandbox({ bundleFileSymlink: external });
     expect(runHook(root)).toBe(2);
