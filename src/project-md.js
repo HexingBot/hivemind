@@ -80,7 +80,53 @@ const BODY_SECTIONS = [
   { id: 'goals', heading: 'Goals', bullets: true },
   { id: 'scope_in', heading: 'Scope (in)', bullets: true },
   { id: 'scope_out', heading: 'Scope (out)', bullets: true },
+  // TASK-232 — block 4 of docs/PLANTILLA-PEDIDO.md ("caminos y acciones
+  // esperadas"). Persisted as three body sections; the public shape is the
+  // single `expected_paths` answer (see normalizeExpectedPaths).
+  { id: 'expected_paths_main', heading: 'Expected paths (main)', bullets: false },
+  { id: 'expected_paths_alternatives', heading: 'Expected paths (alternatives)', bullets: true },
+  { id: 'expected_paths_failures', heading: 'Expected paths (failures)', bullets: true },
 ];
+
+// TASK-232 — the marker written to frontmatter when the person skipped block 4.
+export const EXPECTED_PATHS_SKIPPED = 'skipped';
+
+/**
+ * Validate and flatten the `expected_paths` answer:
+ *   - undefined/null -> null (field absent; nothing is invented)
+ *   - 'skipped'      -> { skipped: true }
+ *   - { main, alternatives, failures } (main string, others string[]) with at
+ *     least one non-empty entry -> { skipped: false, main, alternatives, failures }
+ * Anything else throws before any disk write.
+ */
+export function normalizeExpectedPaths(value) {
+  if (value === undefined || value === null) return null;
+  if (value === EXPECTED_PATHS_SKIPPED) return { skipped: true };
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(
+      'writeProjectMd: expected_paths must be "skipped" or an object {main, alternatives, failures}',
+    );
+  }
+  const main = value.main === undefined || value.main === null ? '' : value.main;
+  if (typeof main !== 'string') {
+    throw new Error('writeProjectMd: expected_paths.main must be a string');
+  }
+  const lists = {};
+  for (const k of ['alternatives', 'failures']) {
+    const v = value[k] === undefined || value[k] === null ? [] : value[k];
+    if (!Array.isArray(v) || v.some((x) => typeof x !== 'string')) {
+      throw new Error(`writeProjectMd: expected_paths.${k} must be an array of strings`);
+    }
+    lists[k] = v.map((x) => x.trim()).filter((x) => x.length > 0);
+  }
+  const m = main.trim();
+  if (m.length === 0 && lists.alternatives.length === 0 && lists.failures.length === 0) {
+    throw new Error(
+      'writeProjectMd: expected_paths has no paths — use "skipped" if the block was skipped',
+    );
+  }
+  return { skipped: false, main: m, ...lists };
+}
 
 // Frontmatter answer ids are written into YAML rather than the body. Everything
 // not in BODY_SECTIONS and not in this set lands in the `## Stack` section.
@@ -192,6 +238,7 @@ export async function writeProjectMd({ repoRoot, answers, now = () => new Date()
       `writeProjectMd: invalid wargame_engine "${we}" — must be exactly "wrecker" or "hivemind"`,
     );
   }
+  normalizeExpectedPaths(answers.expected_paths); // TASK-232: throws on bad shape
   const am = answers ? answers.agent_models : undefined;
   if (am !== undefined && am !== null) {
     if (typeof am !== 'object' || Array.isArray(am)) {
@@ -326,15 +373,25 @@ function renderProjectMd(answers, createdAt) {
     fmLines.push(`perfil_proyecto: {${profileStr}}`);
   }
 
+  // TASK-232 — a skipped block 4 is recorded explicitly; paths go to the body.
+  const ep = normalizeExpectedPaths(answers.expected_paths);
+  if (ep && ep.skipped) fmLines.push(`expected_paths: ${EXPECTED_PATHS_SKIPPED}`);
+
   fmLines.push('---', '');
 
   // Body — title + the four well-known sections in BODY_SECTIONS order, then
   // a Stack section listing everything else.
   const out = [...fmLines, `# ${name}`, ''];
 
+  const view = { ...answers };
+  if (ep && !ep.skipped) {
+    view.expected_paths_main = ep.main;
+    view.expected_paths_alternatives = ep.alternatives;
+    view.expected_paths_failures = ep.failures;
+  }
   for (const sec of BODY_SECTIONS) {
-    if (!Object.prototype.hasOwnProperty.call(answers, sec.id)) continue;
-    const value = answers[sec.id];
+    if (!Object.prototype.hasOwnProperty.call(view, sec.id)) continue;
+    const value = view[sec.id];
     // TASK-045 — omit the section entirely when the value is empty: an empty
     // string for prose sections or an empty array for bullet sections produces
     // no heading and no content (matching the absent-key behaviour). This guard
@@ -382,6 +439,7 @@ function renderProjectMd(answers, createdAt) {
   const consumed = new Set([
     ...FRONTMATTER_IDS,
     ...SPECIAL_FRONTMATTER_IDS,
+    'expected_paths',
     ...BODY_SECTIONS.map((s) => s.id),
   ]);
   // Also exclude keys with null/undefined values from the Stack section —
@@ -625,6 +683,24 @@ function parseProjectMd(text) {
     }
   }
 
+  // TASK-232 — fold the three body sections back into `expected_paths`.
+  if (frontmatter.expected_paths === EXPECTED_PATHS_SKIPPED) {
+    answers.expected_paths = EXPECTED_PATHS_SKIPPED;
+  } else if (
+    answers.expected_paths_main !== undefined ||
+    answers.expected_paths_alternatives !== undefined ||
+    answers.expected_paths_failures !== undefined
+  ) {
+    answers.expected_paths = {
+      main: answers.expected_paths_main ?? '',
+      alternatives: answers.expected_paths_alternatives ?? [],
+      failures: answers.expected_paths_failures ?? [],
+    };
+  }
+  delete answers.expected_paths_main;
+  delete answers.expected_paths_alternatives;
+  delete answers.expected_paths_failures;
+
   // Stack: each bullet is `- key: value`. The key is taken verbatim (snake_case
   // preserved); values are coerced back from `[a, b, c]` to arrays when the
   // writer used the inline-array form.
@@ -644,6 +720,20 @@ function parseProjectMd(text) {
   }
 
   return { answers, frontmatter };
+}
+
+/**
+ * TASK-232 — read the persisted block-4 paths of the pedido from PROJECT.md so
+ * a later session does not re-ask them. status: 'present' (paths set),
+ * 'skipped' (the person skipped the block), 'absent' (older PROJECT.md or the
+ * block was never collected — nothing is invented).
+ */
+export async function readExpectedPaths({ repoRoot }) {
+  const { answers } = await readProjectMd({ repoRoot });
+  const v = answers.expected_paths;
+  if (v === undefined) return { status: 'absent', paths: null };
+  if (v === EXPECTED_PATHS_SKIPPED) return { status: 'skipped', paths: null };
+  return { status: 'present', paths: v };
 }
 
 /**

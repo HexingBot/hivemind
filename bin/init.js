@@ -623,12 +623,21 @@ function buildDefinitionSummary(answers) {
   add('Scope out', answers.scope_out);
   add('Project', answers.project_name);
   add('Type', answers.project_type);
+  // TASK-232 — block 4 of the pedido: say plainly what will be saved.
+  const ep = answers.expected_paths;
+  if (ep === 'skipped') {
+    lines.push('  Expected paths: skipped (recorded as skipped in PROJECT.md; none invented)');
+  } else if (ep && typeof ep === 'object') {
+    add('Expected path (main)', ep.main);
+    add('Expected paths (alternatives)', ep.alternatives);
+    add('Expected paths (failures)', ep.failures);
+  }
   // Compact stack summary: any key not in the well-known set
   const KNOWN_SUMMARY_IDS = new Set([
     'problem_statement', 'goals', 'scope_in', 'scope_out',
     'project_name', 'project_description', 'project_type',
     'target_users', 'primary_use_cases', 'success_criteria',
-    'agent_models',
+    'agent_models', 'expected_paths',
   ]);
   const stackKeys = Object.keys(answers).filter(
     (k) => !KNOWN_SUMMARY_IDS.has(k) && answers[k] !== null && answers[k] !== undefined,
@@ -820,6 +829,11 @@ async function runWizardAndWriteProjectMd({
     if (scopeOverlapConflicts.length > 0) {
       // eslint-disable-next-line no-console
       console.warn(buildScopeOverlapWarning(answers, scopeOverlapConflicts));
+    }
+    // TASK-232 CU5 — the intake says so when block 4 was skipped.
+    if (answers.expected_paths === 'skipped') {
+      // eslint-disable-next-line no-console
+      console.log('expected_paths: skipped — recorded as skipped in PROJECT.md; no paths were invented.');
     }
   }
   // TASK-259 — a new project always gets wargame_engine: wrecker unless one was chosen.

@@ -79,6 +79,10 @@
       "type": "string",
       "enum": ["wrecker", "hivemind"]
     },
+    "expected_paths": {
+      "type": "string",
+      "const": "skipped"
+    },
     "tier": {
       "type": "string",
       "enum": ["LIGERO", "MEDIO", "COMPLETO"]

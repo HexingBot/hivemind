@@ -53,6 +53,7 @@ const FRONTMATTER_IDS = new Set(['project_name', 'project_type']);
 // NOT belong in the regenerated project-context.md. Keep this list narrow:
 // genuinely user-supplied stack keys must pass through to `## Stack`.
 const ROUNDTRIP_NOISE_IDS = new Set([
+  'expected_paths', // TASK-232: persisted in PROJECT.md body, not a Stack entry
   'project_description',
   'target_users',
   'primary_use_cases',

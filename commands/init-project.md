@@ -30,6 +30,15 @@ and that drives the seeded starter backlog. Populating block 4 first, even
 loosely, gives Step 1's discovery dialogue something concrete to probe instead
 of starting from nothing.
 
+**What is persisted (TASK-232).** Block 4 is saved in `PROJECT.md` through the
+`expected_paths` answer (Step 1 below): the main path, the alternative paths and
+the failure paths, as the sections `## Expected paths (main)`,
+`## Expected paths (alternatives)` and `## Expected paths (failures)`. If the user
+skips block 4, `PROJECT.md` records `expected_paths: skipped` in its frontmatter
+and no paths are invented. **Nothing else of the pedido is persisted** — blocks 1-3
+and 5-7 stay in the conversation (their relevant content reaches `PROJECT.md` only
+through the Step 1 fields).
+
 Play back the completed pedido to the user for confirmation before moving to
 Step 1's questions — this is a distinct, earlier confirmation than the
 Confirmation step below, which plays back the mapped `PROJECT.md` fields, not
@@ -69,6 +78,11 @@ Fields to collect across the dialogue (all become parts of the answers JSON):
   Prefer the known slugs: `data-entry`, `reporting`, `integration`, `automation`,
   `collaboration`, `other`. These drive the seeded backlog.
 - `success_criteria` — how the user will know the project succeeded.
+- `expected_paths` — block 4 of the pedido, either the string `"skipped"` (the user
+  skipped the block) or an object `{"main": "<string>", "alternatives": ["..."],
+  "failures": ["..."]}` with at least one non-empty entry. Omit the key only when
+  block 4 was never collected; never fill it with guessed paths. A later session
+  reads it back with `readExpectedPaths` (`src/project-md.js`) instead of asking again.
 
 **Type-specific keys (include the set matching the chosen `project_type`):**
 - `web-saas`: `frontend_framework`, `backend_framework`, `database`,
@@ -125,6 +139,11 @@ Example (web-saas project with definition fields):
   "target_users": "finance teams at early-stage startups",
   "primary_use_cases": ["automation", "reporting"],
   "success_criteria": "first paying customer can self-serve an invoice",
+  "expected_paths": {
+    "main": "an admin creates a plan and a customer subscribes and receives an invoice",
+    "alternatives": ["the customer switches from monthly to annual billing"],
+    "failures": ["the Stripe charge is declined and the customer is notified"]
+  },
   "problem_statement": "Small SaaS teams have no lightweight way to manage recurring invoices without expensive enterprise billing suites.",
   "goals": ["enable self-serve subscription management", "integrate with Stripe", "stay under $0 infrastructure cost at launch"],
   "scope_in": ["monthly/annual billing cycles", "Stripe as the sole payment processor", "email invoice delivery"],

@@ -9,7 +9,10 @@ como el pedido del que salieron. Esta plantilla es la forma de ese pedido.
 **Quien la usa y cuando.**
 
 - **Proyecto nuevo:** el Orquestador la recoge antes de `PROJECT.md` (intake), o la usa para
-  completar lo que el humano ya conto en prosa.
+  completar lo que el humano ya conto en prosa. Del pedido, el intake persiste **solo el bloque 4**
+  (caminos y acciones esperadas: principal, alternativos y de fallo) en `PROJECT.md`, bajo
+  `## Expected paths (...)`, o `expected_paths: skipped` si la persona lo salto; el resto de
+  los bloques queda en la conversacion.
 - **Ticket:** el mismo formato, en chico. La descripcion y los criterios de aceptacion del
   ticket son la version ya estructurada de estos bloques.
 
