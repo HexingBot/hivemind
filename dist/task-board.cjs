@@ -8958,10 +8958,15 @@ ${description || ""}`;
     `This ticket's title/description mentions a schema change \u2014 dangerous surface (see CLAUDE.md's "Dangerous surface" section). Make sure the acceptance criteria name the concrete harm this change could cause: an observable consequence on data, state, or a user, not a restatement of a test assertion \u2014 the Reviewer's Dangerous-surface gate audits for exactly that at review time. This is advisory only (never a block): re-check the acceptance criteria, or ignore if the match is a false positive (e.g. negated, or describing data that merely conforms to an existing schema rather than changing one).`
   ];
 }
-function checkSourceTierMissing({ source_tier }) {
+function checkSourceTierMissing({ source_tier, key }) {
+  if (source_tier === "TX") {
+    return [
+      `${key}: source_tier "TX" is schema-valid, but \`npm run check:calibration\` rejects TX-tier material (use T1/T2/T3/T4). Fix: edit "source_tier" in tasks/${key}.json. Advisory only: the ticket was created.`
+    ];
+  }
   if (source_tier !== void 0 && source_tier !== null && source_tier !== "") return [];
   return [
-    "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Set it with the `source_tier` field (MCP create_task / board form) or the `--source-tier` flag (bin/new-task.js). Advisory only: the ticket was created."
+    `${key} has no source_tier. \`npm run check:calibration\` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. For this ticket, add "source_tier" to tasks/${key}.json. For future tickets pass it at creation (MCP create_task source_tier / board form / bin/new-task.js --source-tier). Advisory only: the ticket was created.`
   ];
 }
 var UAT_VERDICT_WORD_RE = /\bpass\b/i;
@@ -9179,7 +9184,7 @@ async function createTask({
     ]);
     const taskWarnings = [
       ...checkDangerousSurfaceMention({ title, description }),
-      ...checkSourceTierMissing({ source_tier })
+      ...checkSourceTierMissing({ source_tier, key: nextKey })
     ];
     return { key: nextKey, target: taskTarget, warnings: taskWarnings };
   });
@@ -9494,6 +9499,12 @@ function buildHtml() {
     background: #1e0d0d;
     border: 1px solid #3d1a1a;
     border-radius: 4px;
+  }
+
+  #new-ticket-error.notice {
+    color: var(--text-muted);
+    background: #0d1620;
+    border-color: #1d3550;
   }
 
   .modal-actions {
@@ -9988,6 +9999,7 @@ function buildHtml() {
   var ntSourceTier = document.getElementById('nt-source-tier');
   var ntError = document.getElementById('new-ticket-error');
   var ntSubmit = document.getElementById('nt-submit');
+  var ntCancel = document.getElementById('nt-cancel');
 
   function openNewTicketModal() {
     ntTitle.value = '';
@@ -9997,6 +10009,8 @@ function buildHtml() {
     ntSourceTier.value = '';
     ntError.style.display = 'none';
     ntError.textContent = '';
+    ntError.className = '';
+    ntCancel.textContent = 'Cancel';
     ntSubmit.disabled = false;
     overlay.classList.add('open');
     ntTitle.focus();
@@ -10018,6 +10032,7 @@ function buildHtml() {
   async function submitNewTicket() {
     var title = ntTitle.value.trim();
     if (!title) {
+      ntError.className = '';
       ntError.textContent = 'Title is required.';
       ntError.style.display = 'block';
       ntTitle.focus();
@@ -10047,6 +10062,7 @@ function buildHtml() {
       });
       var data = await res.json();
       if (!res.ok) {
+        ntError.className = '';
         ntError.textContent = data.error || ('Create failed (' + res.status + ')');
         ntError.style.display = 'block';
         ntSubmit.disabled = false;
@@ -10057,13 +10073,18 @@ function buildHtml() {
       // stays open until dismissed; the ticket WAS created.
       await fetchAndRender();
       if (data.warnings && data.warnings.length) {
+        // Neutral (non-error) notice; Submit stays disabled so the ticket is not
+        // created twice, and Cancel becomes Close.
+        ntError.className = 'notice';
         ntError.textContent = data.key + ' created. ' + data.warnings.join(' ');
         ntError.style.display = 'block';
         ntSubmit.disabled = true;
+        ntCancel.textContent = 'Close';
         return;
       }
       closeNewTicketModal();
     } catch (err) {
+      ntError.className = '';
       ntError.textContent = err.message || 'network error';
       ntError.style.display = 'block';
       ntSubmit.disabled = false;

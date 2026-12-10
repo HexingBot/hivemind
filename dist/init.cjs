@@ -11142,10 +11142,15 @@ ${description || ""}`;
     `This ticket's title/description mentions a schema change \u2014 dangerous surface (see CLAUDE.md's "Dangerous surface" section). Make sure the acceptance criteria name the concrete harm this change could cause: an observable consequence on data, state, or a user, not a restatement of a test assertion \u2014 the Reviewer's Dangerous-surface gate audits for exactly that at review time. This is advisory only (never a block): re-check the acceptance criteria, or ignore if the match is a false positive (e.g. negated, or describing data that merely conforms to an existing schema rather than changing one).`
   ];
 }
-function checkSourceTierMissing({ source_tier }) {
+function checkSourceTierMissing({ source_tier, key }) {
+  if (source_tier === "TX") {
+    return [
+      `${key}: source_tier "TX" is schema-valid, but \`npm run check:calibration\` rejects TX-tier material (use T1/T2/T3/T4). Fix: edit "source_tier" in tasks/${key}.json. Advisory only: the ticket was created.`
+    ];
+  }
   if (source_tier !== void 0 && source_tier !== null && source_tier !== "") return [];
   return [
-    "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Set it with the `source_tier` field (MCP create_task / board form) or the `--source-tier` flag (bin/new-task.js). Advisory only: the ticket was created."
+    `${key} has no source_tier. \`npm run check:calibration\` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. For this ticket, add "source_tier" to tasks/${key}.json. For future tickets pass it at creation (MCP create_task source_tier / board form / bin/new-task.js --source-tier). Advisory only: the ticket was created.`
   ];
 }
 function assertCommentMarkersWellFormed(sanitizedBody, prefix) {
@@ -11300,7 +11305,7 @@ async function createTask({
     ]);
     const taskWarnings = [
       ...checkDangerousSurfaceMention({ title, description }),
-      ...checkSourceTierMissing({ source_tier })
+      ...checkSourceTierMissing({ source_tier, key: nextKey })
     ];
     return { key: nextKey, target: taskTarget, warnings: taskWarnings };
   });
@@ -11556,7 +11561,7 @@ async function mintTicket({ repoRoot, template, tag, now }) {
 function reportWarnings(key, warnings, sink) {
   for (const w of warnings) {
     sink.push({ key, warning: w });
-    console.error(`${key}: ${w}`);
+    console.error(w);
   }
 }
 async function seedBacklog({
@@ -12738,6 +12743,7 @@ var SELF_SUMMARIZING_STATES = /* @__PURE__ */ new Set([
   "wargame_engine_read",
   "wargame_engine_set",
   "wrecker_record",
+  "spawn_recorded",
   "no_op",
   "cancelled"
 ]);
@@ -12777,7 +12783,7 @@ if (__isEntryScript) {
     const argv = process.argv.slice(2);
     const parsed = parseArgs(argv);
     const answers = parsed.answersFile ? loadAnswersFile(parsed.answersFile) : null;
-    const noPrompt = parsed.answersFile || parsed.getWargameEngine || parsed.setWargameEngine !== null || parsed.wreckerRecord !== null;
+    const noPrompt = parsed.answersFile || parsed.getWargameEngine || parsed.setWargameEngine !== null || parsed.wreckerRecord !== null || parsed.recordSpawn !== null;
     const prompter = noPrompt ? null : realReadlinePrompter();
     return runInit({
       argv,

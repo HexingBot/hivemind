@@ -8250,10 +8250,15 @@ ${description || ""}`;
     `This ticket's title/description mentions a schema change \u2014 dangerous surface (see CLAUDE.md's "Dangerous surface" section). Make sure the acceptance criteria name the concrete harm this change could cause: an observable consequence on data, state, or a user, not a restatement of a test assertion \u2014 the Reviewer's Dangerous-surface gate audits for exactly that at review time. This is advisory only (never a block): re-check the acceptance criteria, or ignore if the match is a false positive (e.g. negated, or describing data that merely conforms to an existing schema rather than changing one).`
   ];
 }
-function checkSourceTierMissing({ source_tier }) {
+function checkSourceTierMissing({ source_tier, key }) {
+  if (source_tier === "TX") {
+    return [
+      `${key}: source_tier "TX" is schema-valid, but \`npm run check:calibration\` rejects TX-tier material (use T1/T2/T3/T4). Fix: edit "source_tier" in tasks/${key}.json. Advisory only: the ticket was created.`
+    ];
+  }
   if (source_tier !== void 0 && source_tier !== null && source_tier !== "") return [];
   return [
-    "This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. Set it with the `source_tier` field (MCP create_task / board form) or the `--source-tier` flag (bin/new-task.js). Advisory only: the ticket was created."
+    `${key} has no source_tier. \`npm run check:calibration\` mandates a top-level source_tier (T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. For this ticket, add "source_tier" to tasks/${key}.json. For future tickets pass it at creation (MCP create_task source_tier / board form / bin/new-task.js --source-tier). Advisory only: the ticket was created.`
   ];
 }
 async function deriveNextKey(repoRoot) {
@@ -8371,7 +8376,7 @@ async function createTask({
     ]);
     const taskWarnings = [
       ...checkDangerousSurfaceMention({ title, description }),
-      ...checkSourceTierMissing({ source_tier })
+      ...checkSourceTierMissing({ source_tier, key: nextKey })
     ];
     return { key: nextKey, target: taskTarget, warnings: taskWarnings };
   });
