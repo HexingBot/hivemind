@@ -16,7 +16,14 @@ const CU4 = ['~~~\nAtacado: CU1 (principal)\n~~~', '~~~md\nAtacado: CU1 (princip
   '```\nAtacado: CU1 (x)\n~~~\n```\n~~~', '```\nAtacado: CU1 (x)\n<!--\n```\n-->', '```\nAtacado: CU1 (x)\n\n    ```',
   // TASK243-R2: a stray ``` inside a ~~~ fence / comment / indented code must not pair with the real one
   '~~~\n```\n~~~\n```\nAtacado: CU1 (principal)\n```', '<!--\n```\n-->\n```\nAtacado: CU1 (principal)\n```',
-  '<!-- ``` -->\n```\nAtacado: CU1 (principal)\n```', '\n    ```\n\n```\nAtacado: CU1 (principal)\n```'];
+  '<!-- ``` -->\n```\nAtacado: CU1 (principal)\n```', '\n    ```\n\n```\nAtacado: CU1 (principal)\n```',
+  // TASK243-R3: openers after list markers / mid-line comments, closer at any indentation
+  '- ```\n  Atacado: CU1 (principal)\n  ```', '1. ```\n   Atacado: CU1 (principal)\n   ```', 'Detalle: <!--\nAtacado: CU1 (principal)\n-->',
+  'Nota <!-- oculto\nAtacado: CU1 (principal)\nfin -->', '- <!--\n  Atacado: CU1 (principal)\n  -->',
+  // M-4: a bare closing ``` pairs with an earlier stray ``` run (info string with a backtick, mid-line, blockquote)
+  '``` js`\nAtacado: CU1 (principal)\n```', '```js `x`\nAtacado: CU1 (principal)\n```', 'ver ```\nAtacado: CU1 (principal)\n```', '> ```\nAtacado: CU1 (principal)\n```',
+  // M-5: ~~~ fence inside a list item
+  '- ~~~\n  Atacado: CU1 (principal)\n  ~~~', '- ~~~\n    Atacado: CU1 (principal)\n    ~~~'];
 const CU5 = ['+ Atacado: ninguno', '### Atacado: ninguno', '1. Atacado: ninguno'].map((x) => 'Atacado: CU1 (x)\n' + x);
 const CU6 = ['Atacado: CU0 (x)', 'Atacado: CU00 (x)', 'Atacado: CU1 (a), CU0 (b)'];
 const CU7_BAD = ['CU¹', 'CU①', 'ＣＵ１', 'CU１', 'ＣU1', 'CU₁', 'CU𝟏'].map((id) => `Atacado: ${id} (x)`);

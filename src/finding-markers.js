@@ -462,11 +462,11 @@ const blankKeepingBreaks = (m) => m.replace(/[^\n\r\u2028\u2029]/g, ' ');
 const INDENT_CODE_RE = /^(?: {4}| {1,3}\t|\t)/;
 const LIST_ITEM_RE = /^ {0,3}(?:[-*+•]|\d+[.)])(?:[ \t]|$)/;
 
-// D1-D4 (TASK-243, R1/R2/M-1/M-3): ONE left-to-right block scanner. The first block to open wins and its content is
-// opaque (a delimiter inside it never opens or closes anything): a backtick fence, a ~~~ fence, a <!-- --> comment (each
-// opened at line start with 0-3 spaces) or an indented code block. An unclosed block opened at line start hides the rest
-// of the text, as a renderer does. Everything it blanks keeps its length and line breaks; the inline backtick and
-// double-quote spans are applied afterwards by the caller, to what stayed live. Used for the Atacado line only.
+// D1-D4 (TASK-243): ONE left-to-right block scanner; the first block to open wins and its content is opaque (a delimiter
+// inside it never opens or closes anything). Blocks: a ~~~ fence, a closed backtick fence, a <!-- --> comment (opener at
+// line start, after any indentation and list markers: fail closed) and an indented code block. An unclosed ~~~ fence or
+// comment hides the rest of the text, as a renderer does; an unclosed backtick fence line is left alone so the inline
+// masker (which the caller runs next) can pair it with an earlier stray ```. Blanked text keeps its length and line breaks.
 function blankNonLiveAtacadoBlocks(text) {
   const lineRe = /[^\n\r\u2028\u2029]*(\r\n|[\n\r\u2028\u2029]|$)/g;
   const lines = []; // { start, end (excl. break) }
@@ -482,20 +482,29 @@ function blankNonLiveAtacadoBlocks(text) {
   let inCode = false;
   for (let i = 0; i < lines.length; i++) {
     const line = txt(lines[i]);
-    const fence = /^ {0,3}(?:(~{3,})|(`{3,})(?!.*`))/.exec(line);
+    if (line.trim() === '') { prevBlank = true; continue; } // a blank line inside a code block does not end it
+    if (INDENT_CODE_RE.test(line) && (inCode || (prevBlank && !inList))) {
+      blankRange(lines[i].start, lines[i].end); inCode = true; prevBlank = false;
+      continue;
+    }
+    const fence = /^[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)*(?:(~{3,})|(`{3,})(?!.*`))/.exec(line);
     if (fence) fence[1] = fence[1] || fence[2];
     if (fence) {
       const ch = fence[1][0];
-      let close = lines.length; // unclosed: hides the rest
+      let close = -1;
       for (let j = i + 1; j < lines.length; j++) {
-        const c = /^ {0,3}(~{3,}|`{3,})[ \t]*$/.exec(txt(lines[j]));
+        const c = /^[ \t]*(~{3,}|`{3,})[ \t]*$/.exec(txt(lines[j]));
         if (c && c[1][0] === ch && c[1].length >= fence[1].length) { close = j + 1; break; }
+      }
+      if (close === -1) {
+        if (ch === '`') { prevBlank = false; continue; } // unclosed backtick fence: left to the inline masker
+        close = lines.length; // unclosed ~~~: hides the rest
       }
       blankRange(lines[i].start, lines[close - 1].end);
       i = close - 1; prevBlank = false; inCode = false; inList = false;
       continue;
     }
-    if (/^ {0,3}<!--/.test(line)) {
+    if (/^[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)*<!--/.test(line)) {
       const open = lines[i].start + line.indexOf('<!--');
       const closeAt = text.indexOf('-->', open + 4);
       const endPos = closeAt === -1 ? text.length : closeAt + 3;
@@ -503,11 +512,6 @@ function blankNonLiveAtacadoBlocks(text) {
       let j = i;
       while (j + 1 < lines.length && lines[j].end < endPos) j++;
       i = j; prevBlank = false; inCode = false; inList = false;
-      continue;
-    }
-    if (line.trim() === '') { prevBlank = true; continue; } // a blank line inside a code block does not end it
-    if (INDENT_CODE_RE.test(line) && (inCode || (prevBlank && !inList))) {
-      blankRange(lines[i].start, lines[i].end); inCode = true; prevBlank = false;
       continue;
     }
     inCode = false;
@@ -538,7 +542,8 @@ export function checkAtacadoLine(text) {
   const norm = foldNonAsciiAlnumToPlaceholder(String(text || '')).normalize('NFKC').replace(IGNORABLE_OR_BLANK_RE, '');
   // TASK243-R2: block scanner first (first block to open wins, its content is opaque), then the inline backtick/quote
   // spans on what stayed live; a stray ``` inside a ~~~ fence / comment / indented code can no longer pair with a real one.
-  const live = blankQuotedAndFencedSpans(blankNonLiveAtacadoBlocks(norm));
+  // A closed <!-- --> pair left in what stayed live (mid-line opener) is hidden too; an unclosed mid-line one stays live.
+  const live = blankQuotedAndFencedSpans(blankNonLiveAtacadoBlocks(norm)).replace(/<!--[\s\S]*?-->/g, blankKeepingBreaks);
   if (ATACADO_BAD_PREFIX_RE.test(live)) return { ok: false, reason: 'shape' };
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
