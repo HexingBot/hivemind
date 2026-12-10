@@ -84,6 +84,7 @@ const FRAMEWORK_ONLY_SKILLS = new Set([
   'hive-self-improve', // operates on the hivemind repo itself; -current-project ships instead
   'hivemind-assimilate-skill', // vendors INTO the framework; assimilate-current-project ships instead
   'ui-ux-pro-max', // framework dev tooling, not shipped to consumers
+  'ecuahuecas-decorador', // the owner's personal skill (ecuahuecas reviews); local only, never shipped to consumers
 ]);
 const CONSUMER_ONLY_SKILLS = new Set([
   'assimilate-current-project', // consumer entry point; framework variant is hivemind-assimilate-skill
