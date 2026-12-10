@@ -52,10 +52,15 @@
       "author": "reviewer",
       "at": "2026-12-10T15:16:27.227Z",
       "body": "Re-review of ca26959: REQUEST-CHANGES.\n[FINDING-RESOLVED: R-1]\n[FINDING-RESOLVED: R-2]\n[FINDING-HIGH: R-3] test-all.mjs ignores a genuinely failed lane when its output contains the text \"No test files found\" anywhere (e.g. a failing test's code frame quoting it), reporting OVERALL: PASS.\nM-1..M-4 fixed and reproduced on the real CLI. MEDIUM M-6: a lane exiting 0 with no text summary (--reporter json) is reported as FAIL. MEDIUM M-7: one full run had 1 serial-lane failure, task-store-concurrent-writers distinct_ticket_concurrent_closeTask_index_stays_consistent (flake ~1 in 5 run alone; not caused by this diff). LOW L-4 fixed flag list residual; L-5 dotted flag swallows a following path after a boolean; L-6 red-green evidence not seen."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T15:27:07.957Z",
+      "body": "Round 2 re-review of 6319b6f: PASS. No HIGH, no MEDIUM.\n[FINDING-RESOLVED: R-3]\ntest:all 233 files, 2634 tests, 0 failed, OVERALL PASS (174 s on a busy machine). R-3 attack now exits 1 with real counts; M-6 --reporter json passes with \"counts unavailable\"; zero selection with json still TEST_ALL_ZERO_SELECTION exit 1. Further attacks (notice in test stdout with failing summary, crash with no summary, crash after partial output, all-passed summary with exit 1) all exit 1.\nLOW L-7: a lane that crashes before its summary while a test printed vitest's exact line-anchored notice still reads as empty (no spec prints it). L-8: counts taken from the first Test Files line (verdict unaffected). L-4 fixed flag list (accepted residual)."
     }
   ],
   "created_at": "2026-09-10T19:20:01.934Z",
-  "updated_at": "2026-12-10T15:16:27.227Z",
+  "updated_at": "2026-12-10T15:27:07.957Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "marker": "[EXPLICIT]",
