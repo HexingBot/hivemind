@@ -23,7 +23,14 @@ const CU4 = ['~~~\nAtacado: CU1 (principal)\n~~~', '~~~md\nAtacado: CU1 (princip
   // M-4: a bare closing ``` pairs with an earlier stray ``` run (info string with a backtick, mid-line, blockquote)
   '``` js`\nAtacado: CU1 (principal)\n```', '```js `x`\nAtacado: CU1 (principal)\n```', 'ver ```\nAtacado: CU1 (principal)\n```', '> ```\nAtacado: CU1 (principal)\n```',
   // M-5: ~~~ fence inside a list item
-  '- ~~~\n  Atacado: CU1 (principal)\n  ~~~', '- ~~~\n    Atacado: CU1 (principal)\n    ~~~'];
+  '- ~~~\n  Atacado: CU1 (principal)\n  ~~~', '- ~~~\n    Atacado: CU1 (principal)\n    ~~~',
+  // TASK243-R4: fail-closed enclosure (an opener-shaped line before and a closer-shaped line after hide the candidate, whatever the pairing)
+  '~~~\n      ~~~\nAtacado: CU1 (principal)\n~~~', '~~~\n\t~~~\nAtacado: CU1 (principal)\n~~~', 'texto\n        ~~~\n~~~\nAtacado: CU1 (principal)\n~~~',
+  '- ~~~\n~~~\nAtacado: CU1 (principal)\n~~~', 'x <!--\nAtacado: CU1 (principal)\n`-->`', 'x <!--\nAtacado: CU1 (principal)\n"-->"',
+  'x <!--\nAtacado: CU1 (principal)\ny ``` --> ```', 'x <!--\n~~~\n-->\n~~~\nAtacado: CU1 (principal)\n~~~', 'x <!--\n```\n-->\n```\nAtacado: CU1 (principal)\n```',
+  '```\n      ```\nAtacado: CU1 (principal)\n```', 'texto\n        ```\n```\nAtacado: CU1 (principal)\n```', '- ```\n```\nAtacado: CU1 (principal)\n```',
+  // M-6: an unclosed ``` fence at line start hides the rest
+  '```\nAtacado: CU1 (principal)'];
 const CU5 = ['+ Atacado: ninguno', '### Atacado: ninguno', '1. Atacado: ninguno'].map((x) => 'Atacado: CU1 (x)\n' + x);
 const CU6 = ['Atacado: CU0 (x)', 'Atacado: CU00 (x)', 'Atacado: CU1 (a), CU0 (b)'];
 const CU7_BAD = ['CU¹', 'CU①', 'ＣＵ１', 'CU１', 'ＣU1', 'CU₁', 'CU𝟏'].map((id) => `Atacado: ${id} (x)`);

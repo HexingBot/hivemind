@@ -497,7 +497,10 @@ function blankNonLiveAtacadoBlocks(text) {
         if (c && c[1][0] === ch && c[1].length >= fence[1].length) { close = j + 1; break; }
       }
       if (close === -1) {
-        if (ch === '`') { prevBlank = false; continue; } // unclosed backtick fence: left to the inline masker
+        // unclosed backtick fence: if an earlier ``` run is still live and unpaired, this line is its closer (left to the
+        // inline masker); otherwise it opens a fence that hides the rest (M-6)
+        const priorRuns = (out.slice(0, lines[i].start).join('').match(/`{3,}/g) || []).length;
+        if (ch === '`' && priorRuns % 2 === 1) { prevBlank = false; continue; }
         close = lines.length; // unclosed ~~~: hides the rest
       }
       blankRange(lines[i].start, lines[close - 1].end);
@@ -530,6 +533,23 @@ const ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
 const ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
 const ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, 'i');
 
+// R4 (TASK-243): FAIL-CLOSED ENCLOSURE. A candidate line is non-live, whatever pairing a renderer would pick, if (a) a
+// fence-run line of one character (``` or ~~~, any indentation, optional list prefix) lies before it and a bare fence-run
+// line of that same character lies after it, or (b) a `<!--` outside an inline backtick span lies before it and any `-->`
+// lies after it. When in doubt this hides (a false "missing"), never shows.
+const FENCE_OPEN_LINE_RE = /^[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)*(`{3,}|~{3,})/m;
+const FENCE_BARE_LINE_RE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/m;
+function isEnclosed(norm, from, to) {
+  const before = norm.slice(0, from);
+  const after = norm.slice(to);
+  for (const ch of ['`', '~']) {
+    const o = new RegExp(FENCE_OPEN_LINE_RE.source.replace('(`{3,}|~{3,})', ch === '`' ? '`{3,}' : '~{3,}'), 'm');
+    const c = new RegExp(FENCE_BARE_LINE_RE.source.replace('(`{3,}|~{3,})', ch === '`' ? '`{3,}' : '~{3,}'), 'm');
+    if (o.test(before) && c.test(after)) return true;
+  }
+  return /<!--/.test(before.replace(BACKTICK_SPAN_RE, (m) => ' '.repeat(m.length))) && /-->/.test(after);
+}
+
 /**
  * @param {string} text the record text (a [WARGAMING] comment's capture, or a delivery block's content)
  * @returns {{ok: true} | {ok: false, reason: 'missing'|'empty'|'nothing'|'no-case'|'bad-id'|'shape'}} ('missing' = no live line at all; every other reason = a line is present but invalid)
@@ -547,6 +567,7 @@ export function checkAtacadoLine(text) {
   if (ATACADO_BAD_PREFIX_RE.test(live)) return { ok: false, reason: 'shape' };
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
+    if (isEnclosed(norm, m.index, m.index + m[0].length)) continue; // R4: fail-closed enclosure, no pairing is chosen
     found++;
     // R-3: the blanked match only says the line is LIVE. Re-match the label on the whole ORIGINAL span: a quote/fence/
     // backtick before the label or right after the colon ("no se corrio" Atacado: CU1 (x) / Atacado: `nada` CU1 (x)) fails
