@@ -1,0 +1,33 @@
+{
+  "key": "TASK-261",
+  "title": "Specs de symlink de TASK-236 fallan con EPERM en Windows sin privilegio de symlink (8 tests e2e)",
+  "description": "Visto en esta sesión (2026-12-10) al correr tests/e2e en Windows 11: 8 tests fallan con \"EPERM: operation not permitted, symlink ...\" al crear el symlink del fixture, antes de llegar a la aserción. close-guard.spec.js (3: TASK-236 WG-3, WG-3 readLoopAuth, WG-4), operating-mode.spec.js (3: WG-1 dangling, state/sessions y state como symlink) y push-gate-hook.spec.js (2). Pasa en main sin cambios: no lo causó TASK-232. La causa es que Windows sin Modo desarrollador ni privilegio SeCreateSymbolicLink no permite crear symlinks a usuarios normales. Así, test:all queda rojo en esta máquina por el entorno, no por el código, y tapa fallas reales.",
+  "acceptance_criteria": [
+    "CU1: en una máquina que no puede crear symlinks, esos tests se saltan con un motivo visible (skip con mensaje que dice que el entorno no permite symlinks), en vez de fallar con EPERM.",
+    "CU2: en una máquina que sí puede (Linux, o Windows con Modo desarrollador), los 8 tests siguen corriendo y fallando si el guard se rompe; la detección de capacidad no esconde una falla real del guard.",
+    "CU3: la detección se hace una sola vez en un helper compartido, probando crear un symlink real en un directorio temporal, no por process.platform."
+  ],
+  "status": "todo",
+  "priority": "medium",
+  "labels": [
+    "testing",
+    "windows"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T05:06:22.377Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde la observación del 2026-12-10 al correr tests/e2e en Windows).\n1. Objetivo: que test:all en Windows sin privilegio de symlink no quede rojo por el entorno.\n2. Actor: el Developer, el Reviewer y el Orchestrator que corren test:all en esta máquina.\n3. Problema: 8 specs de TASK-236 fallan con EPERM al crear el fixture, y eso tapa fallas reales.\n4. Caminos: principal: en una máquina sin capacidad de symlink, skip con motivo. Alternativo: en una máquina con capacidad, los tests corren igual. Fallo: la detección no esconde una falla real del guard.\n5. Hecho: test:all en esta máquina muestra esos 8 como skipped con motivo, no como failed.\n6. Fuera de alcance: cambiar el guard en sí.\nCASOS DE USO APROBADOS por el Orchestrator el 2026-12-10 por delegación explícita del humano: CU1..CU3 tal como están en acceptance_criteria."
+    }
+  ],
+  "created_at": "2026-12-10T05:06:01.107Z",
+  "updated_at": "2026-12-10T05:06:22.377Z",
+  "jira_key": null,
+  "verification_tier": "tests-after",
+  "requires_uat": false,
+  "source_tier": "T1"
+}

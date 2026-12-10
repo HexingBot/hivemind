@@ -1,0 +1,36 @@
+{
+  "key": "TASK-260",
+  "title": "Revisar la política de pruebas: no crear pruebas innecesarias ahora que Wrecker es el motor de wargaming",
+  "description": "Pedido del humano (2026-12-10): \"deberíamos crear una tarea de revisión de no crear pruebas innecesarias si vamos a usar wrecker\".\n\nContexto medido en esta sesión: Wrecker es el motor por defecto (TASK-259). En los 8 tickets cerrados con Wrecker, cada caso aprobado se convirtió en un spec, y los dry runs llegaron al 100% de cobertura, así que nunca corrió run_session ni el ancla en vivo. Es decir, Wrecker verificó la coherencia de los casos escritos, NO el código. Hoy el único sensor que ejecuta el código son los tests (tests-after) y los e2e corridos en el paso de wargaming. Mientras tanto, cada ticket sigue sumando hasta N specs (tope de la Regla 3 = cantidad de criterios de aceptación) y la suite crece 1:1 con los tickets (TASK-227).\n\nLa pregunta a resolver: qué tests siguen siendo necesarios cuando el wargaming de Wrecker ya ataca los casos aprobados, y qué tests pasan a duplicar lo que Wrecker cubre. La respuesta tiene que separar lo que Wrecker prueba (la forma y coherencia del caso) de lo que no prueba (que el código haga lo que dice el caso), y no asumir que Wrecker reemplaza un test que ejecuta código.",
+  "acceptance_criteria": [
+    "CU1: queda escrito, con evidencia de los registros [WARGAMING] reales de los tickets cerrados con Wrecker, qué verifica Wrecker en este repo (specs, dry run, run_session, ancla) y qué no verifica (ejecución del código).",
+    "CU2: la política de tests-after (CLAUDE.md, sección Testing / New-test budget, agents/developer.md y agents/reviewer.md con sus copias en plugin-root) se actualiza: un test nuevo solo se justifica si protege algo que el wargaming de Wrecker no ejecuta (comportamiento real del código, una regresión real, o un daño nombrado); un test que solo repite un caso que Wrecker ya ataca sobre el spec se marca como innecesario.",
+    "CU3: el tope de la Regla 3 se revisa con un número o regla nueva explícita y su motivo, y el reviewer sabe cuándo marcar un test como innecesario y con qué severidad.",
+    "CU4: si el ticket propone usar el ancla en vivo de Wrecker (anchor.target) para atacar código real en lugar de tests, queda medido qué costaría y si funciona en este repo, o descartado con su motivo.",
+    "CU5: no se borra ningún test existente en este ticket; el retiro de tests sigue la política de retiro de TASK-215, y cualquier candidato a retiro queda listado como propuesta para el humano."
+  ],
+  "status": "todo",
+  "priority": "medium",
+  "labels": [
+    "testing",
+    "wrecker",
+    "policy"
+  ],
+  "assignee": null,
+  "depends_on": [],
+  "linked_commits": [],
+  "linked_prs": [],
+  "comments": [
+    {
+      "author": "orchestrator",
+      "at": "2026-12-10T05:06:22.180Z",
+      "body": "PEDIDO (completado contra docs/PLANTILLA-PEDIDO.md desde el pedido del humano del 2026-12-10: \"deberíamos crear una tarea de revisión de no crear pruebas innecesarias si vamos a usar wrecker\").\n1. Objetivo: que no se escriban tests que solo dupliquen lo que el wargaming de Wrecker ya cubre, sin perder los tests que ejecutan el código.\n2. Actor: el Developer que escribe tests-after, el Reviewer que los juzga, y el humano que paga el tiempo de la suite.\n3. Problema: cada ticket suma hasta N specs y la suite crece 1:1 con los tickets. Wrecker es ahora el motor por defecto, pero en este repo solo verificó specs, no código.\n4. Caminos: principal: se mide qué cubre Wrecker y se ajusta la política. Alternativo: el ancla en vivo de Wrecker puede atacar código real, y se evalúa. Fallo: un test que sí ejecuta código no se marca como innecesario por error.\n5. Hecho: la política escrita en CLAUDE.md, developer.md y reviewer.md dice cuándo un test nuevo está justificado, con evidencia de los registros reales.\n6. Fuera de alcance: borrar tests existentes, que sigue la política de retiro de TASK-215.\nCASOS DE USO APROBADOS por el Orchestrator el 2026-12-10 por delegación explícita del humano (aprobar todos los casos de uso hasta terminar el backlog): CU1..CU5 tal como están en acceptance_criteria."
+    }
+  ],
+  "created_at": "2026-12-10T05:06:00.759Z",
+  "updated_at": "2026-12-10T05:06:22.180Z",
+  "jira_key": null,
+  "verification_tier": "uat-only",
+  "requires_uat": true,
+  "source_tier": "T1"
+}
