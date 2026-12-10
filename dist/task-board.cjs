@@ -7761,8 +7761,8 @@ function isLikelyMarkerAttempt(token, after = "") {
   return ALPHABETIC_RE.test(t) && FOLLOWING_SEPARATOR_RE.test(after);
 }
 function attemptId(token) {
-  const dash = token.indexOf("\u2014");
-  return (dash > 0 ? token.slice(0, dash) : token).replace(/[,:.;]+$/, "");
+  const cut = token.search(/[—,:;]/);
+  return (cut > 0 ? token.slice(0, cut) : token).replace(/[,:.;]+$/, "");
 }
 var LONGFORM_ATTEMPT_RE = new RegExp("\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)", "gi");
 var DASH_LOOKALIKE_RE = /‑/g;

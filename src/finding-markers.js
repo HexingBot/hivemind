@@ -179,8 +179,10 @@ function isLikelyMarkerAttempt(token, after = '') {
  * `, : . ;` (`H1,—`, `H1.`). Used both to classify the attempt and for the malformed preview/idLen.
  */
 function attemptId(token) {
-  const dash = token.indexOf('—');
-  return (dash > 0 ? token.slice(0, dash) : token).replace(/[,:.;]+$/, '');
+  // WG250-R2-H1: cut at the first attached `—` / `,` / `:` / `;` (so `H1,bug`, `WG-1;x` classify as `H1` / `WG-1`); an
+  // internal `.` is NOT a cut (`H1.2` is a valid id) — only a trailing run of punctuation is stripped.
+  const cut = token.search(/[—,:;]/);
+  return (cut > 0 ? token.slice(0, cut) : token).replace(/[,:.;]+$/, '');
 }
 
 const LONGFORM_ATTEMPT_RE = new RegExp('\\[FINDING-(HIGH|RESOLVED|DEGRADED):\\s*([^\\s\\]]+)', 'gi');

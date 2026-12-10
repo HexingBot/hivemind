@@ -173,6 +173,29 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
       await rejected(makeRepo('t250-cu11b'), b);
       expect(await closeVerdict(b), b.slice(0, 40)).toBeInstanceOf(MalformedFindingMarkerError);
     }
+    // WG250-R2-H1 (HARM: an attached `,` `:` `;` tail kept the token whole, so a real unclosed / over-cap HIGH, RESOLVED or DEGRADED was accepted and silently lost): every id shape x every tail
+    const spaced = 'palabra '.repeat(80);
+    for (const id of ['H1', 'h1', '1', 'WG-1', 'WG250-H1', 'R-2', 'WG_1', 'H1.2']) {
+      for (const tail of [',x', ':x', ';x']) {
+        for (const b of [
+          `[FINDING-HIGH: ${id}${tail} bug sin cerrar`, `[FINDING-RESOLVED: ${id}${tail} sin cerrar`, `[FINDING-DEGRADED: ${id}${tail} sin cerrar`,
+          `[FINDING-DEGRADED: ${id}${tail} ${spaced}]`, `[FINDING-HIGH: ${id}${tail} ${spaced}]`, `[FINDING-RESOLVED: ${id}${tail} ${spaced}]`,
+        ]) {
+          await rejected(makeRepo('t250-cu11e'), b);
+          expect(await closeVerdict(b), b.slice(0, 40)).toBeInstanceOf(MalformedFindingMarkerError);
+        }
+      }
+    }
+    // the closing body and the exception reason inherit it
+    const dirE = makeRepo('t250-cu11f', [{ author: 'reviewer', at: '2026-09-17T00:00:00Z', body: 'APPROVE.' }, wargamingComment()]);
+    await expect(closeTask({
+      repoRoot: dirE, key: KEY, linked_commits: ['abc1234'], exception: { reason: 'excepción [FINDING-HIGH: WG-1;x sin cerrar' },
+      comment: { author: 'orchestrator', body: deliveryBody({ ticket: KEY }) },
+    })).rejects.toBeInstanceOf(MalformedFindingMarkerError);
+    // accepted residual stays silent: all-letters id, prose/comma, no separator
+    await append(makeRepo('t250-cu11g'), '[FINDING-HIGH: ABC,bug real sin cerrar');
+    await append(makeRepo('t250-cu11h'), '[FINDING-HIGH: aparece, en prosa');
+    await append(makeRepo('t250-cu11i'), '[FINDING-HIGH: APARECE: en prosa');
     // L-2: the cap message previews the id without the attached dash/punctuation
     const capErr = await closeVerdict(`[FINDING-DEGRADED: H1,—${long}${long}]`);
     expect(capErr.message).toContain('"H1"');
