@@ -9540,7 +9540,7 @@ var CONFUSABLE_LETTERS = {
   "\u1D05": "d",
   "\u026A": "i"
 };
-var LOOSE_HEADER_RE = /\[[\s*_~]*FINDING[\s_-]*(HIGH|RESOLVED|DEGRADED)(?![A-Za-z])(?:[\s*_~]*:|[*_~]*\s+(?=[^\s\]]))/gi;
+var LOOSE_HEADER_RE = /\[[\s*_~]*FINDING[\s_-]*(HIGH|RESOLVED|DEGRADED)[A-Za-z_-]*(?:[\s*_~]*:|[*_~]*\s+(?=[^\s\]]))/gi;
 var STRICT_HEADER_RE = /^\[FINDING-(?:HIGH|RESOLVED|DEGRADED):/i;
 var LOOKALIKE_PREVIEW_LEN = 40;
 function foldWithMap(text) {
@@ -11114,6 +11114,8 @@ var TaskMutationLockError = class extends Error {
 };
 var TASKS_LOCK_STALE_MS = 3e3;
 var TASKS_LOCK_POLL_MS = 20;
+var TRANSIENT_OPEN_CODES = /* @__PURE__ */ new Set(["EPERM", "EACCES", "EBUSY"]);
+var TASKS_LOCK_TRANSIENT_GRACE_MS = 500;
 var TASKS_LOCK_MAX_WAIT_MS = 6e3;
 var TASKS_LOCK_HEARTBEAT_MS = 750;
 function sleepMs(ms) {
@@ -11128,20 +11130,33 @@ async function acquireTasksLock(repoRoot, { maxWaitMs = TASKS_LOCK_MAX_WAIT_MS }
   const lockPath = tasksLockPath(repoRoot);
   const deadline = Date.now() + maxWaitMs;
   const token = `${process.pid}-${(0, import_node_crypto5.randomBytes)(6).toString("hex")}`;
+  let transientSince = 0;
+  let reclaimFailSince = 0;
   for (; ; ) {
+    let fd;
     try {
-      const fd = (0, import_node_fs10.openSync)(lockPath, import_node_fs10.constants.O_CREAT | import_node_fs10.constants.O_EXCL | import_node_fs10.constants.O_WRONLY, 384);
-      try {
-        const payload = Buffer.from(`${token}
-`, "utf8");
-        (0, import_node_fs10.writeSync)(fd, payload, 0, payload.length);
-        (0, import_node_fs10.fsyncSync)(fd);
-      } finally {
-        (0, import_node_fs10.closeSync)(fd);
-      }
-      return token;
+      fd = (0, import_node_fs10.openSync)(lockPath, import_node_fs10.constants.O_CREAT | import_node_fs10.constants.O_EXCL | import_node_fs10.constants.O_WRONLY, 384);
     } catch (err) {
-      if (!err || err.code !== "EEXIST") throw err;
+      if (!err) throw err;
+      if (err.code !== "EEXIST") {
+        if (!TRANSIENT_OPEN_CODES.has(err.code)) throw err;
+        let lockPresent = false;
+        try {
+          (0, import_node_fs10.lstatSync)(lockPath);
+          lockPresent = true;
+        } catch {
+        }
+        if (transientSince === 0) transientSince = Date.now();
+        if (!lockPresent && Date.now() - transientSince > TASKS_LOCK_TRANSIENT_GRACE_MS) throw err;
+        if (Date.now() >= deadline) {
+          throw new TaskMutationLockError(
+            `timed out after ${maxWaitMs}ms waiting for the tasks mutation lock at ${lockPath} (open kept failing with ${err.code}) \u2014 the caller's mutation was NOT applied \u2014 nothing was accepted-and-lost; retry the call.`
+          );
+        }
+        await sleepMs(TASKS_LOCK_POLL_MS);
+        continue;
+      }
+      transientSince = 0;
       let stat = null;
       let foreignEntry = false;
       try {
@@ -11158,7 +11173,17 @@ async function acquireTasksLock(repoRoot, { maxWaitMs = TASKS_LOCK_MAX_WAIT_MS }
         try {
           (0, import_node_fs10.renameSync)(lockPath, quarantinePath);
           renamed = true;
-        } catch {
+        } catch (renameErr) {
+          if (!renameErr || renameErr.code !== "ENOENT") {
+            if (reclaimFailSince === 0) reclaimFailSince = Date.now();
+            if (renameErr && (renameErr.code === "EPERM" || renameErr.code === "EACCES") && Date.now() - reclaimFailSince > TASKS_LOCK_TRANSIENT_GRACE_MS) throw renameErr;
+            if (Date.now() >= deadline) {
+              throw new TaskMutationLockError(
+                `timed out after ${maxWaitMs}ms waiting for the tasks mutation lock at ${lockPath} (stale-lock reclaim kept failing with ${renameErr && renameErr.code}) \u2014 the caller's mutation was NOT applied \u2014 nothing was accepted-and-lost; retry the call.`
+              );
+            }
+            await sleepMs(TASKS_LOCK_POLL_MS);
+          }
         }
         if (renamed) {
           let qStat = null;
@@ -11193,7 +11218,17 @@ async function acquireTasksLock(repoRoot, { maxWaitMs = TASKS_LOCK_MAX_WAIT_MS }
         );
       }
       await sleepMs(TASKS_LOCK_POLL_MS);
+      continue;
     }
+    try {
+      const payload = Buffer.from(`${token}
+`, "utf8");
+      (0, import_node_fs10.writeSync)(fd, payload, 0, payload.length);
+      (0, import_node_fs10.fsyncSync)(fd);
+    } finally {
+      (0, import_node_fs10.closeSync)(fd);
+    }
+    return token;
   }
 }
 function releaseTasksLock(repoRoot, token) {
