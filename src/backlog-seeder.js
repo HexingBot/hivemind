@@ -429,7 +429,7 @@ function reportWarnings(key, warnings, sink) {
   for (const w of warnings) {
     sink.push({ key, warning: w });
     // eslint-disable-next-line no-console
-    console.error(`${key}: ${w}`);
+    console.error(w); // the warning already names the ticket key
   }
 }
 

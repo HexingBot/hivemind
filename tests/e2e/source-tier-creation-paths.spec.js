@@ -3,7 +3,7 @@
 // or surfaces the createTask warning; none blocks on a missing tier (CU6 is
 // asserted inside CU3/CU4/CU5: the ticket exists in each warn-only case).
 
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -62,16 +62,31 @@ describe('TASK-254 source_tier on every creation path', () => {
     expect(taskFiles(dir)).toHaveLength(1);
   });
 
+  // M-1. Harm: --source-tier TX silently creating a ticket check:calibration then rejects.
+  it('M-1: new-task --source-tier TX creates the ticket but warns that calibration rejects TX', () => {
+    const dir = makeTmpDir('st254-tx');
+    makeRepoSkeleton(dir, {});
+    const r = run([...BASE, '--source-tier', 'TX'], dir);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/TX[\s\S]*check:calibration/);
+    expect(taskFiles(dir)).toHaveLength(1);
+  });
+
   // CU4. Harm: seeded tickets silently failing check:calibration with zero output.
   it('CU4: seedBacklog reports the missing-source_tier warning per ticket and still seeds', async () => {
     const dir = makeTmpDir('st254-cu4');
     makeRepoSkeleton(dir, {});
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { created, warnings } = await seedBacklog({
       repoRoot: dir, answers: { primary_use_cases: ['other'] },
     });
     expect(created.length).toBeGreaterThan(0);
     expect(warnings.map((w) => w.key).sort()).toEqual([...created].sort());
     expect(warnings[0].warning).toMatch(/source_tier/);
+    expect(warnings[0].warning).toContain(`tasks/${warnings[0].key}.json`);
+    // The user-visible stderr line (not just the return value) starts with the key.
+    expect(errSpy.mock.calls.map((c) => c.join(' ')).some((l) => l.startsWith(warnings[0].key) && /source_tier/.test(l))).toBe(true);
+    errSpy.mockRestore();
   });
 
   // CU5. Harm: board-created tickets can neither carry a tier nor tell the user one is missing.
@@ -93,6 +108,11 @@ describe('TASK-254 source_tier on every creation path', () => {
       expect(withTier.body.warnings).toEqual([]);
       expect(JSON.parse(readFileSync(join(dir, 'tasks', `${withTier.body.key}.json`), 'utf8')).source_tier).toBe('T2');
 
+      // TX is schema-valid but check:calibration rejects it: the response must say so.
+      const tx = await post({ source_tier: 'TX' });
+      expect(tx.status).toBe(201);
+      expect(tx.body.warnings.join(' ')).toMatch(/TX[\s\S]*check:calibration/);
+
       const without = await post({});
       expect(without.status).toBe(201);
       expect(without.body.warnings.join(' ')).toMatch(/source_tier/);
@@ -100,6 +120,8 @@ describe('TASK-254 source_tier on every creation path', () => {
       const html = await fetch(`${base}/`).then((r) => r.text());
       expect(html).toContain('id="nt-source-tier"');
       expect(html).toContain('data.warnings');
+      // Warning rendered via textContent in the neutral notice style, not the error box.
+      expect(html).toMatch(/ntError\.className = 'notice';\s*ntError\.textContent = data\.key/);
     } finally {
       await new Promise((r) => server.close(r));
     }

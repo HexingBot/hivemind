@@ -2318,13 +2318,20 @@ function checkDangerousSurfaceMention({ title, description }) {
 // (src/calibration.js validateTiers) mandates a top-level source_tier on every
 // non-done ticket, while the schema keeps it optional; without this warning a
 // ticket is born failing `npm run check:calibration`.
-function checkSourceTierMissing({ source_tier }) {
+function checkSourceTierMissing({ source_tier, key }) {
+  if (source_tier === 'TX') {
+    // TASK-254 M-1 — TX is schema-valid but check:calibration rejects it.
+    return [
+      `${key}: source_tier "TX" is schema-valid, but \`npm run check:calibration\` rejects TX-tier material `
+        + `(use T1/T2/T3/T4). Fix: edit "source_tier" in tasks/${key}.json. Advisory only: the ticket was created.`,
+    ];
+  }
   if (source_tier !== undefined && source_tier !== null && source_tier !== '') return [];
   return [
-    'This ticket has no source_tier. `npm run check:calibration` mandates a top-level source_tier '
-      + '(T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. '
-      + 'Set it with the `source_tier` field (MCP create_task / board form) or the `--source-tier` flag '
-      + '(bin/new-task.js). Advisory only: the ticket was created.',
+    `${key} has no source_tier. \`npm run check:calibration\` mandates a top-level source_tier `
+      + `(T1/T2/T3/T4) on every non-done ticket and will report a BLOCKER until it is set. `
+      + `For this ticket, add "source_tier" to tasks/${key}.json. For future tickets pass it at creation `
+      + `(MCP create_task source_tier / board form / bin/new-task.js --source-tier). Advisory only: the ticket was created.`,
   ];
 }
 
@@ -3220,7 +3227,7 @@ export async function createTask({
     // create_task's result without touching on-disk shape.
     const taskWarnings = [
       ...checkDangerousSurfaceMention({ title, description }),
-      ...checkSourceTierMissing({ source_tier }),
+      ...checkSourceTierMissing({ source_tier, key: nextKey }),
     ];
 
     return { key: nextKey, target: taskTarget, warnings: taskWarnings };

@@ -5,6 +5,11 @@
 // through to the injected prompter. Prompter is injectable so tests run
 // without a TTY — see tests/new-task-cli.spec.js for the contract.
 //
+// Flags: --title --description --ac (repeatable) --priority --label (repeatable)
+// --depends (repeatable) --tier <verification_tier>
+// --source-tier <T1|T2|T3|T4|TX>  epistemic tier required by `npm run check:calibration`
+//   (TX is schema-valid but check:calibration rejects it; a warning is printed).
+//
 // Interactive prompting delegates to runQuestionnaire (src/question-engine.js)
 // for shared validation + (future) resumability. The legacy prompter contract
 // `(text) => Promise<string>` is preserved by adapting at this boundary: the

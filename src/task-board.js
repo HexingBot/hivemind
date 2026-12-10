@@ -381,6 +381,12 @@ function buildHtml() {
     border-radius: 4px;
   }
 
+  #new-ticket-error.notice {
+    color: var(--text-muted);
+    background: #0d1620;
+    border-color: #1d3550;
+  }
+
   .modal-actions {
     display: flex;
     gap: 8px;
@@ -873,6 +879,7 @@ function buildHtml() {
   var ntSourceTier = document.getElementById('nt-source-tier');
   var ntError = document.getElementById('new-ticket-error');
   var ntSubmit = document.getElementById('nt-submit');
+  var ntCancel = document.getElementById('nt-cancel');
 
   function openNewTicketModal() {
     ntTitle.value = '';
@@ -882,6 +889,8 @@ function buildHtml() {
     ntSourceTier.value = '';
     ntError.style.display = 'none';
     ntError.textContent = '';
+    ntError.className = '';
+    ntCancel.textContent = 'Cancel';
     ntSubmit.disabled = false;
     overlay.classList.add('open');
     ntTitle.focus();
@@ -903,6 +912,7 @@ function buildHtml() {
   async function submitNewTicket() {
     var title = ntTitle.value.trim();
     if (!title) {
+      ntError.className = '';
       ntError.textContent = 'Title is required.';
       ntError.style.display = 'block';
       ntTitle.focus();
@@ -932,6 +942,7 @@ function buildHtml() {
       });
       var data = await res.json();
       if (!res.ok) {
+        ntError.className = '';
         ntError.textContent = data.error || ('Create failed (' + res.status + ')');
         ntError.style.display = 'block';
         ntSubmit.disabled = false;
@@ -942,13 +953,18 @@ function buildHtml() {
       // stays open until dismissed; the ticket WAS created.
       await fetchAndRender();
       if (data.warnings && data.warnings.length) {
+        // Neutral (non-error) notice; Submit stays disabled so the ticket is not
+        // created twice, and Cancel becomes Close.
+        ntError.className = 'notice';
         ntError.textContent = data.key + ' created. ' + data.warnings.join(' ');
         ntError.style.display = 'block';
         ntSubmit.disabled = true;
+        ntCancel.textContent = 'Close';
         return;
       }
       closeNewTicketModal();
     } catch (err) {
+      ntError.className = '';
       ntError.textContent = err.message || 'network error';
       ntError.style.display = 'block';
       ntSubmit.disabled = false;
