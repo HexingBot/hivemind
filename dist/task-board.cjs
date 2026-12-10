@@ -7883,15 +7883,78 @@ function describeDegradedWithoutSeparator(preview) {
 function describeDegradedEmptyJustification(preview) {
   return `FINDING-DEGRADED: "${preview}" (causa: justificaci\xF3n vac\xEDa \u2014 el separador no alcanza, hace falta texto visible despu\xE9s de \xE9l; el close guard ignora este marcador)`;
 }
-var ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
+var ATACADO_LINE_RE = /^[ \t]*(?:[-*•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
 var ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, "i");
+var ATACADO_BAD_PREFIX_RE = /^[ \t]*(?:\+|#{1,6}|\d+[.)])[ \t]+(?:[-*+•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:/im;
+var ATACADO_ITEM_ID_RE = /(?:^|[,;])\s*CU\s?(\d+)\s*\(/gi;
+var ATACADO_PLACEHOLDER = "\uFFFD";
+function foldNonAsciiAlnumToPlaceholder(text) {
+  let out = "";
+  for (const ch of text) {
+    out += ch.codePointAt(0) > 127 && /^[A-Za-z0-9]+$/.test(ch.normalize("NFKC")) ? ATACADO_PLACEHOLDER : ch;
+  }
+  return out;
+}
+var blankKeepingBreaks = (m) => m.replace(/[^\n\r\u2028\u2029]/g, " ");
+var INDENT_CODE_RE = /^(?: {4}| {1,3}\t|\t)/;
+var LIST_ITEM_RE = /^ {0,3}(?:[-*+•]|\d+[.)])(?:[ \t]|$)/;
+function blankNonLiveAtacadoBlocks(text) {
+  const src = text.replace(/<!--[\s\S]*?-->/g, blankKeepingBreaks);
+  const parts = src.split(/(\r\n|[\n\r\u2028\u2029])/);
+  const lines = [];
+  for (let i = 0; i < parts.length; i += 2) lines.push(parts[i]);
+  const blank = new Array(lines.length).fill(false);
+  let prevBlank = true;
+  let inList = false;
+  let inCode = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^ {0,3}~{3,}/.test(line)) {
+      const open = /^ {0,3}(~{3,})/.exec(line)[1].length;
+      let close = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        const c = /^ {0,3}(~{3,})[ \t]*$/.exec(lines[j]);
+        if (c && c[1].length >= open) {
+          close = j;
+          break;
+        }
+      }
+      if (close !== -1) {
+        for (let j = i; j <= close; j++) blank[j] = true;
+        i = close;
+        prevBlank = false;
+        inCode = false;
+        continue;
+      }
+    }
+    if (line.trim() === "") {
+      prevBlank = true;
+      continue;
+    }
+    if (INDENT_CODE_RE.test(line) && (inCode || prevBlank && !inList)) {
+      blank[i] = true;
+      inCode = true;
+      prevBlank = false;
+      continue;
+    }
+    inCode = false;
+    inList = LIST_ITEM_RE.test(line) ? true : INDENT_CODE_RE.test(line) ? inList : false;
+    prevBlank = false;
+  }
+  let out = "";
+  for (let i = 0; i < parts.length; i++) {
+    out += i % 2 === 0 && blank[i / 2] ? parts[i].replace(/[^\r]/g, " ") : parts[i];
+  }
+  return out;
+}
 var ATACADO_NOTHING_RE = /^[\s(]*(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
 var ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
 var ATACADO_ITEM = String.raw`CU\s?\d+\s*\([^()]*\S[^()]*\)`;
 var ATACADO_VALUE_RE = new RegExp(String.raw`^${ATACADO_ITEM}(?:\s*[,;]\s*${ATACADO_ITEM})*\s*\.?$`, "i");
 function checkAtacadoLine(text) {
-  const norm = String(text || "").normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, "");
-  const live = blankQuotedAndFencedSpans(norm);
+  const norm = foldNonAsciiAlnumToPlaceholder(String(text || "")).normalize("NFKC").replace(IGNORABLE_OR_BLANK_RE, "");
+  const live = blankQuotedAndFencedSpans(blankNonLiveAtacadoBlocks(norm));
+  if (ATACADO_BAD_PREFIX_RE.test(live)) return { ok: false, reason: "shape" };
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
     found++;
@@ -7903,6 +7966,7 @@ function checkAtacadoLine(text) {
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: "nothing" };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: "no-case" };
     if (!ATACADO_VALUE_RE.test(value)) return { ok: false, reason: "shape" };
+    for (const idm of value.matchAll(ATACADO_ITEM_ID_RE)) if (Number(idm[1]) === 0) return { ok: false, reason: "no-case" };
   }
   return found === 0 ? { ok: false, reason: "missing" } : { ok: true };
 }

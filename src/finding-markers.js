@@ -432,11 +432,76 @@ export function describeDegradedEmptyJustification(preview) {
 // share this ONE definition. Form: `Atacado: CU1 (principal, fallo), CU3 (...)` (`Attacked:` is the
 // accepted English label), at the start of a line (an optional list bullet / bold marker before it is
 // tolerated). The value must be a list of `CU<n> (text)` items (see ATACADO_VALUE_RE); the sentinel list only picks
-// the clearer 'nothing' error message. `### Atacado:` / `1. Atacado:` prefixes and a list on the FOLLOWING lines are
-// NOT recognised (L-2): write the line as `Atacado: CU1 (...), CU2 (...)`.
+// the clearer 'nothing' error message. A list on the FOLLOWING lines is NOT recognised (L-2): write the line as
+// `Atacado: CU1 (...), CU2 (...)`.
 // Quoted, backticked and fenced mentions do not count (same blanking as the finding markers).
-const ATACADO_LINE_RE = /^[ \t]*(?:[-*>•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
+// TASK-243 (D1-D4): for THIS line only, text a reader takes as non-live is also a mention and is ignored entirely (D2): a
+// blockquote line (`>` is no longer a tolerated bullet), a CommonMark indented code block (4+ spaces or a tab after a
+// blank line or at the start, not a list continuation), a `~~~` fence and a `<!-- -->` comment (an unclosed one is NOT
+// blanked: fail-closed). A line carrying the label behind a `+`, `###` or `1.` prefix is a shape error (D3).
+// TASK-244 (D5): the case id must be ASCII CU + [0-9] in the ORIGINAL text (NFKC would fold CU¹, CU①, ＣＵ１ into CU1) and
+// non-zero; NFKC stays for the rest (it catches the fullwidth colon in `Atacado： ninguno`).
+const ATACADO_LINE_RE = /^[ \t]*(?:[-*•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?(.*)$/gim;
 const ATACADO_ORIG_RE = new RegExp(ATACADO_LINE_RE.source, 'i'); // single-line, anchored, applied to the ORIGINAL line
+const ATACADO_BAD_PREFIX_RE = /^[ \t]*(?:\+|#{1,6}|\d+[.)])[ \t]+(?:[-*+•]+[ \t]*)*(?:\*\*|__)?(?:atacad[oa]s?|attacked)(?:\*\*|__)?[ \t]*:/im;
+const ATACADO_ITEM_ID_RE = /(?:^|[,;])\s*CU\s?(\d+)\s*\(/gi;
+const ATACADO_PLACEHOLDER = '�';
+
+// D5: a non-ASCII char that NFKC folds into plain ASCII letters/digits (¹ ① １ Ｃ ₁ 𝟏 Ⅽ) must not become a valid CU id.
+function foldNonAsciiAlnumToPlaceholder(text) {
+  let out = '';
+  for (const ch of text) {
+    out += ch.codePointAt(0) > 127 && /^[A-Za-z0-9]+$/.test(ch.normalize('NFKC')) ? ATACADO_PLACEHOLDER : ch;
+  }
+  return out;
+}
+
+const blankKeepingBreaks = (m) => m.replace(/[^\n\r\u2028\u2029]/g, ' ');
+const INDENT_CODE_RE = /^(?: {4}| {1,3}\t|\t)/;
+const LIST_ITEM_RE = /^ {0,3}(?:[-*+•]|\d+[.)])(?:[ \t]|$)/;
+
+// D1-D4: blank (same length, line breaks kept) what a reader takes as quoted/non-live. Used for the Atacado line only.
+function blankNonLiveAtacadoBlocks(text) {
+  // <!-- ... --> comments (an unclosed opener never matches, so it stays live: fail-closed)
+  const src = text.replace(/<!--[\s\S]*?-->/g, blankKeepingBreaks);
+  const parts = src.split(/(\r\n|[\n\r\u2028\u2029])/); // even = line, odd = separator
+  const lines = [];
+  for (let i = 0; i < parts.length; i += 2) lines.push(parts[i]);
+  const blank = new Array(lines.length).fill(false);
+  let prevBlank = true; // start of text counts as after a blank line
+  let inList = false;
+  let inCode = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^ {0,3}~{3,}/.test(line)) {
+      const open = /^ {0,3}(~{3,})/.exec(line)[1].length;
+      let close = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        const c = /^ {0,3}(~{3,})[ \t]*$/.exec(lines[j]);
+        if (c && c[1].length >= open) { close = j; break; }
+      }
+      if (close !== -1) {
+        for (let j = i; j <= close; j++) blank[j] = true;
+        i = close; prevBlank = false; inCode = false;
+        continue;
+      }
+    }
+    if (line.trim() === '') { prevBlank = true; continue; } // a blank line inside a code block does not end it
+    if (INDENT_CODE_RE.test(line) && (inCode || (prevBlank && !inList))) {
+      blank[i] = true; inCode = true; prevBlank = false;
+      continue;
+    }
+    inCode = false;
+    inList = LIST_ITEM_RE.test(line) ? true : (INDENT_CODE_RE.test(line) ? inList : false);
+    prevBlank = false;
+  }
+  let out = '';
+  for (let i = 0; i < parts.length; i++) {
+    out += i % 2 === 0 && blank[i / 2] ? parts[i].replace(/[^\r]/g, ' ') : parts[i];
+  }
+  return out;
+}
+
 const ATACADO_NOTHING_RE = /^[\s(]*(?:ningun[oa]s?|none|nada|nothing|n\/a|-+)(?![\p{L}\p{N}])/iu;
 const ATACADO_CASE_RE = /\bCU\s?\d+\b/i;
 // R-1 (review of TASK-242): the field is FIXED-FORM BY SHAPE, not by negation detection. The whole trimmed value
@@ -455,8 +520,9 @@ export function checkAtacadoLine(text) {
   // WG-03/WG-04: blanking (quotes/backticks/fences) decides only WHETHER a line is a live Atacado line (a line inside
   // a quote/fence/backtick span is a mention); the SHAPE test runs on the ORIGINAL value, so quotes/backticks inside
   // the parens are allowed content and anything outside the `CU<n> (...)` items (a trailing "quoted admission") is rejected.
-  const norm = String(text || '').normalize('NFKC').replace(IGNORABLE_OR_BLANK_RE, '');
-  const live = blankQuotedAndFencedSpans(norm); // same length as norm
+  const norm = foldNonAsciiAlnumToPlaceholder(String(text || '')).normalize('NFKC').replace(IGNORABLE_OR_BLANK_RE, '');
+  const live = blankQuotedAndFencedSpans(blankNonLiveAtacadoBlocks(norm)); // same length as norm
+  if (ATACADO_BAD_PREFIX_RE.test(live)) return { ok: false, reason: 'shape' };
   let found = 0;
   for (const m of live.matchAll(ATACADO_LINE_RE)) {
     found++;
@@ -471,6 +537,7 @@ export function checkAtacadoLine(text) {
     if (ATACADO_NOTHING_RE.test(value)) return { ok: false, reason: 'nothing' };
     if (!ATACADO_CASE_RE.test(value)) return { ok: false, reason: 'no-case' };
     if (!ATACADO_VALUE_RE.test(value)) return { ok: false, reason: 'shape' };
+    for (const idm of value.matchAll(ATACADO_ITEM_ID_RE)) if (Number(idm[1]) === 0) return { ok: false, reason: 'no-case' };
   }
   return found === 0 ? { ok: false, reason: 'missing' } : { ok: true };
 }
