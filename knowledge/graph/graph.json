@@ -1736,6 +1736,12 @@
       "label": "Paridad: project-context.md exento del unico mecanismo de coherencia, y los pares no lockeados"
     },
     {
+      "id": "task-238",
+      "type": "task",
+      "ref": "tasks/TASK-238.json",
+      "label": "FINDING_HIGH_RE convierte prosa en un id de hallazgo basura y deja el ticket incerrable"
+    },
+    {
       "id": "task-239",
       "type": "task",
       "ref": "tasks/TASK-239.json",
