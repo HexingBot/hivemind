@@ -9220,6 +9220,7 @@ function parseStackValue(raw) {
 var import_node_fs8 = require("node:fs");
 var import_promises2 = require("node:fs/promises");
 var import_node_path6 = require("node:path");
+var DEFAULT_WARGAME_ENGINE = "wrecker";
 async function readWargameEngine({ repoRoot }) {
   if (!(0, import_node_fs8.existsSync)((0, import_node_path6.join)(repoRoot, "PROJECT.md"))) return { status: "no-project-md" };
   const lines = (await (0, import_promises2.readFile)((0, import_node_path6.join)(repoRoot, "PROJECT.md"), "utf8")).split(/\r?\n/);
@@ -9232,7 +9233,7 @@ async function readWargameEngine({ repoRoot }) {
   if (vals.length > 1 && new Set(vals).size > 1) return { status: "invalid", raw: "duplicate wargame_engine lines disagree" };
   const { frontmatter } = await readProjectMd({ repoRoot });
   const raw = frontmatter.wargame_engine;
-  if (raw === void 0 || raw === null || raw === "") return { status: "unset" };
+  if (raw === void 0 || raw === null) return { status: "default", engine: DEFAULT_WARGAME_ENGINE };
   const unquoted = String(raw).trim().replace(/^(["'])(.*)\1$/, "$2");
   const engine = normalizeWargameEngine(unquoted);
   if (engine === null) return { status: "invalid", raw: String(raw) };
@@ -9452,7 +9453,7 @@ function idsOfFinding(f) {
 var FROM_SKILL = /* @__PURE__ */ new WeakMap();
 function fromSkill(out) {
   if (out.error === "WRECKER_NOT_CONNECTED") {
-    throw new Error("Wrecker is chosen but not connected (WRECKER_NOT_CONNECTED): nothing was attacked - follow the CU5 procedure (fix the connection and retry, or use the default engine THIS ONCE)");
+    throw new Error("Wrecker is chosen but not connected (WRECKER_NOT_CONNECTED): nothing was attacked - follow the CU5 procedure (fix the connection and retry, or use the hivemind engine THIS ONCE, only if the human chooses it)");
   }
   if (out.error) throw new Error(`/wrecker:wargame returned error ${tok(out.error)}: nothing was attacked`);
   if (!Array.isArray(out.specs)) throw new Error('buildWreckerRecord: /wrecker:wargame output has no "specs" array');
@@ -12459,15 +12460,17 @@ async function runWizardAndWriteProjectMd({
       return { aborted: true };
     }
     if (answers.wargame_engine === void 0) {
+      const prevEng = await readWargameEngine({ repoRoot });
+      const fallback = prevEng.status === "set" ? `keep ${prevEng.engine}` : "wrecker, the default";
       const raw = await prompter({
-        prompt: "Wargaming engine: Wrecker or default (hivemind)? [wrecker/hivemind, Enter to skip]",
+        prompt: `Wargaming engine: wrecker or hivemind? [Enter = ${fallback}]`,
         type: "string"
       });
       const engine = normalizeWargameEngine(raw);
       if (engine !== null) {
         answers = { ...answers, wargame_engine: engine };
       } else if (typeof raw === "string" && raw.trim() !== "") {
-        console.warn(`wargame_engine: "${raw.trim()}" is not wrecker|hivemind \u2014 not saved; you will be asked again at the first wargaming step.`);
+        console.warn(`wargame_engine: "${raw.trim()}" is not a valid engine; ${fallback.startsWith("keep ") ? fallback.replace("keep ", "keeping ") : "using " + fallback}.`);
       }
     }
   } else {
@@ -12478,6 +12481,13 @@ async function runWizardAndWriteProjectMd({
     if (scopeOverlapConflicts.length > 0) {
       console.warn(buildScopeOverlapWarning(answers, scopeOverlapConflicts));
     }
+  }
+  if (answers.wargame_engine === void 0 || answers.wargame_engine === null || answers.wargame_engine === "") {
+    const prev = await readWargameEngine({ repoRoot });
+    if (prev.status === "invalid") {
+      console.warn(`wargame_engine: existing value "${prev.raw}" is invalid; writing wrecker (the default).`);
+    }
+    answers = { ...answers, wargame_engine: prev.status === "set" ? prev.engine : "wrecker" };
   }
   answers = applyProjectMdContributions(activePacks, answers);
   await writeProjectMd({ repoRoot, answers, now });
