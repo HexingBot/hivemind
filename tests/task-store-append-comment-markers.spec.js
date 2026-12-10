@@ -220,6 +220,8 @@ describe('TASK-250 — appendComment judges finding markers at write time', () =
       '[FINDING-HIGH\u205A A-1] x', '[FINDING-HIGH\u02F8 A-1] x', '[F\u04C0NDING-HIGH: A-1] x', '[FINDING-HIGH A-1] x', '[FINDING-RESOLVED A-1]', '[**FINDING-HIGH**: A-1] x',
       '[FINDING-HIGH: **H1** bug sin cerrar', "[FINDING-HIGH: 'H1' bug sin cerrar", '[FINDING-HIGH: <H1> bug sin cerrar', '[FINDING-HIGH: {H1} bug sin cerrar', '[FINDING-HIGH: -H1 bug sin cerrar',
       '[FINDING-HIGH: H1* bug sin cerrar', '[FINDING-HIGH: H1} bug sin cerrar', '[FINDING-HIGH: H1\u2010x bug sin cerrar', '[FINDING-HIGH: ABC\u2015texto sin cerrar',
+      // r3: a glued dash or letters between the keyword and the colon were accepted and ignored
+      '[FINDING-HIGH-: X1]', '[FINDING-HIGH\u2010: X1]', '[FINDING-HIGH\u2212: X1]', '[FINDING-RESOLVED\u2212: X1]', '[FINDING-DEGRADED\u2212: X1 \u2014 razon]', '[FINDING-HIGHx: X1]',
     ];
     for (const b of bad) {
       const err = await rejected(makeRepo('t257-cu1'), b);

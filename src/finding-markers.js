@@ -440,7 +440,7 @@ const CONFUSABLE_LETTERS = {
   Ӏ: 'I', ӏ: 'l', Ѵ: 'V', ѵ: 'v', Ϝ: 'F', ı: 'i', ɡ: 'g',
   '∶': ':', '꞉': ':', 'ː': ':', '։': ':', '׃': ':', '⁚': ':', '˸': ':', 'ɴ': 'n', 'ʜ': 'h', 'ɢ': 'g', 'ᴅ': 'd', 'ɪ': 'i',
 };
-const LOOSE_HEADER_RE = /\[[\s*_~]*FINDING[\s_-]*(HIGH|RESOLVED|DEGRADED)(?![A-Za-z])(?:[\s*_~]*:|[*_~]*\s+(?=[^\s\]]))/gi;
+const LOOSE_HEADER_RE = /\[[\s*_~]*FINDING[\s_-]*(HIGH|RESOLVED|DEGRADED)[A-Za-z_-]*(?:[\s*_~]*:|[*_~]*\s+(?=[^\s\]]))/gi;
 // (a bare `[FINDING-HIGH]` / `[FINDING-RESOLVED]` with no id names the marker in prose: it is NOT judged — real board comments do that)
 const STRICT_HEADER_RE = /^\[FINDING-(?:HIGH|RESOLVED|DEGRADED):/i;
 const LOOKALIKE_PREVIEW_LEN = 40;
