@@ -1850,6 +1850,12 @@
       "label": "audit-reviewer-verdict: el modo texto muestra \"registro presente pero vacío\" solo como un número; registros sin captured_at y corte en borde de línea"
     },
     {
+      "id": "task-257",
+      "type": "task",
+      "ref": "tasks/TASK-257.json",
+      "label": "Finding markers: look-alike markers and stray quotes silently accepted then ignored (TASK-250 wargaming MEDIUM/LOW)"
+    },
+    {
       "id": "task-258",
       "type": "task",
       "ref": "tasks/TASK-258.json",
@@ -1872,6 +1878,12 @@
       "type": "task",
       "ref": "tasks/TASK-261.json",
       "label": "Specs de symlink de TASK-236 fallan con EPERM en Windows sin privilegio de symlink (8 tests e2e)"
+    },
+    {
+      "id": "task-262",
+      "type": "task",
+      "ref": "tasks/TASK-262.json",
+      "label": "Bajo contención, appendComment concurrente falla con EPERM en vez del error tipado E_TASK_MUTATION_LOCK_TIMEOUT (Windows)"
     }
   ],
   "edges": [

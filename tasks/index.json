@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T15:16:27.227Z",
+  "generated_at": "2026-12-10T15:22:19.328Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1510,7 +1510,7 @@
     {
       "key": "TASK-257",
       "title": "Finding markers: look-alike markers and stray quotes silently accepted then ignored (TASK-250 wargaming MEDIUM/LOW)",
-      "status": "in_review",
+      "status": "done",
       "priority": "medium"
     },
     {
@@ -1540,7 +1540,7 @@
     {
       "key": "TASK-262",
       "title": "Bajo contención, appendComment concurrente falla con EPERM en vez del error tipado E_TASK_MUTATION_LOCK_TIMEOUT (Windows)",
-      "status": "in_review",
+      "status": "done",
       "priority": "medium"
     }
   ]
