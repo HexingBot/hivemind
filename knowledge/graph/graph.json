@@ -1682,6 +1682,12 @@
       "label": "El costo de la suite e2e crece con los tickets y la politica de retiro no lo alcanza"
     },
     {
+      "id": "task-228",
+      "type": "task",
+      "ref": "tasks/TASK-228.json",
+      "label": "Atribuir el registro del hook al ticket en el momento del spawn, no leyendo active_task al final"
+    },
+    {
       "id": "task-229",
       "type": "task",
       "ref": "tasks/TASK-229.json",
@@ -1802,10 +1808,22 @@
       "label": "check:calibration: una forma de ruta no canónica (mayúsculas, ./, //, .JSON) saltea el mandato de source_tier"
     },
     {
+      "id": "task-254",
+      "type": "task",
+      "ref": "tasks/TASK-254.json",
+      "label": "Tickets nacen sin source_tier por el CLI new-task, el backlog seeder y el board, sin forma de fijarlo o sin aviso"
+    },
+    {
       "id": "task-255",
       "type": "task",
       "ref": "tasks/TASK-255.json",
       "label": "audit-close-verification da verified cuando el último [WARGAMING] admite no haber atacado nada pero el bloque 3 del cierre trae una línea Atacado válida"
+    },
+    {
+      "id": "task-256",
+      "type": "task",
+      "ref": "tasks/TASK-256.json",
+      "label": "audit-reviewer-verdict: el modo texto muestra \"registro presente pero vacío\" solo como un número; registros sin captured_at y corte en borde de línea"
     },
     {
       "id": "task-258",

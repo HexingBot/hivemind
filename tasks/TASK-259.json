@@ -34,10 +34,15 @@
       "author": "reviewer",
       "at": "2026-12-10T04:46:21.197Z",
       "body": "Review of a1acb1a+d8a8a56 (c169c82..worktree-agent-a5eb90ac664770563). Verdict: BLOCK (two HIGH, small fixes).\nChecks: test:since 6/6 (blind to init via computed import); npm test 1436 passed / 3 known failures; 39 init/PROJECT.md/pack e2e run directly, all green except init-pack-hook (R-1); dist equals a clean build after stripping the worktree node_modules prefix; SKILL.md copies identical.\n[FINDING-HIGH: R-1] bin/init.js now always writes wargame_engine, breaking the exact-frontmatter-shape lock at tests/e2e/init-pack-hook.spec.js:175 (green on c169c82, red on the branch); lock not updated.\n[FINDING-HIGH: R-2] CU5 docs (CLAUDE.md:74,79; both orchestrator-routing SKILL.md:337,344) still call hivemind \"the default engine\", including the prescribed WARGAMING record text \"engine: hivemind (default)\"; contradicts the wrecker-is-default rule in the same paragraphs.\nMEDIUM: M-1 doc-lock spec not red-green planted; M-2 an invalid intake answer prints \"not saved\" then persists wargame_engine: wrecker as set; M-3 doc-lock does not cover the /mcp step, \"only if the human chooses it\", or stale default wording.\nLOW: L-1 stale comment bin/init.js:790-792 and stale test name; L-2 no lock for non-interactive CU4 path; L-3 \"wargame_engine:\" empty reads default while \"\" reads invalid; L-4 --force re-init rewrites an explicit hivemind to wrecker; L-5 weak harm line at wargame-engine.spec.js:48; L-6 doc-lock only in e2e tier."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:55:44.404Z",
+      "body": "Re-review of fix round 516f922 (range d8a8a56..worktree-agent-a5eb90ac664770563): REQUEST-CHANGES, no HIGH.\n[FINDING-RESOLVED: R-1] tests/e2e/init-pack-hook.spec.js:176 now includes wargame_engine; spec green.\n[FINDING-RESOLVED: R-2] CLAUDE.md and both orchestrator-routing SKILL.md copies now say wrecker is the default; the CU5 fallback reads \"hivemind engine THIS ONCE (only if the human chooses it)\".\nM-1, M-2, M-3, L-1, L-3, L-4 fixed. MEDIUM M-4: src/wargame-wrecker.js:99 WRECKER_NOT_CONNECTED message still says \"use the default engine THIS ONCE\" — the default is now wrecker; must say the hivemind engine. LOW: L-7 (bin/init.js:795/803 wording on --force over hivemind), L-8 (--force over invalid value overwrites silently), L-9, L-2, L-5, L-6.\nVerification: test:since d8a8a56 12/12 pass; npm test 1436 pass, 3 known failures (graph-freshness, mirror-pairs-discovery, plugin-scaffold); 39 init e2e files 405 pass."
     }
   ],
   "created_at": "2026-12-10T04:37:58.314Z",
-  "updated_at": "2026-12-10T04:46:21.197Z",
+  "updated_at": "2026-12-10T04:55:44.404Z",
   "jira_key": null,
   "verification_tier": "tests-after",
   "requires_uat": true,

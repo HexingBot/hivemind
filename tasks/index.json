@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T04:53:09.171Z",
+  "generated_at": "2026-12-10T04:58:33.964Z",
   "tasks": [
     {
       "key": "TASK-001",
@@ -1330,13 +1330,13 @@
     {
       "key": "TASK-227",
       "title": "El costo de la suite e2e sigue creciendo 1:1 con los tickets y la politica de retiro no puede alcanzarlo",
-      "status": "todo",
+      "status": "in_progress",
       "priority": "medium"
     },
     {
       "key": "TASK-228",
       "title": "Atribuir el registro del hook al ticket en el momento del spawn, no leyendo active_task al final",
-      "status": "in_review",
+      "status": "done",
       "priority": "medium"
     },
     {
@@ -1492,7 +1492,7 @@
     {
       "key": "TASK-254",
       "title": "Tickets nacen sin source_tier por el CLI new-task, el backlog seeder y el board, sin forma de fijarlo o sin aviso",
-      "status": "in_review",
+      "status": "done",
       "priority": "low"
     },
     {
@@ -1504,7 +1504,7 @@
     {
       "key": "TASK-256",
       "title": "audit-reviewer-verdict: el modo texto muestra \"registro presente pero vacío\" solo como un número; registros sin captured_at y corte en borde de línea",
-      "status": "in_review",
+      "status": "done",
       "priority": "low"
     },
     {

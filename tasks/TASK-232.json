@@ -34,10 +34,15 @@
       "author": "orchestrator",
       "at": "2026-12-10T04:20:31.421Z",
       "body": "CASOS DE USO APROBADOS por el Orchestrator el 2026-12-09 por delegación explícita del humano (\"you approve all test cases, and we base on wrecker results without me checking until all tasks are done\").\nCU1: el intake de un proyecto guarda en PROJECT.md el bloque de caminos esperados del pedido: el principal y los alternativos y de fallo.\nCU2: una segunda sesión lee esos caminos de PROJECT.md sin volver a preguntarlos.\nCU3: un PROJECT.md previo sin el campo sigue siendo válido; correr el intake sobre un proyecto existente no lo cambia.\nCU4: la lista de primary_use_cases y la backlog sembrada no cambian.\nCU5: si la persona salta el bloque, el intake guarda que se saltó, lo dice, y no inventa caminos.\nCU6: commands/init-project.md y la plantilla del pedido describen solo lo que el intake realmente guarda.\nTier: tests-after. requires_uat: true."
+    },
+    {
+      "author": "reviewer",
+      "at": "2026-12-10T04:55:58.882Z",
+      "body": "Review of commit 1c5ecdd (base c169c82): REQUEST-CHANGES.\n[FINDING-HIGH: TASK232-R1] The interactive wizard (node bin/init.js) neither asks block 4 nor records skipped, so CU1/CU5 fail on that path; docs/PLANTILLA-PEDIDO.md claims otherwise; the new buildDefinitionSummary branch (bin/init.js:626-640) is unreachable dead code.\nMEDIUM: M-1 a Stack bullet named expected_paths overrides real data (src/project-md.js:707-719); M-2 multi-line alternative/failure paths truncated on read; M-3 schema change (state/PROJECT.schema.json:82-85) has no lock; M-4 CU4 test cannot fail for the reason it names.\nLOW: L-1 readExpectedPaths not reachable in consumer project; L-2 hand-edited edge cases; L-3 CU3 test uses repo PROJECT.md as fixture; L-4 weak CU6 doc-lock; L-5 --force drops persisted expected paths.\nVerification: npm test 3 known failures only; test:since c169c82 7 files/103 tests green; 26 init e2e specs 272 pass."
     }
   ],
   "created_at": "2026-09-16T17:02:41.661Z",
-  "updated_at": "2026-12-10T04:49:26.555Z",
+  "updated_at": "2026-12-10T04:55:58.882Z",
   "jira_key": null,
   "source_tier": "T1",
   "verification_tier": "tests-after",
