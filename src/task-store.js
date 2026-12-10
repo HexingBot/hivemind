@@ -1703,6 +1703,20 @@ export function hasValidWargamingComment(task, { legacyWargaming = false } = {})
 }
 
 /**
+ * TASK-255 — the audit-side twin of assertLatestWargamingCommentValid (which stays untouched): returns the problem text
+ * when the LATEST `[WARGAMING]` comment exists but is invalid (same Atacado rule as the close guard; the pre-TASK-242
+ * case-word + path-word rule when `legacyWargaming`), else null. No marker at all is null, as in the guard.
+ */
+export function latestWargamingCommentProblem(task, { legacyWargaming = false } = {}) {
+  const marked = wargamingComments(task);
+  if (marked.length === 0) return null;
+  const text = wargamingMarkerCapture(String(marked[marked.length - 1].body || ''));
+  if (legacyWargaming) return legacyWargamingOk(text) ? null : 'most recent "[WARGAMING]" comment fails the legacy case+path rule';
+  const atacado = checkAtacadoLine(text);
+  return atacado.ok ? null : `most recent "[WARGAMING]" comment ${ATACADO_REASON_TEXT[atacado.reason]}`;
+}
+
+/**
  * TASK-242 WG-01 — throws WargamingRecordError when the LATEST `[WARGAMING]` comment exists but is invalid. Used by both
  * close paths (transitionStatus via checkWargamingRecord, and closeTask): an invalid latest record is never skipped in
  * favour of a valid block 3. No marker at all is NOT an error here (closeTask may still close on a valid block 3).

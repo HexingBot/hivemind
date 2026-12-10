@@ -52,7 +52,7 @@
 // upgraded to 'verified' by trusting unverified data (the same empty-result
 // discipline, TASK-192, this whole module already applies everywhere else).
 
-import { findDeliveryBodyProblems, hasValidWargamingComment, ATACADO_REQUIRED_FROM } from './task-store.js';
+import { findDeliveryBodyProblems, hasValidWargamingComment, latestWargamingCommentProblem, ATACADO_REQUIRED_FROM } from './task-store.js';
 import { verifyCommitExistence, COMMIT_STATE } from './commit-existence.js';
 
 export const CLOSE_VERIFICATION_STATUS = {
@@ -145,6 +145,16 @@ export function auditCloseVerification(task, { repoRoot = null, commitVerifier =
   // rule in force when it closed (case word + path word); only closes from ATACADO_REQUIRED_FROM on need the line.
   // An unparseable/missing timestamp is NOT treated as legacy (the stricter rule applies).
   const legacyWargaming = isLegacyClose(last ? last.at : undefined, task.closed_at);
+  // TASK-255 — same verdict as the close guard (assertLatestWargamingCommentValid, TASK-242 WG-01): an invalid LATEST
+  // [WARGAMING] comment is never rescued by a valid block 3 of the closing body.
+  const wargamingProblem = latestWargamingCommentProblem(task, { legacyWargaming });
+  if (wargamingProblem) {
+    return {
+      status: CLOSE_VERIFICATION_STATUS.NOT_VERIFIED,
+      reason: 'delivery-body-incomplete',
+      message: `${key}'s ${wargamingProblem} — a valid block 3 in the closing body does not override it (TASK-242 WG-01).`,
+    };
+  }
   const problems = findDeliveryBodyProblems(last ? last.body : '', {
     wargamingSatisfiedByComment: hasValidWargamingComment(task, { legacyWargaming }),
     legacyWargaming,
