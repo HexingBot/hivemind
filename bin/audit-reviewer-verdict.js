@@ -129,6 +129,14 @@ export function formatReport(report) {
   lines.push(`unverifiable: ${report.unverifiable.count}`);
   lines.push(`not_corroborated: ${report.not_corroborated.count}`);
 
+  // TASK-256 CU1: a record present but empty is its own bucket (reason
+  // record-present-but-empty), listed by key apart from no-record tickets.
+  for (const t of report.unverifiable.tickets) {
+    if (t.reason === 'record-present-but-empty') {
+      lines.push(`  record-present-but-empty ${t.key}: ${t.message}`);
+    }
+  }
+
   if (report.not_corroborated.count > 0) {
     for (const t of report.not_corroborated.tickets) {
       lines.push(`  ${t.key}: ${t.reason} — ${t.message}`);

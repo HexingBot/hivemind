@@ -358,9 +358,42 @@ describe('buildSubagentRecord — hand-off recovery (TASK-241)', () => {
     const head = transcript([last, ...lines.slice(0, 9 * 1024)]);
     try {
       // proves the cap is real: a handback only in the unread head is not seen.
-      expect(buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: head.p }).handoff_unrecoverable_reason).toBe('no-handback-tool-use');
+      expect(buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: head.p }).handoff_unrecoverable_reason).toBe('handoff-outside-read-window');
       expect(buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: t.p })).toMatchObject({ handoff_message: 'TAIL-OK', handoff_origin: 'SubagentHandback' });
     } finally { rmSync(t.d, { recursive: true, force: true }); rmSync(head.d, { recursive: true, force: true }); }
+  });
+
+  // Harm (TASK-256 CU3): dropping a complete first line when the 8 MiB cut lands exactly on a line boundary loses the real hand-off, so the audit would call a recoverable record "empty".
+  it('TASK-256 CU3: a cut exactly on a line boundary keeps the first line; a cut mid-line discards it', () => {
+    const CAP = 8 * 1024 * 1024;
+    const H = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'SubagentHandback', input: { message: 'BOUNDARY-OK' } }] } });
+    const pad = 'x'.repeat(CAP - H.length - 1 - 1) + '\n'; // H + '\n' + pad === CAP bytes
+    const mk = (prefix) => {
+      const d = mkdtempSync(join(tmpdir(), 'subagent-log-cut-'));
+      const p = join(d, 'agent-x.jsonl');
+      writeFileSync(p, `${prefix}${H}\n${pad}`, 'utf8');
+      return { p, d };
+    };
+    const onBoundary = mk('prefix-line\n');
+    const midLine = mk('Q');
+    try {
+      expect(buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: onBoundary.p })).toMatchObject({ handoff_message: 'BOUNDARY-OK' });
+      expect(buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: midLine.p }).handoff_unrecoverable_reason).toBe('handoff-outside-read-window');
+    } finally { rmSync(onBoundary.d, { recursive: true, force: true }); rmSync(midLine.d, { recursive: true, force: true }); }
+  });
+
+  // Harm (TASK-256 CU4): one generic reason for four different failures sends the human debugging the wrong thing (a missing file vs an oversized line).
+  it('TASK-256 CU4: unreadable transcripts give distinct reasons (empty, directory, line over cap)', () => {
+    const d = mkdtempSync(join(tmpdir(), 'subagent-log-reasons-'));
+    try {
+      const empty = join(d, 'empty.jsonl'); writeFileSync(empty, '');
+      const dir = join(d, 'adir'); mkdirSync(dir);
+      const huge = join(d, 'huge.jsonl'); writeFileSync(huge, 'x'.repeat(9 * 1024 * 1024));
+      const why = (p) => buildSubagentRecord({ agent_type: 'developer', agent_transcript_path: p }).handoff_unrecoverable_reason;
+      expect(why(empty)).toBe('transcript-empty');
+      expect(why(dir)).toBe('transcript-is-directory');
+      expect(why(huge)).toBe('transcript-line-exceeds-cap');
+    } finally { rmSync(d, { recursive: true, force: true }); }
   });
 
   // Harm: a human chat message counted as a subagent result would skew every audit of "what subagents returned" (CU4).

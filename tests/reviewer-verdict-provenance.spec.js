@@ -395,7 +395,10 @@ describe('FIX ROUND — the matching record compared is the one with the latest 
     expect(result.status).toBe(PROVENANCE_STATUS.CORROBORATED);
   });
 
-  it('a matching record with no parseable captured_at never silently outranks one that has a real timestamp, even when it sits last in array order', () => {
+  // TASK-256 CU2 supersedes the old decision (timestamp-less record ranks oldest and an earlier one decides):
+  // the ticket is now unverifiable. Harm: a stale earlier PASS corroborating a comment while the real latest
+  // (timestamp-less) record said BLOCK would hide a fabricated verdict.
+  it('TASK-256 CU2: a record with no valid captured_at lets no earlier record decide — unverifiable, never corroborated', () => {
     const task = {
       key: 'TASK-931',
       comments: [{ author: 'reviewer', at: '2026-06-02T00:00:00Z', body: '## Verdict\nPASS' }],
@@ -404,14 +407,13 @@ describe('FIX ROUND — the matching record compared is the one with the latest 
       exists: true,
       records: [
         { agent_type: 'reviewer', ticket: 'TASK-931', captured_at: '2026-06-01T00:00:00Z', last_assistant_message: '## Verdict\nPASS' },
-        // No captured_at at all, and it sits LAST in array order — under the
-        // old "pick array-order-last" rule this would silently win despite
-        // carrying no timestamp at all.
+        // No captured_at at all and last in array order: we cannot tell it is older.
         { agent_type: 'reviewer', ticket: 'TASK-931', last_assistant_message: '## Verdict\nBLOCK' },
       ],
     };
     const result = auditReviewerVerdictProvenance({ task, log });
-    expect(result.status).toBe(PROVENANCE_STATUS.CORROBORATED);
+    expect(result.status).toBe(PROVENANCE_STATUS.UNVERIFIABLE);
+    expect(result.reason).toBe('latest-record-no-captured-at');
   });
 });
 

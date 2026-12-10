@@ -27,7 +27,7 @@
 // hooks/persist-subagent.mjs's header for the exit-2-vs-persist decision).
 
 import {
-  existsSync, readFileSync, openSync, readSync, fstatSync, closeSync,
+  existsSync, readFileSync, openSync, readSync, fstatSync, closeSync, statSync,
   writeFileSync, renameSync, mkdirSync,
 } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -141,11 +141,20 @@ function readTail(path) {
       off += n;
     }
     let text = buf.subarray(0, off).toString('utf8');
-    if (size > len) {
-      const nl = text.indexOf('\n');
-      text = nl === -1 ? '' : text.slice(nl + 1);
+    const truncated = size > len;
+    let lineOverCap = false;
+    if (truncated) {
+      // TASK-256 CU3: if the cut lands exactly on a line boundary (the byte
+      // just before the window is a newline), the first line is complete: keep it.
+      const prev = Buffer.alloc(1);
+      const got = readSync(fd, prev, 0, 1, size - len - 1);
+      if (!(got === 1 && prev[0] === 0x0a)) {
+        const nl = text.indexOf('\n');
+        if (nl === -1) lineOverCap = true;
+        text = nl === -1 ? '' : text.slice(nl + 1);
+      }
     }
-    return text;
+    return { text, size, truncated, lineOverCap };
   } finally {
     closeSync(fd);
   }
@@ -158,13 +167,18 @@ function readTail(path) {
  */
 export function readHandbackFromTranscript(transcriptPath) {
   if (!isNonEmptyString(transcriptPath)) return { text: null, reason: 'no-transcript-path' };
-  let raw;
+  let tail;
   try {
     if (!existsSync(transcriptPath)) return { text: null, reason: 'transcript-missing' };
-    raw = readTail(transcriptPath);
+    if (statSync(transcriptPath).isDirectory()) return { text: null, reason: 'transcript-is-directory' };
+    tail = readTail(transcriptPath);
   } catch {
     return { text: null, reason: 'transcript-unreadable' };
   }
+  // TASK-256 CU4: distinguish why nothing could be read.
+  if (tail.size === 0) return { text: null, reason: 'transcript-empty' };
+  if (tail.lineOverCap) return { text: null, reason: 'transcript-line-exceeds-cap' };
+  const raw = tail.text;
   let text = null;
   let parsedAny = false;
   for (const line of raw.split('\n')) {
@@ -186,6 +200,7 @@ export function readHandbackFromTranscript(transcriptPath) {
     }
   }
   if (text !== null) return { text, reason: null };
+  if (tail.truncated) return { text: null, reason: 'handoff-outside-read-window' };
   return { text: null, reason: parsedAny ? 'no-handback-tool-use' : 'transcript-corrupt' };
 }
 

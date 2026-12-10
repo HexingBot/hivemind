@@ -98,6 +98,26 @@ describe('not-corroborated ticket — real CLI run exits 2', () => {
   });
 });
 
+// TASK-256 CU1. Harm: text mode printed only "unverifiable: N", so a human could not tell which tickets had a reviewer record that was present but empty (and why) without --json.
+describe('TASK-256 CU1: text mode lists record-present-but-empty tickets, apart from no-record ones', () => {
+  it('lists the empty-record ticket by key with its reason, and the no-record ticket separately', () => {
+    const repoDir = makeTmpDir('af-reviewer-verdict-empty');
+    makeRepoSkeleton(repoDir, {
+      tasks: {
+        'TASK-920': reviewedTask('TASK-920', '## Verdict\nPASS'),
+        'TASK-921': reviewedTask('TASK-921', '## Verdict\nPASS'),
+      },
+    });
+    writeSubagentLog(repoDir, 'sess-1', [
+      { agent_type: 'reviewer', ticket: 'TASK-920', captured_at: '2026-01-02T00:00:00Z', last_assistant_message: null, handoff_origin: 'unrecoverable', handoff_unrecoverable_reason: 'transcript-empty' },
+    ]);
+    const { stdout } = runCli([], { cwd: repoDir });
+    expect(stdout).toMatch(/record-present-but-empty TASK-920:.*transcript-empty/);
+    expect(stdout).toMatch(/\n  TASK-921: no-matching-log-record/);
+    expect(stdout).not.toMatch(/record-present-but-empty TASK-921/);
+  });
+});
+
 describe('corroborated ticket via a real durable log record — AC4 and AC2 (read-only)', () => {
   it('a matching, agreeing log record corroborates without any tasks/ mutation', () => {
     const repoDir = makeTmpDir('af-reviewer-verdict-corrob');

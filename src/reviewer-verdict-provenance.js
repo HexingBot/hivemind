@@ -606,6 +606,18 @@ export function auditReviewerVerdictProvenance({ task, log }) {
   // reviewer record(s) are all empty / unrecoverable, say so — "record
   // present but empty" is not "no record" (that one is not-corroborated).
   // R-2: the LATEST eligible record decides; no fallback to an older one.
+  // TASK-256 CU2: with several candidates, one lacking a valid captured_at
+  // cannot be placed in time, so we cannot know which is the latest — and an
+  // earlier record must never decide in its place.
+  if (eligibleRecords.length > 1
+    && eligibleRecords.some((r) => parseTimestamp(r && r.captured_at) === null)) {
+    return unverifiable(
+      'latest-record-no-captured-at',
+      'hay varios registros reviewer para este ticket y al menos uno no tiene '
+        + 'captured_at valido: no se puede saber cual es el ultimo, y un registro '
+        + 'anterior no decide en su lugar.',
+    );
+  }
   const lastRecord = pickLatestRecordByCapturedAt(eligibleRecords);
   if (recordText(lastRecord) === null) {
     const why = lastRecord.handoff_unrecoverable_reason;
