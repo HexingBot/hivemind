@@ -1,16 +1,34 @@
-// Harm prevented: a probe that throws or leaks temp dirs would either crash
-// every symlink-dependent spec at import time or leave junk on the machine,
-// making the capability check itself a source of false failures.
+// Harm prevented: a probe that leaks dirs, or that turns a non-capability error
+// (ENOSPC, EBUSY...) into "no symlinks", would silently skip the TASK-236 guard
+// tests on a capable machine, hiding a real guard regression.
 import { describe, it, expect } from 'vitest';
-import { readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { probeSymlinkSupport } from './helpers/symlinkSupport.js';
+import { join } from 'node:path';
+import { probeSymlinkSupport, skipUnlessSymlinks } from './helpers/symlinkSupport.js';
 
 describe('symlink capability probe', () => {
-  it('returns a boolean and cleans up its temp dir', () => {
-    const count = () => readdirSync(tmpdir()).filter((n) => n.startsWith('af-symprobe-')).length;
-    const before = count();
-    expect(typeof probeSymlinkSupport()).toBe('boolean');
-    expect(count()).toBe(before);
+  it('reports capability vs rethrows other errors, and cleans up its own dir', () => {
+    const parent = mkdtempSync(join(tmpdir(), 'af-symprobe-parent-'));
+    try {
+      expect(typeof probeSymlinkSupport(parent).ok).toBe('boolean');
+      const eperm = () => { throw Object.assign(new Error('x'), { code: 'EPERM' }); };
+      expect(probeSymlinkSupport(parent, eperm)).toEqual({ ok: false, code: 'EPERM' });
+      const enospc = () => { throw Object.assign(new Error('x'), { code: 'ENOSPC' }); };
+      expect(() => probeSymlinkSupport(parent, enospc)).toThrow(/x/);
+      expect(readdirSync(parent)).toEqual([]);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
+  it('skipUnlessSymlinks skips only when symlinks are unavailable', () => {
+    const calls = [];
+    const ctx = { task: { name: 't' }, skip: (r) => calls.push(r) };
+    skipUnlessSymlinks(ctx, true);
+    expect(calls).toEqual([]);
+    skipUnlessSymlinks(ctx, false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatch(/does not allow creating symlinks/);
   });
 });

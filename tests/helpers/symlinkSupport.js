@@ -3,38 +3,48 @@
 // Developer Mode/admin gets EPERM.) Detected once, by actually trying in a
 // temp dir -- never by process.platform.
 //
-// Only a failure of the probe's own symlink creation can turn into a skip. A
-// test that calls skipUnlessSymlinks(ctx) on a machine where symlinks work
-// proceeds to its assertions unchanged, so a real guard failure is never hidden.
+// Only a symlinkSync failure with a capability code can turn into a skip.
+// mkdtemp/write errors (ENOSPC, EMFILE, EBUSY...) and any other symlink error
+// propagate, so they can never silently skip guard tests on a capable machine.
+// REQUIRE_SYMLINKS=1 turns a skip into a hard failure (for CI).
 
 import { mkdtempSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export function probeSymlinkSupport() {
-  let dir;
+const CAPABILITY_CODES = new Set(['EPERM', 'EACCES', 'ENOSYS', 'ENOTSUP']);
+
+/** Returns { ok: true } or { ok: false, code }. Rethrows non-capability errors. */
+export function probeSymlinkSupport(parentDir = tmpdir(), symlink = symlinkSync) {
+  const dir = mkdtempSync(join(parentDir, 'af-symprobe-'));
   try {
-    dir = mkdtempSync(join(tmpdir(), 'af-symprobe-'));
     writeFileSync(join(dir, 'target.txt'), 'x', 'utf8');
-    symlinkSync(join(dir, 'target.txt'), join(dir, 'link.txt'));
-    return true;
-  } catch {
-    return false;
-  } finally {
-    if (dir) {
-      try { rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
+    try {
+      symlink(join(dir, 'target.txt'), join(dir, 'link.txt'));
+      return { ok: true };
+    } catch (err) {
+      if (CAPABILITY_CODES.has(err && err.code)) return { ok: false, code: err.code };
+      throw err;
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
-export const CAN_SYMLINK = probeSymlinkSupport();
+const PROBE = probeSymlinkSupport();
+export const CAN_SYMLINK = PROBE.ok;
 
-export const SYMLINK_SKIP_REASON =
-  'the environment does not allow creating symlinks (EPERM; on Windows enable Developer Mode)';
+export function skipReason(code = PROBE.code) {
+  return `the environment does not allow creating symlinks (${code}; on Windows enable Developer Mode)`;
+}
 
 /** Call first in a symlink test: `it('...', async (ctx) => { skipUnlessSymlinks(ctx); ... })`. */
-export function skipUnlessSymlinks(ctx) {
-  if (CAN_SYMLINK) return;
-  process.stderr.write(`SKIPPED (${ctx.task?.name ?? "symlink test"}): ${SYMLINK_SKIP_REASON}\n`);
-  ctx.skip(SYMLINK_SKIP_REASON);
+export function skipUnlessSymlinks(ctx, can = CAN_SYMLINK) {
+  if (can) return;
+  const reason = skipReason();
+  if (process.env.REQUIRE_SYMLINKS === '1') {
+    throw new Error(`REQUIRE_SYMLINKS=1 but ${reason}`);
+  }
+  process.stderr.write(`SKIPPED (${ctx.task?.name ?? 'symlink test'}): ${reason}\n`);
+  ctx.skip(reason);
 }
